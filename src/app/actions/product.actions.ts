@@ -3,26 +3,26 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-
 import { prisma } from '@/src/lib/prisma'
 import { ColorVariantSchema, ParsedProductSchema } from '@/src/types/catalog'
+import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { getCurrentUser } from '@/src/lib/auth'
+import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 
 
-
-// Helper para obtener la tienda verificada del dueño actual
+// Helper para obtener la tienda verificada y operativa (incluye validación de trial de 15 días)
 async function getAuthorizedStore() {
   const user = await getCurrentUser()
   if (!user) throw new Error('No autorizado')
 
-  const store = await prisma.store.findUnique({
+  const ownedStore = await prisma.store.findUnique({
     where: { ownerId: user.id },
-    select: { id: true, slug: true, status: true },
+    select: { id: true },
   })
 
-  if (!store) throw new Error('Tienda no encontrada')
-  if (store.status === 'SUSPENDED') throw new Error('Suscripción pausada')
+  if (!ownedStore) throw new Error('Tienda no encontrada')
 
+  const { store } = await assertStoreOperational(ownedStore.id)
   return store
 }
 
@@ -32,9 +32,31 @@ const CreateProductInputSchema = ParsedProductSchema.extend({
   processedImage: z.string().url(),
 })
 
-export async function createProductAction(input: z.infer<typeof CreateProductInputSchema>) {
+export async function createProductAction(
+  input: z.infer<typeof CreateProductInputSchema>
+) {
   const store = await getAuthorizedStore()
   const data = CreateProductInputSchema.parse(input)
+
+  const normalizedVariants = data.variants.map((variant) => ({
+    ...variant,
+    sizes: variant.sizes.map((sizeObj) => {
+      if (!store.trackStock) {
+        return sizeObj
+      }
+
+      const cleanStock =
+        typeof sizeObj.stock === 'number'
+          ? Math.max(0, Math.floor(sizeObj.stock))
+          : 0
+
+      return {
+        ...sizeObj,
+        stock: cleanStock,
+        available: cleanStock > 0,
+      }
+    }),
+  }))
 
   const product = await prisma.product.create({
     data: {
@@ -46,7 +68,7 @@ export async function createProductAction(input: z.infer<typeof CreateProductInp
       wholesalePrice: data.wholesalePrice,
       originalImage: data.originalImage,
       processedImage: data.processedImage,
-      variants: data.variants,
+      variants: normalizedVariants,
     },
   })
 
@@ -56,7 +78,10 @@ export async function createProductAction(input: z.infer<typeof CreateProductInp
 }
 
 // 2. Switch maestro rápido (Encender/Apagar modelo completo con 1 toque)
-export async function toggleProductActiveAction(productId: string, isActive: boolean) {
+export async function toggleProductActiveAction(
+  productId: string,
+  isActive: boolean
+) {
   const store = await getAuthorizedStore()
 
   await prisma.product.updateMany({
@@ -84,7 +109,9 @@ export async function toggleVariantSizeAction(
 
   if (!product) throw new Error('Producto no encontrado')
 
-  const variants = z.array(ColorVariantSchema).parse(product.variants)
+  const variants = z
+    .array(ColorVariantSchema)
+    .parse(normalizeStoredVariants(product.variants))
 
   const updatedVariants = variants.map((variant) => {
     if (variant.color !== colorName) return variant
@@ -131,11 +158,18 @@ export async function updateProductPricesAction(
 // 5. Edición masiva en lote para 30+ modelos (Subir/bajar precio o pausar en grupo)
 const BulkUpdateSchema = z.object({
   productIds: z.array(z.string()).min(1),
-  operation: z.enum(['PRICE_DELTA', 'PRICE_PERCENTAGE', 'SET_ACTIVE', 'SET_INACTIVE']),
-  value: z.number().optional(), // Ej. 20 (sumar $20) o -15 (descuento 15%)
+  operation: z.enum([
+    'PRICE_DELTA',
+    'PRICE_PERCENTAGE',
+    'SET_ACTIVE',
+    'SET_INACTIVE',
+  ]),
+  value: z.number().optional(),
 })
 
-export async function bulkUpdateProductsAction(input: z.infer<typeof BulkUpdateSchema>) {
+export async function bulkUpdateProductsAction(
+  input: z.infer<typeof BulkUpdateSchema>
+) {
   const store = await getAuthorizedStore()
   const { productIds, operation, value } = BulkUpdateSchema.parse(input)
 
@@ -150,7 +184,6 @@ export async function bulkUpdateProductsAction(input: z.infer<typeof BulkUpdateS
       select: { id: true, retailPrice: true, wholesalePrice: true },
     })
 
-    // Ejecutamos todas las actualizaciones de precio en una sola transacción atómica
     await prisma.$transaction(
       products.map((p) => {
         const currentRetail = Number(p.retailPrice)

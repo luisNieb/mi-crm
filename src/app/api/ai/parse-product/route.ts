@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 import { GoogleGenAI, Type } from '@google/genai'
 import { getCurrentUser } from '@/src/lib/auth'
+import { ensureHex } from '@/src/lib/color-hex'
 import { ParsedProduct } from '@/src/types/catalog'
 
 
@@ -75,6 +76,7 @@ Extrae y genera la ficha comercial del producto en español:
 - retailPrice: Precio de menudeo en pesos mexicanos (número entero). Si no se menciona, estima uno realista según el producto.
 - wholesalePrice: Precio de mayoreo en pesos mexicanos (número entero). Si solo se menciona un precio, sugiere un mayoreo ~15-20% menor.
 - variants: Lista de colores y tallas/medidas mencionadas. Si no se mencionan colores o tallas, infiere el color principal visible en la foto con tallas estándar ("S", "M", "L" o "Unitalla").
+  Para cada color incluye "hex" con un hexadecimal aproximado al color real (ej. Rojo -> #DC2626). Si el comerciante menciona piezas disponibles, incluye "stock" numérico en cada talla.
 `
 
     parts.push({ text: prompt })
@@ -99,6 +101,10 @@ Extrae y genera la ficha comercial del producto en español:
                 type: Type.OBJECT,
                 properties: {
                   color: { type: Type.STRING },
+                  hex: {
+                    type: Type.STRING,
+                    description: 'Color del acabado en hexadecimal, ej. #111827',
+                  },
                   sizes: {
                     type: Type.ARRAY,
                     items: {
@@ -106,12 +112,16 @@ Extrae y genera la ficha comercial del producto en español:
                       properties: {
                         size: { type: Type.STRING },
                         available: { type: Type.BOOLEAN },
+                        stock: {
+                          type: Type.INTEGER,
+                          description: 'Piezas disponibles si el vendedor menciona cantidad',
+                        },
                       },
                       required: ['size', 'available'],
                     },
                   },
                 },
-                required: ['color', 'sizes'],
+                required: ['color', 'hex', 'sizes'],
               },
             },
           },
@@ -136,7 +146,16 @@ Extrae y genera la ficha comercial del producto en español:
 
     const parsed = JSON.parse(cleanJson) as ParsedProduct
 
-    return NextResponse.json({ product: parsed })
+    // Defensa: garantizamos hex en cada color aunque el modelo lo omita
+    const product: ParsedProduct = {
+      ...parsed,
+      variants: (parsed.variants ?? []).map((variant) => ({
+        ...variant,
+        hex: ensureHex(variant.hex, variant.color),
+      })),
+    }
+
+    return NextResponse.json({ product })
   } catch (error) {
     console.error('[AI_PARSE_PRODUCT_ERROR]:', error)
     return NextResponse.json(

@@ -109,56 +109,79 @@ export function CartDrawer({
 
             {/* Lista de artículos */}
             <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
-              {summary.items.map((item) => (
-                <div
-                  key={`${item.productId}-${item.color}-${item.size}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-semibold text-gray-900">
-                      {item.productName}
-                    </h3>
-                    <p className="text-xs text-gray-500">
-                      {option1Label}: {item.color} · {option2Label}: {item.size}
-                    </p>
-                    <div className="mt-1 flex items-center gap-2 text-xs">
-                      <span className="font-bold text-gray-900">
-                        ${item.appliedUnitPrice.toLocaleString('es-MX')} c/u
-                      </span>
-                      {item.isWholesaleItem && (
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                          MAYOREO
+              {summary.items.map((item) => {
+                const isAtMaxStock =
+                  typeof item.maxStock === 'number' &&
+                  item.quantity >= item.maxStock
+
+                return (
+                  <div
+                    key={`${item.productId}-${item.color}-${item.size}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-sm font-semibold text-gray-900">
+                        {item.productName}
+                      </h3>
+                      <p className="text-xs text-gray-500">
+                        {option1Label}: {item.color} · {option2Label}: {item.size}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2 text-xs">
+                        <span className="font-bold text-gray-900">
+                          ${item.appliedUnitPrice.toLocaleString('es-MX')} c/u
+                        </span>
+                        {item.isWholesaleItem && (
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                            MAYOREO
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Controles - / + */}
+                    <div className="flex flex-col items-center gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateQuantity(item.productId, item.color, item.size, -1)
+                          }
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 cursor-pointer"
+                        >
+                          −
+                        </button>
+                        <span className="w-6 text-center text-sm font-bold text-gray-900">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isAtMaxStock}
+                          title={
+                            isAtMaxStock
+                              ? `Máximo disponible: ${item.maxStock}`
+                              : 'Agregar una pieza'
+                          }
+                          onClick={() =>
+                            onUpdateQuantity(item.productId, item.color, item.size, 1)
+                          }
+                          className={`flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 ${
+                            isAtMaxStock
+                              ? 'cursor-not-allowed opacity-40'
+                              : 'cursor-pointer'
+                          }`}
+                        >
+                          +
+                        </button>
+                      </div>
+                      {typeof item.maxStock === 'number' && (
+                        <span className="text-[10px] text-gray-400">
+                          Máx. {item.maxStock}
                         </span>
                       )}
                     </div>
                   </div>
-
-                  {/* Controles - / + */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateQuantity(item.productId, item.color, item.size, -1)
-                      }
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 cursor-pointer"
-                    >
-                      −
-                    </button>
-                    <span className="w-6 text-center text-sm font-bold text-gray-900">
-                      {item.quantity}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateQuantity(item.productId, item.color, item.size, 1)
-                      }
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 cursor-pointer"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
 
               {/* Nota opcional del comprador */}
               <div className="mt-2">

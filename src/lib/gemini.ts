@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type, Schema } from '@google/genai'
-import { BusinessType } from '../generated/prisma/client'
+import { BusinessType } from '../generated/prisma'
 import { ParsedProduct, ParsedProductSchema } from '../types/catalog'
+import { ensureHex } from './color-hex'
 
 
 
@@ -33,6 +34,10 @@ const geminiProductResponseSchema: Schema = {
         type: Type.OBJECT,
         properties: {
           color: { type: Type.STRING },
+          hex: {
+            type: Type.STRING,
+            description: 'Color del acabado en hexadecimal, ej. #111827',
+          },
           sizes: {
             type: Type.ARRAY,
             items: {
@@ -40,12 +45,16 @@ const geminiProductResponseSchema: Schema = {
               properties: {
                 size: { type: Type.STRING },
                 available: { type: Type.BOOLEAN },
+                stock: {
+                  type: Type.INTEGER,
+                  description: 'Piezas disponibles si el vendedor menciona cantidad',
+                },
               },
               required: ['size', 'available'],
             },
           },
         },
-        required: ['color', 'sizes'],
+        required: ['color', 'hex', 'sizes'],
       },
     },
   },
@@ -74,6 +83,7 @@ REGLAS ESTRICTAS:
 3. Si el usuario no menciona tallas/medidas, usa ["Unitalla"] (en ropa) o ["Único"] (en joyería/general).
 4. Si solo menciona un precio (ej. "cuesta 250"), asigna 250 tanto a retailPrice como a wholesalePrice.
 5. Mantén un tono comercial limpio y profesional en español de México, sin inventar características técnicas que no se vean o mencionen.
+6. Para cada color/acabado incluye su campo "hex" con un color hexadecimal aproximado (ej. Negro -> #111827). Si el vendedor menciona cantidad de piezas, agrega "stock" numérico a esa talla.
 `
 
   const contents: Array<Record<string, unknown>> = []
@@ -126,6 +136,22 @@ REGLAS ESTRICTAS:
   }
 
   // Validación final con Zod antes de regresar al frontend
-  const rawJson = JSON.parse(response.text)
-  return ParsedProductSchema.parse(rawJson)
+  const rawJson = JSON.parse(response.text) as Record<string, unknown>
+  const rawVariants = Array.isArray(rawJson.variants) ? rawJson.variants : []
+
+  // Rellenamos el hex por si el modelo no lo devolvió
+  const normalizedVariants = rawVariants.map((variant) => {
+    const entry = variant as Record<string, unknown>
+    const color = typeof entry.color === 'string' ? entry.color : 'Único'
+    return {
+      ...entry,
+      color,
+      hex: ensureHex(typeof entry.hex === 'string' ? entry.hex : null, color),
+    }
+  })
+
+  return ParsedProductSchema.parse({
+    ...rawJson,
+    variants: normalizedVariants,
+  })
 }

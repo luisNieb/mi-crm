@@ -3,41 +3,68 @@ import { z } from 'zod'
 export const SizeVariantSchema = z.object({
   size: z
     .string()
-    .describe('Talla (ej. S, M, L, Unitalla), número de calzado (ej. 23, 24.5) o medida (ej. 45 cm, Ajustable).'),
+    .describe(
+      'Talla (ej. S, M, L, Unitalla), número de calzado (ej. 23, 24.5) o medida (ej. 45 cm, Ajustable).'
+    ),
   available: z
     .boolean()
     .default(true)
-    .describe('Disponibilidad inicial; siempre true al crear un modelo nuevo a menos que el usuario diga lo contrario.'),
+    .describe(
+      'Disponibilidad inicial; siempre true al crear un modelo nuevo a menos que el usuario diga lo contrario.'
+    ),
+  stock: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe(
+      'Cantidad de piezas disponibles en existencia si el usuario menciona inventario numérico (ej. "tengo 5 piezas"); omitir si no menciona cantidad.'
+    ),
 })
 
 export const ColorVariantSchema = z.object({
   color: z
     .string()
-    .describe('Color de la prenda/calzado o acabado/material en joyería (ej. Negro, Oro 18k, Plata .925).'),
+    .describe(
+      'Color de la prenda/calzado o acabado/material en joyería (ej. Negro, Oro 18k, Plata .925).'
+    ),
+  hex: z.string().describe('Color en hexadecimal'),
   sizes: z
     .array(SizeVariantSchema)
     .min(1)
-    .describe('Lista de tallas, números o medidas disponibles para este color/acabado.'),
+    .describe(
+      'Lista de tallas, números o medidas disponibles para este color/acabado.'
+    ),
 })
 
 export const ParsedProductSchema = z.object({
   name: z
     .string()
-    .describe('Nombre comercial corto y claro del producto (ej. "Conjunto Deportivo Licra Colombiana").'),
+    .describe(
+      'Nombre comercial corto y claro del producto (ej. "Conjunto Deportivo Licra Colombiana").'
+    ),
   description: z
     .string()
-    .describe('Descripción breve y persuasiva (máximo 2 líneas) destacando material, corte o estilo.'),
+    .describe(
+      'Descripción breve y persuasiva (máximo 2 líneas) destacando material, corte o estilo.'
+    ),
   category: z
     .string()
-    .describe('Categoría general en singular o plural corto (ej. "Conjuntos", "Blusas", "Tenis", "Collares").'),
+    .describe(
+      'Categoría general en singular o plural corto (ej. "Conjuntos", "Blusas", "Tenis", "Collares").'
+    ),
   retailPrice: z
     .number()
     .nonnegative()
-    .describe('Precio de venta al menudeo (1 pieza) en pesos mexicanos. Si solo dan un precio, usa ese mismo.'),
+    .describe(
+      'Precio de venta al menudeo (1 pieza) en pesos mexicanos. Si solo dan un precio, usa ese mismo.'
+    ),
   wholesalePrice: z
     .number()
     .nonnegative()
-    .describe('Precio de venta al mayoreo en pesos mexicanos. Si no mencionan precio de mayoreo, usa el mismo que retailPrice.'),
+    .describe(
+      'Precio de venta al mayoreo en pesos mexicanos. Si no mencionan precio de mayoreo, usa el mismo que retailPrice.'
+    ),
   variants: z
     .array(ColorVariantSchema)
     .min(1)

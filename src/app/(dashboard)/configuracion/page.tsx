@@ -4,6 +4,9 @@ import { prisma } from '@/src/lib/prisma'
 
 import { redirect } from 'next/navigation'
 
+// Depende de la sesión y de la configuración de la tienda: render por request
+export const instant = false
+
 
 
 
@@ -62,7 +65,8 @@ export default async function ConfiguracionPage() {
           option2Label: store.option2Label,
           viewsCount: store.viewsCount,
           whatsappClicks: store.whatsappClicks,
-          headerBanner:store.headerBanner || ''
+          headerBanner:store.headerBanner || '',
+          trackStock: store.trackStock,
         }}
         cloudBanners={cloudBanners}
         

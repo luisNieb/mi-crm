@@ -27,6 +27,7 @@ export interface StoreSettingsInitialData {
   viewsCount: number
   whatsappClicks: number,
   headerBanner:string
+  trackStock: boolean
 }
 
 export function useStoreSettings(initial: StoreSettingsInitialData) {
@@ -62,6 +63,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
 
   const [option1Label, setOption1Label] = useState(initial.option1Label || 'Color')
   const [option2Label, setOption2Label] = useState(initial.option2Label || 'Talla')
+
+  const [trackStock, setTrackStock] = useState(initial.trackStock ?? false)
 
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -118,6 +121,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         option1Label,
         option2Label,
         headerBanner,
+        trackStock,
       })
 
       if (result?.error) {
@@ -168,6 +172,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     isPending,
     handleSaveSettings,
     headerBanner,
-    setHeaderBanner
+    setHeaderBanner,
+    trackStock,
+    setTrackStock,
   }
 }

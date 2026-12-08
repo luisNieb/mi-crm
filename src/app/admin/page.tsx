@@ -2,7 +2,11 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
+import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
 import { AdminDashboardClient } from '@/src/components/shared/AdminDashboardClient'
+
+// Panel protegido: depende de sesión y BD, así que se renderiza por request
+export const instant = false
 
 
 export default async function AdminPage() {
@@ -24,21 +28,27 @@ export default async function AdminPage() {
     }),
   ])
 
-  const serializedStores = stores.map((s) => ({
-    id: s.id,
-    name: s.name,
-    slug: s.slug,
-    businessType: s.businessType,
-    whatsappNumber: s.whatsappNumber,
-    status: s.status,
-    viewsCount: s.viewsCount,
-    whatsappClicks: s.whatsappClicks,
-    productsCount: s._count.products,
-    ownerName: s.owner.name || 'no name',
-    ownerEmail: s.owner.email,
-    createdAt: s.createdAt.toISOString(),
-    
-  }))
+  const serializedStores = stores.map((s) => {
+    const access = evaluateTrialState(s.status, s.trialEndsAt, s.createdAt)
+
+    return {
+      id: s.id,
+      name: s.name,
+      slug: s.slug,
+      businessType: s.businessType,
+      whatsappNumber: s.whatsappNumber,
+      status: s.status,
+      trialEndsAt: s.trialEndsAt ? s.trialEndsAt.toISOString() : null,
+      trialDaysRemaining: access.daysRemaining,
+      trialEnded: access.isTrialExpired,
+      viewsCount: s.viewsCount,
+      whatsappClicks: s.whatsappClicks,
+      productsCount: s._count.products,
+      ownerName: s.owner.name || 'no name',
+      ownerEmail: s.owner.email,
+      createdAt: s.createdAt.toISOString(),
+    }
+  })
 
   return (
     <div className="min-h-dvh bg-gray-50">

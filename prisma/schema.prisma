@@ -38,7 +38,11 @@ enum SubscriptionStatus {
   SUSPENDED
 }
 
-
+enum OrderStatus {
+  PENDING     // Cliente contactó por WhatsApp ("Por confirmar")
+  COMPLETED   // Venta cerrada y cobrada ("Finalizada")
+  CANCELLED   // Pedido descartado
+}
 
 model User {
   id        String   @id @default(cuid())
@@ -90,14 +94,71 @@ model Store {
   whatsappClicks     Int                @default(0)
 
   status             SubscriptionStatus @default(TRIAL)
+  trialEndsAt        DateTime?
+  trackStock         Boolean            @default(false)
   ownerId            String             @unique
   owner              User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   products           Product[]
+
+
+  orders             Order[]
+  customers          Customer[]
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
   @@index([slug])
+}
+
+model Customer {
+  id           String    @id @default(cuid())
+  storeId      String
+  store        Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name         String
+  phone        String?
+  totalOrders  Int       @default(0)
+  totalSpent   Decimal   @default(0) @db.Decimal(10, 2)
+  lastOrderAt  DateTime?
+  orders       Order[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([storeId, name])
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  folio         Int
+  storeId       String
+  store         Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customerId    String?
+  customer      Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerName  String
+  customerPhone String?
+  status        OrderStatus @default(PENDING)
+  isWholesale   Boolean     @default(false)
+  totalAmount   Decimal     @db.Decimal(10, 2)
+  notes         String?
+  items         OrderItem[]
+  confirmedAt   DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([storeId, folio])
+  @@index([storeId, status, confirmedAt])
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String
+  color       String
+  size        String
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(10, 2)
 }
 
 model Product {
@@ -117,6 +178,8 @@ model Product {
 
   // Matriz: [{ color: "Negro", sizes: [{ size: "M", available: true }] }]
   variants       Json     @default("[]")
+
+  orderItems OrderItem[]//relacion con items
 
   isActive       Boolean  @default(true)
   sortOrder      Int      @default(0)

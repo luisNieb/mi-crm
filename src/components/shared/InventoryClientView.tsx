@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { Button } from '../ui/Button';
 import { InventoryProductCard } from './InventoryProductCard';
 import { BulkActionBar } from './BulkActionBar';
+import { useState } from 'react';
+import { QuickStockModal } from '@/src/modules/inventory/QuickStockModal';
 
 
 const FILTER_TABS: { value: StatusFilter; label: string }[] = [
@@ -13,11 +15,19 @@ const FILTER_TABS: { value: StatusFilter; label: string }[] = [
   { value: 'INACTIVE', label: 'Pausados' },
 ]
 
+
+
+interface InventoryClientViewProps {
+  initialProducts: InventoryProduct[]
+  trackStock?: boolean
+}
+
 export function InventoryClientView({
   initialProducts,
-}: {
-  initialProducts: InventoryProduct[]
-}) {
+  trackStock = false,
+}: InventoryClientViewProps) {
+  const [stockTarget, setStockTarget] = useState<InventoryProduct | null>(null)
+
   const {
     products,
     filteredProducts,
@@ -92,12 +102,14 @@ export function InventoryClientView({
             <InventoryProductCard
               key={product.id}
               product={product}
+              trackStock={trackStock}
               isSelected={selectedIds.includes(product.id)}
               isBusy={busyProductId === product.id}
               onToggleSelect={toggleSelect}
               onToggleActive={handleToggleActive}
               onToggleSize={handleToggleSize}
               onSavePrices={handleUpdatePrices}
+              onOpenStockModal={setStockTarget}
             />
           ))}
         </div>
@@ -109,6 +121,16 @@ export function InventoryClientView({
         onClear={clearSelection}
         onExecute={executeBulkAction}
       />
+
+      {/* Modal rápido de existencias (solo se monta al abrir un modelo) */}
+      {stockTarget && (
+        <QuickStockModal
+          productId={stockTarget.id}
+          productName={stockTarget.name}
+          initialVariants={stockTarget.variants}
+          onClose={() => setStockTarget(null)}
+        />
+      )}
     </div>
   )
 }

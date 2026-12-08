@@ -22,6 +22,7 @@ interface PublicProductCardProps {
   primaryColor: string
   option1Label: string
   option2Label: string
+  trackStock: boolean
   onAddToCart: (item: {
     productId: string
     productName: string
@@ -29,6 +30,7 @@ interface PublicProductCardProps {
     size: string
     retailPrice: number
     wholesalePrice: number
+    maxStock?: number
   }) => void
 }
 
@@ -37,10 +39,17 @@ export function PublicProductCard({
   primaryColor,
   option1Label,
   option2Label,
+  trackStock,
   onAddToCart,
 }: PublicProductCardProps) {
+  // Una talla se puede comprar si está disponible y, con control de
+  // existencias activo, aún tiene piezas (o no reporta stock).
+  const isSizePurchasable = (size: { available: boolean; stock?: number }) =>
+    size.available &&
+    (!trackStock || typeof size.stock !== 'number' || size.stock > 0)
+
   const firstAvailableVariant =
-    product.variants.find((v) => v.sizes.some((s) => s.available)) ||
+    product.variants.find((v) => v.sizes.some(isSizePurchasable)) ||
     product.variants[0]
 
   const [selectedColor, setSelectedColor] = useState<string>(
@@ -48,24 +57,33 @@ export function PublicProductCard({
   )
 
   const activeVariant = product.variants.find((v) => v.color === selectedColor)
-  const firstAvailableSize = activeVariant?.sizes.find((s) => s.available)?.size || ''
+  const firstAvailableSize = activeVariant?.sizes.find(isSizePurchasable)?.size || ''
 
   const [selectedSize, setSelectedSize] = useState<string>(firstAvailableSize)
   const [justAdded, setJustAdded] = useState(false)
 
+  const selectedSizeObj = activeVariant?.sizes.find((s) => s.size === selectedSize)
+
   const handleSelectColor = (color: string) => {
     setSelectedColor(color)
     const variant = product.variants.find((v) => v.color === color)
-    const nextSize = variant?.sizes.find((s) => s.available)?.size || ''
+    const nextSize = variant?.sizes.find(isSizePurchasable)?.size || ''
     setSelectedSize(nextSize)
   }
 
   const hasAvailableSizes =
-    activeVariant?.sizes.some((s) => s.available) ?? product.variants.length === 0
+    activeVariant?.sizes.some(isSizePurchasable) ?? product.variants.length === 0
 
   const handleAdd = () => {
     if (!hasAvailableSizes) return
     const sizeToUse = selectedSize || 'Única'
+
+    const maxStock =
+      trackStock &&
+      selectedSizeObj &&
+      typeof selectedSizeObj.stock === 'number'
+        ? selectedSizeObj.stock
+        : undefined
 
     onAddToCart({
       productId: product.id,
@@ -74,6 +92,7 @@ export function PublicProductCard({
       size: sizeToUse,
       retailPrice: product.retailPrice,
       wholesalePrice: product.wholesalePrice,
+      maxStock,
     })
 
     setJustAdded(true)
@@ -140,7 +159,7 @@ export function PublicProductCard({
               </span>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {product.variants.map((v) => {
-                  const anyStock = v.sizes.some((s) => s.available)
+                  const anyStock = v.sizes.some(isSizePurchasable)
                   return (
                     <Chip
                       key={v.color}
@@ -162,18 +181,45 @@ export function PublicProductCard({
                   {option2Label}:
                 </span>
                 <div className="mt-1 flex flex-wrap gap-1.5">
-                  {activeVariant.sizes.map((s) => (
-                    <Chip
-                      key={s.size}
-                      size="sm"
-                      label={s.size}
-                      active={selectedSize === s.size && s.available}
-                      strikethrough={!s.available}
-                      onClick={() => {
-                        if (s.available) setSelectedSize(s.size)
-                      }}
-                    />
-                  ))}
+                  {activeVariant.sizes.map((s) => {
+                    const isSoldOut =
+                      trackStock &&
+                      typeof s.stock === 'number' &&
+                      s.stock <= 0
+                    const isUnavailable = !s.available || isSoldOut
+                    const isLowStock =
+                      !isUnavailable &&
+                      trackStock &&
+                      typeof s.stock === 'number' &&
+                      s.stock > 0 &&
+                      s.stock <= 3
+
+                    return (
+                      <div
+                        key={s.size}
+                        className="flex flex-col items-center gap-0.5"
+                      >
+                        <Chip
+                          size="sm"
+                          label={s.size}
+                          active={selectedSize === s.size && !isUnavailable}
+                          strikethrough={isUnavailable}
+                          onClick={() => {
+                            if (!isUnavailable) setSelectedSize(s.size)
+                          }}
+                        />
+                        {isSoldOut ? (
+                          <span className="text-[10px] font-medium text-gray-400">
+                            Agotado
+                          </span>
+                        ) : isLowStock ? (
+                          <span className="text-[10px] font-semibold text-amber-600">
+                            ¡Últimas {s.stock}!
+                          </span>
+                        ) : null}
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
             )}

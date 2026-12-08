@@ -15,12 +15,51 @@ export interface AdminStoreItem {
   businessType: string
   whatsappNumber: string
   status: SubscriptionStatus
+  trialEndsAt: string | null
+  trialDaysRemaining: number | null
+  trialEnded: boolean
   viewsCount: number
   whatsappClicks: number
   productsCount: number
   ownerName: string | null
   ownerEmail: string
   createdAt: string
+}
+
+// Etiqueta y estilos del estado de suscripción de cada tienda
+function getStoreStatusBadge(store: AdminStoreItem) {
+  if (store.status === 'ACTIVE') {
+    return {
+      label: 'ACTIVA',
+      className: 'bg-emerald-100 text-emerald-800',
+    }
+  }
+
+  if (store.status === 'TRIAL') {
+    if (store.trialEnded || (store.trialDaysRemaining ?? 0) <= 0) {
+      return {
+        label: 'PRUEBA VENCIDA',
+        className: 'bg-red-100 text-red-700',
+      }
+    }
+
+    return {
+      label: `PRUEBA · ${store.trialDaysRemaining}d restantes`,
+      className: 'bg-amber-100 text-amber-800',
+    }
+  }
+
+  return {
+    label: 'SUSPENDIDA',
+    className: 'bg-red-100 text-red-700',
+  }
+}
+
+// Formatea "2026-12-19T..." -> "19/12/2026" sin depender de la zona horaria
+function formatTrialEnd(isoDate: string | null) {
+  if (!isoDate) return null
+  const [year, month, day] = isoDate.slice(0, 10).split('-')
+  return `${day}/${month}/${year}`
 }
 
 export interface AdminBannerItem {
@@ -232,56 +271,64 @@ export function AdminDashboardClient({
         </div>
 
         <div className="flex flex-col divide-y divide-gray-100">
-          {stores.map((store) => (
-            <div
-              key={store.id}
-              className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/${store.slug}`}
-                    target="_blank"
-                    className="truncate text-sm font-bold text-gray-900 hover:underline"
-                  >
-                    {store.name} ↗
-                  </Link>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      store.status === 'ACTIVE'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-red-100 text-red-700'
-                    }`}
-                  >
-                    {store.status === 'ACTIVE' ? 'ACTIVA' : 'SUSPENDIDA'}
-                  </span>
-                </div>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Dueño: {store.ownerName} ({store.ownerEmail}) · WhatsApp: {store.whatsappNumber}
-                </p>
-                <p className="text-[11px] text-gray-400 mt-0.5">
-                  {store.productsCount} productos · {store.viewsCount} visitas · {store.whatsappClicks} pedidos WA
-                </p>
-              </div>
+          {stores.map((store) => {
+            const badge = getStoreStatusBadge(store)
+            const trialEnd = formatTrialEnd(store.trialEndsAt)
 
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={store.status === 'ACTIVE' ? 'outline' : 'primary'}
-                  disabled={admin.isPending}
-                  onClick={() =>
-                    admin.handleToggleStoreStatus(
-                      store.id,
-                      store.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
-                    )
-                  }
-                >
-                  {store.status === 'ACTIVE' ? 'Suspender' : 'Reactivar'}
-                </Button>
+            return (
+              <div
+                key={store.id}
+                className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/${store.slug}`}
+                      target="_blank"
+                      className="truncate text-sm font-bold text-gray-900 hover:underline"
+                    >
+                      {store.name} ↗
+                    </Link>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badge.className}`}
+                    >
+                      {badge.label}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Dueño: {store.ownerName} ({store.ownerEmail}) · WhatsApp: {store.whatsappNumber}
+                  </p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    {store.productsCount} productos · {store.viewsCount} visitas · {store.whatsappClicks} pedidos WA
+                    {store.status === 'TRIAL' && trialEnd && (
+                      <> · Prueba termina: {trialEnd}</>
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={store.status === 'ACTIVE' ? 'outline' : 'primary'}
+                    disabled={admin.isPending}
+                    onClick={() =>
+                      admin.handleToggleStoreStatus(
+                        store.id,
+                        store.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+                      )
+                    }
+                  >
+                    {store.status === 'ACTIVE'
+                      ? 'Suspender'
+                      : store.status === 'TRIAL'
+                        ? 'Activar plan'
+                        : 'Reactivar'}
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </section>
     </div>

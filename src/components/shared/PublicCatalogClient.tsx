@@ -15,6 +15,7 @@ interface PublicCatalogClientProps {
   storeSlug: string
   primaryColor: string
   wholesaleConfig: StoreWholesaleConfig
+  trackStock: boolean
   products: PublicProduct[]
 }
 
@@ -23,6 +24,7 @@ export function PublicCatalogClient({
   storeSlug,
   primaryColor,
   wholesaleConfig,
+  trackStock,
   products,
 }: PublicCatalogClientProps) {
   const [search, setSearch] = useState('')
@@ -123,6 +125,7 @@ export function PublicCatalogClient({
               primaryColor={primaryColor}
               option1Label={opt1}
               option2Label={opt2}
+              trackStock={trackStock}
               onAddToCart={cart.addItem}
             />
           ))}

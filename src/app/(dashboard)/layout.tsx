@@ -2,14 +2,38 @@ import { ReactNode, Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getCurrentUser } from '@/src/lib/auth'
+import { prisma } from '@/src/lib/prisma'
+import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
 import { logoutAction } from '../actions/auth.actions'
 import { MobileNav } from '@/src/components/shared/MobileNav'
+import { TrialBanner } from '@/src/components/shared/TrialBanner'
+
+// El panel depende de la sesión y del estado de suscripción de la tienda
+export const instant = false
 
 
 async function AuthenticatedShell({ children }: { children: ReactNode }) {
   const user = await getCurrentUser()
   if (!user || !user.store) {
     redirect('/login')
+  }
+
+  const access = evaluateTrialState(
+    user.store.status,
+    user.store.trialEndsAt,
+    user.store.createdAt
+  )
+
+  // Si la prueba venció, sincronizamos el estado en BD y bloqueamos el panel
+  if (user.store.status === 'TRIAL' && access.isTrialExpired) {
+    await prisma.store.update({
+      where: { id: user.store.id },
+      data: { status: 'SUSPENDED' },
+    })
+  }
+
+  if (access.status === 'SUSPENDED') {
+    redirect('/suspendida')
   }
 
   return (
@@ -38,6 +62,15 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+
+      {access.status === 'TRIAL' && (
+        <div className="mx-auto max-w-lg px-4 pt-3">
+          <TrialBanner
+            daysRemaining={access.daysRemaining}
+            storeName={user.store.name}
+          />
+        </div>
+      )}
 
       <main className="mx-auto max-w-lg px-4 pt-4">{children}</main>
       <MobileNav storeSlug={user.store.slug} />

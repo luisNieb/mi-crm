@@ -1,0 +1,95 @@
+import { SubscriptionStatus } from "@/src/generated/prisma"
+import { prisma } from "@/src/lib/prisma"
+
+
+export const TRIAL_DAYS = 15
+
+export interface StoreAccessState {
+  status: SubscriptionStatus
+  isTrialExpired: boolean
+  daysRemaining: number | null
+  trialEndsAt: Date | null
+}
+
+export function evaluateTrialState(
+  status: SubscriptionStatus,
+  trialEndsAt: Date | null,
+  createdAt: Date
+): StoreAccessState {
+  if (status === 'ACTIVE') {
+    return {
+      status: 'ACTIVE',
+      isTrialExpired: false,
+      daysRemaining: null,
+      trialEndsAt: null,
+    }
+  }
+
+  if (status === 'SUSPENDED') {
+    return {
+      status: 'SUSPENDED',
+      isTrialExpired: false,
+      daysRemaining: 0,
+      trialEndsAt,
+    }
+  }
+
+  // Fallback para tiendas creadas antes de agregar trialEndsAt
+  const effectiveEnd =
+    trialEndsAt ?? new Date(createdAt.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
+
+  const diffMs = effectiveEnd.getTime() - Date.now()
+  const daysRemaining = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)))
+  const isTrialExpired = diffMs <= 0
+
+  return {
+    status: isTrialExpired ? 'SUSPENDED' : 'TRIAL',
+    isTrialExpired,
+    daysRemaining,
+    trialEndsAt: effectiveEnd,
+  }
+}
+
+export async function assertStoreOperational(storeId: string) {
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      status: true,
+      trialEndsAt: true,
+      createdAt: true,
+      trackStock: true,
+      businessType: true,
+    },
+  })
+
+  if (!store) {
+    throw new Error('Tienda no encontrada.')
+  }
+
+  const access = evaluateTrialState(
+    store.status,
+    store.trialEndsAt,
+    store.createdAt
+  )
+
+  // Si estaba en TRIAL y ya pasaron los 15 días, sincronizar estado a SUSPENDED en BD
+  if (store.status === 'TRIAL' && access.isTrialExpired) {
+    await prisma.store.update({
+      where: { id: store.id },
+      data: { status: 'SUSPENDED' },
+    })
+  }
+
+  if (access.status === 'SUSPENDED') {
+    throw new Error(
+      access.isTrialExpired
+        ? 'Tu prueba gratuita de 15 días ha finalizado. Contacta a soporte para activar tu plan.'
+        : 'Tu suscripción está suspendida. Reactiva tu cuenta para continuar.'
+    )
+  }
+
+  return { store, access }
+}

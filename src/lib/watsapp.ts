@@ -9,6 +9,8 @@ export interface CartItem {
   quantity: number
   retailPrice: number
   wholesalePrice: number
+  /** Piezas máximas disponibles de esta talla (solo si la tienda controla existencias). */
+  maxStock?: number
 }
 
 export interface StoreWholesaleConfig {

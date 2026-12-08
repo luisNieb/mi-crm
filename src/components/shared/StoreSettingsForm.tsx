@@ -145,6 +145,35 @@ export function StoreSettingsForm({
         onChangeMinAmount={s.setWholesaleMinAmount}
       />
 
+      <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-bold text-gray-900">
+            Control de existencias (Stock)
+          </h2>
+          <p className="mt-0.5 text-xs text-gray-500">
+            Lleva conteo exacto por color y talla. Se descuenta automáticamente al
+            confirmar una venta y oculta tallas en 0.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={s.trackStock}
+          aria-label="Control de existencias"
+          onClick={() => s.setTrackStock(!s.trackStock)}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+            s.trackStock ? 'bg-gray-900' : 'bg-gray-200'
+          }`}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+              s.trackStock ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </section>
+
       <StoreBrandingCard
         storeName={s.name}
         primaryColor={s.primaryColor}

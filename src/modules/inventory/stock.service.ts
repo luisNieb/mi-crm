@@ -1,0 +1,108 @@
+import { Prisma } from "@/src/generated/prisma"
+import { ColorVariant } from "@/src/types/catalog"
+
+
+export interface StockAdjustmentItem {
+  productId: string | null
+  color: string
+  size: string
+  quantity: number
+}
+
+/**
+ * Calcula las piezas disponibles de una variante específica.
+ */
+export function getVariantStock(
+  variants: ColorVariant[],
+  color: string,
+  size: string
+): number {
+  const variant = variants.find(
+    (v) => v.color.trim().toLowerCase() === color.trim().toLowerCase()
+  )
+  if (!variant) return 0
+
+  const sizeObj = variant.sizes.find(
+    (s) => s.size.trim().toLowerCase() === size.trim().toLowerCase()
+  )
+  if (!sizeObj || !sizeObj.available) return 0
+
+  return typeof sizeObj.stock === 'number' ? Math.max(0, sizeObj.stock) : 0
+}
+
+/**
+ * Suma el inventario total de todas las variantes de un producto.
+ */
+export function getTotalProductStock(variants: ColorVariant[]): number {
+  return variants.reduce((total, variant) => {
+    const variantSum = variant.sizes.reduce((acc, s) => {
+      if (!s.available) return acc
+      return acc + (typeof s.stock === 'number' ? Math.max(0, s.stock) : 0)
+    }, 0)
+    return total + variantSum
+  }, 0)
+}
+
+/**
+ * Descuenta (-1) o devuelve (+1) existencias dentro de una transacción Prisma.
+ * Si el stock llega a 0, marca available = false; si sube de 0, marca available = true.
+ */
+export async function applyStockDeltaInTx(
+  tx: Prisma.TransactionClient,
+  items: StockAdjustmentItem[],
+  direction: 'DECREMENT' | 'INCREMENT'
+) {
+  const validItems = items.filter((item) => Boolean(item.productId))
+  if (validItems.length === 0) return
+
+  // Agrupar por productId para hacer una sola lectura/escritura por producto
+  const byProduct = new Map<string, StockAdjustmentItem[]>()
+  for (const item of validItems) {
+    const pid = item.productId!
+    const list = byProduct.get(pid) || []
+    list.push(item)
+    byProduct.set(pid, list)
+  }
+
+  for (const [productId, productItems] of byProduct.entries()) {
+    const product = await tx.product.findUnique({
+      where: { id: productId },
+      select: { id: true, variants: true },
+    })
+
+    if (!product || !Array.isArray(product.variants)) continue
+
+    const variants = structuredClone(
+      product.variants as unknown as ColorVariant[]
+    )
+
+    for (const adj of productItems) {
+      const variant = variants.find(
+        (v) => v.color.trim().toLowerCase() === adj.color.trim().toLowerCase()
+      )
+      if (!variant) continue
+
+      const sizeObj = variant.sizes.find(
+        (s) => s.size.trim().toLowerCase() === adj.size.trim().toLowerCase()
+      )
+      if (!sizeObj) continue
+
+      const currentStock =
+        typeof sizeObj.stock === 'number' ? sizeObj.stock : 0
+      const nextStock =
+        direction === 'DECREMENT'
+          ? Math.max(0, currentStock - adj.quantity)
+          : currentStock + adj.quantity
+
+      sizeObj.stock = nextStock
+      sizeObj.available = nextStock > 0
+    }
+
+    await tx.product.update({
+      where: { id: productId },
+      data: {
+        variants: variants as unknown as Prisma.InputJsonValue,
+      },
+    })
+  }
+}

@@ -3,9 +3,13 @@ import { redirect } from 'next/navigation'
 import { logoutAction } from '../../actions/auth.actions'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
-import { ColorVariant } from '@/src/types/catalog'
+import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { InventoryClientView } from '@/src/components/shared/InventoryClientView'
 
+// Depende de la sesión y de los productos de la tienda: render por request
+
+
+export const instant = false
 
 export default async function InventarioPage() {
   const user = await getCurrentUser()
@@ -13,22 +17,27 @@ export default async function InventarioPage() {
     redirect('/login')
   }
 
-  const rawProducts = await prisma.product.findMany({
-    where: { storeId: user.store.id },
-    orderBy: { createdAt: 'desc' },
-    select: {
-      id: true,
-      name: true,
-      category: true,
-      retailPrice: true,
-      wholesalePrice: true,
-      processedImage: true,
-      isActive: true,
-      variants: true,
-    },
-  })
+  const [store, rawProducts] = await Promise.all([
+    prisma.store.findUnique({
+      where: { id: user.store.id },
+      select: { trackStock: true },
+    }),
+    prisma.product.findMany({
+      where: { storeId: user.store.id },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        retailPrice: true,
+        wholesalePrice: true,
+        processedImage: true,
+        isActive: true,
+        variants: true,
+      },
+    }),
+  ])
 
-  // Convertimos Decimal de Prisma a number plano para pasarlo de Server a Client Component
   const initialProducts = rawProducts.map((p) => ({
     id: p.id,
     name: p.name,
@@ -37,8 +46,13 @@ export default async function InventarioPage() {
     wholesalePrice: Number(p.wholesalePrice),
     processedImage: p.processedImage,
     isActive: p.isActive,
-    variants: (Array.isArray(p.variants) ? p.variants : []) as ColorVariant[],
+    variants: normalizeStoredVariants(p.variants),
   }))
 
-  return <InventoryClientView initialProducts={initialProducts} />
+  return (
+    <InventoryClientView
+      initialProducts={initialProducts}
+      trackStock={store?.trackStock ?? false}
+    />
+  )
 }

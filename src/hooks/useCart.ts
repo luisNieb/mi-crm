@@ -4,6 +4,10 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { buildWhatsAppOrderUrl, CartItem, evaluateCartWholesale, StoreWholesaleConfig } from '../lib/watsapp'
 import { trackStoreEventAction } from '../app/actions/store.actions'
 
+function clampToStock(quantity: number, maxStock?: number) {
+  if (typeof maxStock !== 'number') return Math.max(0, quantity)
+  return Math.max(0, Math.min(quantity, maxStock))
+}
 
 export function useCart(storeId: string, storeSlug: string, config: StoreWholesaleConfig) {
   const storageKey = `catalogo_cart_${storeSlug}`
@@ -18,7 +22,16 @@ export function useCart(storeId: string, storeSlug: string, config: StoreWholesa
       const saved = localStorage.getItem(storageKey)
       if (saved) {
         const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed)) setItems(parsed)
+        if (Array.isArray(parsed)) {
+          setItems(
+            (parsed as CartItem[])
+              .map((item) => ({
+                ...item,
+                quantity: clampToStock(item.quantity, item.maxStock),
+              }))
+              .filter((item) => item.quantity > 0)
+          )
+        }
       }
     } catch {
       // Ignorar errores de almacenamiento privado
@@ -48,14 +61,21 @@ export function useCart(storeId: string, storeSlug: string, config: StoreWholesa
 
       if (existingIndex > -1) {
         const updated = [...prev]
+        const existing = updated[existingIndex]
+        const limit = newItem.maxStock ?? existing.maxStock
+
         updated[existingIndex] = {
-          ...updated[existingIndex],
-          quantity: updated[existingIndex].quantity + quantity,
+          ...existing,
+          maxStock: limit,
+          quantity: clampToStock(existing.quantity + quantity, limit),
         }
         return updated
       }
 
-      return [...prev, { ...newItem, quantity }]
+      const nextQuantity = clampToStock(quantity, newItem.maxStock)
+      if (nextQuantity <= 0) return prev
+
+      return [...prev, { ...newItem, quantity: nextQuantity }]
     })
   }, [])
 
@@ -69,7 +89,10 @@ export function useCart(storeId: string, storeSlug: string, config: StoreWholesa
               item.color === color &&
               item.size === size
             ) {
-              return { ...item, quantity: item.quantity + delta }
+              return {
+                ...item,
+                quantity: clampToStock(item.quantity + delta, item.maxStock),
+              }
             }
             return item
           })

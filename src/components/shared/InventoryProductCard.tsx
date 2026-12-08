@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Switch } from '../ui/Switch'
 import { Button } from '../ui/Button'
 import { Chip } from '../ui/Chip'
+import { getTotalProductStock } from '@/src/modules/inventory/stock.service'
 
 interface InventoryProductCardProps {
   product: InventoryProduct
@@ -16,18 +17,37 @@ interface InventoryProductCardProps {
   onSavePrices: (id: string, retail: number, wholesale: number) => void
 }
 
+
+interface InventoryProductCardProps {
+  product: InventoryProduct
+  trackStock?: boolean
+  isSelected: boolean
+  isBusy: boolean
+  onToggleSelect: (id: string) => void
+  onToggleActive: (id: string, next: boolean) => void
+  onToggleSize: (id: string, color: string, size: string) => void
+  onSavePrices: (id: string, retail: number, wholesale: number) => void
+  onOpenStockModal?: (product: InventoryProduct) => void
+}
+
 export function InventoryProductCard({
   product,
+  trackStock = false,
   isSelected,
   isBusy,
   onToggleSelect,
   onToggleActive,
   onToggleSize,
   onSavePrices,
+  onOpenStockModal,
 }: InventoryProductCardProps) {
   const [isEditingPrice, setIsEditingPrice] = useState(false)
   const [retailInput, setRetailInput] = useState(String(product.retailPrice))
-  const [wholesaleInput, setWholesaleInput] = useState(String(product.wholesalePrice))
+  const [wholesaleInput, setWholesaleInput] = useState(
+    String(product.wholesalePrice)
+  )
+
+  const totalStock = trackStock ? getTotalProductStock(product.variants) : null
 
   const handleSave = () => {
     const r = Math.max(0, Number(retailInput) || 0)
@@ -42,8 +62,8 @@ export function InventoryProductCard({
         isSelected
           ? 'border-gray-900 ring-1 ring-gray-900'
           : product.isActive
-          ? 'border-gray-200'
-          : 'border-gray-200 bg-gray-50/75 opacity-80'
+            ? 'border-gray-200'
+            : 'border-gray-200 bg-gray-50/75 opacity-80'
       }`}
     >
       {/* Fila superior: Checkbox + Foto + Título/Precios + Switch */}
@@ -75,11 +95,30 @@ export function InventoryProductCard({
             />
           </div>
 
-          {product.category && (
-            <span className="inline-block text-xs text-gray-500">
-              {product.category}
-            </span>
-          )}
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            {product.category && (
+              <span className="inline-block text-xs text-gray-500">
+                {product.category}
+              </span>
+            )}
+
+            {/* Botón de Stock rápido cuando trackStock está activo */}
+            {trackStock && onOpenStockModal && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onOpenStockModal(product)}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                  totalStock === 0
+                    ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                    : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                }`}
+              >
+                <span>📦 Stock: {totalStock}</span>
+                <span className="text-[10px] opacity-75">✎</span>
+              </button>
+            )}
+          </div>
 
           {/* Precios o Editor Inline */}
           {!isEditingPrice ? (
@@ -93,7 +132,8 @@ export function InventoryProductCard({
               className="mt-1.5 flex items-center gap-2 rounded-lg bg-gray-50 px-2 py-1 text-xs hover:bg-gray-100 cursor-pointer"
             >
               <span className="text-gray-600">
-                Menudeo: <strong className="text-gray-900">${product.retailPrice}</strong>
+                Menudeo:{' '}
+                <strong className="text-gray-900">${product.retailPrice}</strong>
               </span>
               <span className="text-gray-300">|</span>
               <span className="text-emerald-700">
@@ -110,7 +150,7 @@ export function InventoryProductCard({
                   inputMode="numeric"
                   value={retailInput}
                   onChange={(e) => setRetailInput(e.target.value)}
-                  className="h-8 w-20 rounded-lg border border-gray-300 px-2 text-xs font-semibold text-gray-900"
+                  className="h-8 w-20 rounded-lg border border-gray-300 bg-white px-2 text-xs font-semibold text-gray-900"
                 />
               </label>
               <label className="flex items-center gap-1 text-xs text-emerald-700">
@@ -120,7 +160,7 @@ export function InventoryProductCard({
                   inputMode="numeric"
                   value={wholesaleInput}
                   onChange={(e) => setWholesaleInput(e.target.value)}
-                  className="h-8 w-20 rounded-lg border border-gray-300 px-2 text-xs font-semibold text-gray-900"
+                  className="h-8 w-20 rounded-lg border border-gray-300 bg-white px-2 text-xs font-semibold text-gray-900"
                 />
               </label>
               <Button size="sm" onClick={handleSave}>
@@ -138,27 +178,42 @@ export function InventoryProductCard({
         </div>
       </div>
 
-      {/* Matriz rápida de variantes: tocar una talla la marca agotada o disponible */}
+      {/* Matriz rápida de variantes */}
       {product.variants.length > 0 && (
         <div className="mt-3 border-t border-gray-100 pt-2.5 flex flex-col gap-2">
           {product.variants.map((variant) => (
-            <div key={variant.color} className="flex items-center gap-2 flex-wrap">
+            <div
+              key={variant.color}
+              className="flex items-center gap-2 flex-wrap"
+            >
               <span className="min-w-[68px] text-xs font-medium text-gray-600">
                 {variant.color}:
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {variant.sizes.map((s) => (
-                  <Chip
-                    key={`${variant.color}-${s.size}`}
-                    size="sm"
-                    label={s.size}
-                    active={s.available}
-                    strikethrough={!s.available}
-                    onClick={() =>
-                      onToggleSize(product.id, variant.color, s.size)
-                    }
-                  />
-                ))}
+                {variant.sizes.map((s) => {
+                  const stockCount =
+                    typeof s.stock === 'number' ? s.stock : 0
+                  const chipLabel = trackStock
+                    ? `${s.size} (${stockCount})`
+                    : s.size
+
+                  return (
+                    <Chip
+                      key={`${variant.color}-${s.size}`}
+                      size="sm"
+                      label={chipLabel}
+                      active={s.available}
+                      strikethrough={!s.available}
+                      onClick={() => {
+                        if (trackStock && onOpenStockModal) {
+                          onOpenStockModal(product)
+                        } else {
+                          onToggleSize(product.id, variant.color, s.size)
+                        }
+                      }}
+                    />
+                  )
+                })}
               </div>
             </div>
           ))}

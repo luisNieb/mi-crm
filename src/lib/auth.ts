@@ -75,6 +75,8 @@ export async function getCurrentUser() {
           name: true,
           businessType: true,
           status: true,
+          trialEndsAt: true,
+          createdAt: true,
         },
       },
     },

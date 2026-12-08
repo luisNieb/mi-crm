@@ -46,6 +46,7 @@ const UpdateStoreSettingsSchema = z.object({
   option1Label: z.string().min(1).max(30).default('Color'),
   option2Label: z.string().min(1).max(30).default('Talla'),
   headerBanner: z.string().max(50).optional().nullable(),
+  trackStock: z.boolean().optional(),
 })
 
 export async function updateStoreSettingsAction(
@@ -83,6 +84,7 @@ export async function updateStoreSettingsAction(
       option1Label: data.option1Label,
       option2Label: data.option2Label,
       headerBanner: data.headerBanner || null,
+      trackStock: data.trackStock ?? false,
     },
   })
 

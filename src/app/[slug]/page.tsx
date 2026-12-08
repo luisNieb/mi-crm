@@ -3,15 +3,20 @@ import { Metadata } from 'next'
 import { prisma } from '@/src/lib/prisma'
 import { trackStoreEventAction } from '../actions/store.actions'
 import { PublicProduct } from '@/src/components/shared/PublicProductCard'
-import { ColorVariant } from '@/src/types/catalog'
 import { PublicCatalogClient } from '@/src/components/shared/PublicCatalogClient'
 import { getHeaderPreset } from '@/src/lib/header-presets'
+import { normalizeStoredVariants } from '@/src/lib/color-hex'
+import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
 
 
 
 interface CatalogPageProps {
   params: Promise<{ slug: string }>
 }
+
+// El catálogo depende de datos por tienda (no hay shell estático útil),
+// así que permitimos que la ruta se renderice de forma bloqueante.
+export const instant = false
 
 export async function generateMetadata({
   params,
@@ -48,7 +53,25 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
     },
   })
 
-  if (!store || store.status === 'SUSPENDED') {
+  if (!store) {
+    notFound()
+  }
+
+  const access = evaluateTrialState(
+    store.status,
+    store.trialEndsAt,
+    store.createdAt
+  )
+
+  // Si la prueba de 15 días venció, sincronizamos el estado y pausamos el catálogo público
+  if (store.status === 'TRIAL' && access.isTrialExpired) {
+    await prisma.store.update({
+      where: { id: store.id },
+      data: { status: 'SUSPENDED' },
+    })
+  }
+
+  if (store.status === 'SUSPENDED' || access.status === 'SUSPENDED') {
     notFound()
   }
 
@@ -81,7 +104,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
     retailPrice: Number(p.retailPrice),
     wholesalePrice: Number(p.wholesalePrice),
     processedImage: p.processedImage,
-    variants: (Array.isArray(p.variants) ? p.variants : []) as ColorVariant[],
+    variants: normalizeStoredVariants(p.variants),
   }))
 
   const wholesaleBannerText =
@@ -215,6 +238,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
             option1Label: store.option1Label,
             option2Label: store.option2Label,
           }}
+          trackStock={store.trackStock}
           products={serializedProducts}
         />
       </main>

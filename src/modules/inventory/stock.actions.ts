@@ -1,0 +1,86 @@
+'use server'
+
+import { getCurrentUser } from '@/src/lib/auth'
+import { ColorVariant } from '@/src/types/catalog'
+import { ensureHex } from '@/src/lib/color-hex'
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+import { assertStoreOperational } from '../subsbriptions/subscription'
+import { Prisma } from '@/src/generated/prisma'
+import { prisma } from '@/src/lib/prisma'
+
+
+const UpdateProductStockSchema = z.object({
+  productId: z.string().min(1),
+  variants: z.array(
+    z.object({
+      color: z.string(),
+      hex: z.string().optional(),
+      sizes: z.array(
+        z.object({
+          size: z.string(),
+          available: z.boolean(),
+          stock: z.number().int().min(0).optional(),
+        })
+      ),
+    })
+  ),
+})
+
+export async function updateProductVariantsStockAction(input: {
+  productId: string
+  variants: ColorVariant[]
+}) {
+  try {
+    const user = await getCurrentUser()
+    if (!user || !user.store) {
+      return { error: 'No autorizado.' }
+    }
+
+    const { store } = await assertStoreOperational(user.store.id)
+
+    const parsed = UpdateProductStockSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: 'Datos de existencias inválidos.' }
+    }
+
+    // Sincronizar disponibilidad automática cuando trackStock está activo
+    const normalizedVariants: ColorVariant[] = parsed.data.variants.map((v) => ({
+      ...v,
+      hex: ensureHex(v.hex, v.color),
+      sizes: v.sizes.map((s) => {
+        const cleanStock = typeof s.stock === 'number' ? Math.max(0, s.stock) : 0
+        return {
+          ...s,
+          stock: cleanStock,
+          available: store.trackStock ? cleanStock > 0 : s.available,
+        }
+      }),
+    }))
+
+    const updated = await prisma.product.updateMany({
+      where: {
+        id: parsed.data.productId,
+        storeId: store.id,
+      },
+      data: {
+        variants: normalizedVariants as unknown as Prisma.InputJsonValue,
+      },
+    })
+
+    if (updated.count === 0) {
+      return { error: 'Producto no encontrado.' }
+    }
+
+    revalidatePath('/inventario')
+    revalidatePath(`/${store.slug}`)
+    return { success: true }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo actualizar el inventario.',
+    }
+  }
+}
