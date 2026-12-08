@@ -1,0 +1,216 @@
+'use client'
+
+
+import { Button } from '@/src/components/ui/Button'
+import { CartSummary } from '@/src/lib/watsapp'
+
+interface CartDrawerProps {
+  summary: CartSummary
+  isOpen: boolean
+  primaryColor: string
+  option1Label: string
+  option2Label: string
+  customerNote: string
+  onCustomerNoteChange: (val: string) => void
+  onOpen: () => void
+  onClose: () => void
+  onUpdateQuantity: (
+    productId: string,
+    color: string,
+    size: string,
+    delta: number
+  ) => void
+  onClear: () => void
+  onSendWhatsApp: () => void
+}
+
+export function CartDrawer({
+  summary,
+  isOpen,
+  primaryColor,
+  option1Label,
+  option2Label,
+  customerNote,
+  onCustomerNoteChange,
+  onOpen,
+  onClose,
+  onUpdateQuantity,
+  onClear,
+  onSendWhatsApp,
+}: CartDrawerProps) {
+  if (summary.totalPieces === 0) return null
+
+  return (
+    <>
+      {/* Barra flotante inferior persistente */}
+      {!isOpen && (
+        <div className="fixed bottom-4 inset-x-3 z-40 mx-auto max-w-2xl">
+          <button
+            type="button"
+            onClick={onOpen}
+            style={{ backgroundColor: primaryColor }}
+            className="flex w-full flex-col rounded-2xl p-3.5 text-white shadow-xl active:scale-[0.99] transition-transform cursor-pointer"
+          >
+            {/* Indicador de progreso hacia precio de mayoreo */}
+            <div className="mb-1.5 w-full rounded-lg bg-black/20 px-2.5 py-1 text-left text-xs font-medium">
+              {summary.isWholesaleUnlocked ? '🎉 ' : '💡 '}
+              {summary.progressMessage}
+            </div>
+
+            <div className="flex w-full items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-xs font-extrabold text-gray-900">
+                  {summary.totalPieces}
+                </span>
+                <span className="text-sm font-bold">Ver mi pedido</span>
+              </div>
+
+              <div className="text-right">
+                <span className="text-base font-extrabold">
+                  ${summary.finalTotal.toLocaleString('es-MX')} MXN
+                </span>
+              </div>
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Modal / Drawer deslizable del pedido */}
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-xs">
+          <div className="mx-auto flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl">
+            {/* Cabecera del carrito */}
+            <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+              <div>
+                <h2 className="text-base font-bold text-gray-900">
+                  Tu Pedido ({summary.totalPieces}{' '}
+                  {summary.totalPieces === 1 ? 'pieza' : 'piezas'})
+                </h2>
+                <p
+                  className={`text-xs font-medium mt-0.5 ${
+                    summary.isWholesaleUnlocked
+                      ? 'text-emerald-700'
+                      : 'text-amber-700'
+                  }`}
+                >
+                  {summary.progressMessage}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 cursor-pointer"
+                aria-label="Cerrar carrito"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Lista de artículos */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
+              {summary.items.map((item) => (
+                <div
+                  key={`${item.productId}-${item.color}-${item.size}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-sm font-semibold text-gray-900">
+                      {item.productName}
+                    </h3>
+                    <p className="text-xs text-gray-500">
+                      {option1Label}: {item.color} · {option2Label}: {item.size}
+                    </p>
+                    <div className="mt-1 flex items-center gap-2 text-xs">
+                      <span className="font-bold text-gray-900">
+                        ${item.appliedUnitPrice.toLocaleString('es-MX')} c/u
+                      </span>
+                      {item.isWholesaleItem && (
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                          MAYOREO
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Controles - / + */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateQuantity(item.productId, item.color, item.size, -1)
+                      }
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 cursor-pointer"
+                    >
+                      −
+                    </button>
+                    <span className="w-6 text-center text-sm font-bold text-gray-900">
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateQuantity(item.productId, item.color, item.size, 1)
+                      }
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {/* Nota opcional del comprador */}
+              <div className="mt-2">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Nota para la tienda (opcional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej. Envío a Guadalajara o paso a recoger hoy"
+                  value={customerNote}
+                  onChange={(e) => onCustomerNoteChange(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm text-gray-900"
+                />
+              </div>
+            </div>
+
+            {/* Resumen de totales y botón de WhatsApp */}
+            <div className="border-t border-gray-200 bg-gray-50 px-5 py-4">
+              {summary.totalSavings > 0 && (
+                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-emerald-700">
+                  <span>Ahorro aplicado por mayoreo:</span>
+                  <span>-${summary.totalSavings.toLocaleString('es-MX')} MXN</span>
+                </div>
+              )}
+
+              <div className="mb-3.5 flex items-center justify-between">
+                <span className="text-sm font-semibold text-gray-700">
+                  Total estimado:
+                </span>
+                <span className="text-xl font-extrabold text-gray-900">
+                  ${summary.finalTotal.toLocaleString('es-MX')} MXN
+                </span>
+              </div>
+
+              <div className="flex gap-2.5">
+                <Button type="button" variant="outline" onClick={onClear}>
+                  Vaciar
+                </Button>
+                <Button
+                  type="button"
+                  variant="whatsapp"
+                  fullWidth
+                  size="lg"
+                  onClick={onSendWhatsApp}
+                >
+                  Enviar pedido por WhatsApp
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,117 @@
+'use client'
+
+import { useState, useEffect, useMemo, useCallback } from 'react'
+import { buildWhatsAppOrderUrl, CartItem, evaluateCartWholesale, StoreWholesaleConfig } from '../lib/watsapp'
+import { trackStoreEventAction } from '../app/actions/store.actions'
+
+
+export function useCart(storeId: string, storeSlug: string, config: StoreWholesaleConfig) {
+  const storageKey = `catalogo_cart_${storeSlug}`
+  const [items, setItems] = useState<CartItem[]>([])
+  const [isOpen, setIsOpen] = useState(false)
+  const [customerNote, setCustomerNote] = useState('')
+  const [hydrated, setHydrated] = useState(false)
+
+  // Cargar carrito guardado en el dispositivo del comprador
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) setItems(parsed)
+      }
+    } catch {
+      // Ignorar errores de almacenamiento privado
+    } finally {
+      setHydrated(true)
+    }
+  }, [storageKey])
+
+  // Sincronizar cambios en localStorage
+  useEffect(() => {
+    if (!hydrated) return
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(items))
+    } catch {
+      // Ignorar si el navegador bloquea storage
+    }
+  }, [items, storageKey, hydrated])
+
+  const addItem = useCallback((newItem: Omit<CartItem, 'quantity'>, quantity = 1) => {
+    setItems((prev) => {
+      const existingIndex = prev.findIndex(
+        (i) =>
+          i.productId === newItem.productId &&
+          i.color === newItem.color &&
+          i.size === newItem.size
+      )
+
+      if (existingIndex > -1) {
+        const updated = [...prev]
+        updated[existingIndex] = {
+          ...updated[existingIndex],
+          quantity: updated[existingIndex].quantity + quantity,
+        }
+        return updated
+      }
+
+      return [...prev, { ...newItem, quantity }]
+    })
+  }, [])
+
+  const updateQuantity = useCallback(
+    (productId: string, color: string, size: string, delta: number) => {
+      setItems((prev) =>
+        prev
+          .map((item) => {
+            if (
+              item.productId === productId &&
+              item.color === color &&
+              item.size === size
+            ) {
+              return { ...item, quantity: item.quantity + delta }
+            }
+            return item
+          })
+          .filter((item) => item.quantity > 0)
+      )
+    },
+    []
+  )
+
+  const clearCart = useCallback(() => {
+    setItems([])
+    setCustomerNote('')
+  }, [])
+
+  // Evaluación automática de precios menudeo vs mayoreo
+  const summary = useMemo(
+    () => evaluateCartWholesale(items, config),
+    [items, config]
+  )
+
+  // Generar enlace prellenado y registrar clic de conversión
+  const sendOrderToWhatsApp = useCallback(() => {
+    if (summary.items.length === 0) return
+
+    const { url } = buildWhatsAppOrderUrl(items, config, customerNote)
+
+    // Registrar clic en segundo plano sin frenar la apertura de WhatsApp
+    void trackStoreEventAction(storeId, 'WHATSAPP_CLICK')
+
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }, [items, config, customerNote, summary.items.length, storeId])
+
+  return {
+    items,
+    summary,
+    isOpen,
+    setIsOpen,
+    customerNote,
+    setCustomerNote,
+    addItem,
+    updateQuantity,
+    clearCart,
+    sendOrderToWhatsApp,
+  }
+}

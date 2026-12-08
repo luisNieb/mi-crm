@@ -1,0 +1,187 @@
+import { WholesaleRuleType } from "../generated/prisma"
+
+
+export interface CartItem {
+  productId: string
+  productName: string
+  color: string
+  size: string
+  quantity: number
+  retailPrice: number
+  wholesalePrice: number
+}
+
+export interface StoreWholesaleConfig {
+  storeName: string
+  whatsappNumber: string
+  wholesaleRuleType: WholesaleRuleType
+  wholesaleMinPieces: number
+  wholesaleMinAmount: number | null
+  option1Label?: string // Ej. "Color" o "Material"
+  option2Label?: string // Ej. "Talla", "Número" o "Medida"
+}
+
+export interface EvaluatedCartItem extends CartItem {
+  appliedUnitPrice: number
+  isWholesaleItem: boolean
+  subtotal: number
+}
+
+export interface CartSummary {
+  items: EvaluatedCartItem[]
+  totalPieces: number
+  retailSubtotal: number
+  finalTotal: number
+  totalSavings: number
+  isWholesaleUnlocked: boolean
+  progressMessage: string
+}
+
+/**
+ * Evalúa el carrito aplicando la regla de mayoreo de la tienda:
+ * - MIN_PIECES: Desbloquea mayoreo en todo el carrito si suma >= N piezas surtidas.
+ * - PER_MODEL: Desbloquea mayoreo por modelo si la suma de piezas de ese mismo productId >= N.
+ * - MIN_AMOUNT: Desbloquea mayoreo en todo el carrito si el subtotal a menudeo >= $X MXN.
+ */
+export function evaluateCartWholesale(
+  rawItems: CartItem[],
+  config: StoreWholesaleConfig
+): CartSummary {
+  const validItems = rawItems.filter((item) => item.quantity > 0)
+
+  const totalPieces = validItems.reduce((sum, item) => sum + item.quantity, 0)
+  const retailSubtotal = validItems.reduce(
+    (sum, item) => sum + item.retailPrice * item.quantity,
+    0
+  )
+
+  // Agrupamos piezas por modelo (productId) para evaluar la regla PER_MODEL
+  const piecesByModel = validItems.reduce<Record<string, number>>((acc, item) => {
+    acc[item.productId] = (acc[item.productId] || 0) + item.quantity
+    return acc
+  }, {})
+
+  let globalWholesale = false
+  let progressMessage = ''
+
+  if (config.wholesaleRuleType === 'MIN_PIECES') {
+    const min = Math.max(1, config.wholesaleMinPieces)
+    globalWholesale = totalPieces >= min
+    const missing = min - totalPieces
+    progressMessage = globalWholesale
+      ? `¡Precio de mayoreo activado! (${totalPieces} piezas)`
+      : `Agrega ${missing} ${missing === 1 ? 'pieza más' : 'piezas más'} para activar precio de mayoreo`
+  } else if (config.wholesaleRuleType === 'MIN_AMOUNT') {
+    const minAmount = Number(config.wholesaleMinAmount ?? 0)
+    globalWholesale = retailSubtotal >= minAmount
+    const missing = Math.max(0, minAmount - retailSubtotal)
+    progressMessage = globalWholesale
+      ? `¡Precio de mayoreo activado! (Compra mayor a $${minAmount.toLocaleString('es-MX')})`
+      : `Agrega $${missing.toLocaleString('es-MX')} MXN más para activar precio de mayoreo`
+  } else if (config.wholesaleRuleType === 'PER_MODEL') {
+    const minPerModel = Math.max(1, config.wholesaleMinPieces)
+    const hasAnyWholesaleModel = Object.values(piecesByModel).some((qty) => qty >= minPerModel)
+    globalWholesale = hasAnyWholesaleModel
+    progressMessage = hasAnyWholesaleModel
+      ? `Mayoreo activo en modelos con ${minPerModel}+ piezas`
+      : `Lleva ${minPerModel} piezas de un mismo modelo para precio de mayoreo`
+  }
+
+  const evaluatedItems: EvaluatedCartItem[] = validItems.map((item) => {
+    const isWholesaleItem =
+      config.wholesaleRuleType === 'PER_MODEL'
+        ? (piecesByModel[item.productId] || 0) >= Math.max(1, config.wholesaleMinPieces)
+        : globalWholesale
+
+    const appliedUnitPrice = isWholesaleItem ? item.wholesalePrice : item.retailPrice
+
+    return {
+      ...item,
+      appliedUnitPrice,
+      isWholesaleItem,
+      subtotal: appliedUnitPrice * item.quantity,
+    }
+  })
+
+  const finalTotal = evaluatedItems.reduce((sum, item) => sum + item.subtotal, 0)
+  const totalSavings = Math.max(0, retailSubtotal - finalTotal)
+
+  return {
+    items: evaluatedItems,
+    totalPieces,
+    retailSubtotal,
+    finalTotal,
+    totalSavings,
+    isWholesaleUnlocked: globalWholesale,
+    progressMessage,
+  }
+}
+
+/**
+ * Normaliza el teléfono a formato internacional requerido por wa.me (sin +, espacios ni guiones)
+ */
+function sanitizeWhatsAppNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  if (digits.length === 10) return `521${digits}`
+  return digits
+}
+
+function formatMXN(amount: number): string {
+  return `$${amount.toLocaleString('es-MX', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`
+}
+
+/**
+ * Construye el texto estructurado del pedido y devuelve la URL lista para abrir WhatsApp
+ */
+export function buildWhatsAppOrderUrl(
+  rawItems: CartItem[],
+  config: StoreWholesaleConfig,
+  customerNote?: string
+): { url: string; messageText: string; summary: CartSummary } {
+  const summary = evaluateCartWholesale(rawItems, config)
+  const cleanPhone = sanitizeWhatsAppNumber(config.whatsappNumber)
+
+  const opt1 = config.option1Label || 'Color'
+  const opt2 = config.option2Label || 'Talla'
+
+  const lines: string[] = [
+    `Hola *${config.storeName}*, quiero hacer el siguiente pedido desde su catálogo:`,
+    '',
+  ]
+
+  summary.items.forEach((item, index) => {
+    const priceTag = item.isWholesaleItem ? 'Mayoreo' : 'Menudeo'
+    lines.push(
+      `*${index + 1}. ${item.productName}*`,
+      `   • ${opt1}: ${item.color} | ${opt2}: ${item.size}`,
+      `   • Cant: ${item.quantity} x ${formatMXN(item.appliedUnitPrice)} (${priceTag}) = *${formatMXN(item.subtotal)}*`
+    )
+  })
+
+  lines.push('', '────────────────────')
+  lines.push(`*Total de piezas:* ${summary.totalPieces}`)
+
+  if (summary.totalSavings > 0) {
+    lines.push(`*Ahorro por mayoreo:* -${formatMXN(summary.totalSavings)}`)
+  }
+
+  lines.push(`*TOTAL ESTIMADO: ${formatMXN(summary.finalTotal)} MXN*`)
+
+  if (customerNote && customerNote.trim().length > 0) {
+    lines.push('', `*Nota del cliente:* ${customerNote.trim()}`)
+  }
+
+  lines.push('', '¿Me confirman existencia y datos para el envío/pago?')
+
+  const messageText = lines.join('\n')
+  const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageText)}`
+
+  return {
+    url,
+    messageText,
+    summary,
+  }
+}

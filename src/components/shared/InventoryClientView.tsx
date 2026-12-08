@@ -1,0 +1,114 @@
+'use client'
+
+import { InventoryProduct, StatusFilter, useInventoryManager } from '@/src/hooks/useInventoryManager';
+import Link from 'next/link'
+import { Button } from '../ui/Button';
+import { InventoryProductCard } from './InventoryProductCard';
+import { BulkActionBar } from './BulkActionBar';
+
+
+const FILTER_TABS: { value: StatusFilter; label: string }[] = [
+  { value: 'ALL', label: 'Todos' },
+  { value: 'ACTIVE', label: 'Activos' },
+  { value: 'INACTIVE', label: 'Pausados' },
+]
+
+export function InventoryClientView({
+  initialProducts,
+}: {
+  initialProducts: InventoryProduct[]
+}) {
+  const {
+    products,
+    filteredProducts,
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    selectedIds,
+    toggleSelect,
+    clearSelection,
+    busyProductId,
+    isBulkPending,
+    handleToggleActive,
+    handleToggleSize,
+    handleUpdatePrices,
+    executeBulkAction,
+  } = useInventoryManager(initialProducts)
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      {/* Buscador y Filtros */}
+      <div className="flex flex-col gap-2.5">
+        <input
+          type="search"
+          placeholder="Buscar modelo o categoría..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+        />
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex gap-1.5">
+            {FILTER_TABS.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setStatusFilter(tab.value)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  statusFilter === tab.value
+                    ? 'bg-gray-900 text-white'
+                    : 'bg-white text-gray-600 border border-gray-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="text-xs text-gray-500">
+            {filteredProducts.length} de {products.length}
+          </span>
+        </div>
+      </div>
+
+      {/* Lista de Modelos */}
+      {filteredProducts.length === 0 ? (
+        <div className="mt-6 rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center">
+          <p className="text-sm font-medium text-gray-700">
+            {products.length === 0
+              ? 'Aún no tienes modelos en tu catálogo'
+              : 'Ningún modelo coincide con tu búsqueda'}
+          </p>
+          {products.length === 0 && (
+            <Link href="/nuevo" className="mt-4 inline-block">
+              <Button size="md">+ Subir mi primer modelo con IA</Button>
+            </Link>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {filteredProducts.map((product) => (
+            <InventoryProductCard
+              key={product.id}
+              product={product}
+              isSelected={selectedIds.includes(product.id)}
+              isBusy={busyProductId === product.id}
+              onToggleSelect={toggleSelect}
+              onToggleActive={handleToggleActive}
+              onToggleSize={handleToggleSize}
+              onSavePrices={handleUpdatePrices}
+            />
+          ))}
+        </div>
+      )}
+
+      <BulkActionBar
+        selectedCount={selectedIds.length}
+        isPending={isBulkPending}
+        onClear={clearSelection}
+        onExecute={executeBulkAction}
+      />
+    </div>
+  )
+}

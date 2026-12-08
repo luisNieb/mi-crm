@@ -1,0 +1,72 @@
+import { StoreSettingsForm } from '@/src/components/shared/StoreSettingsForm'
+import { getCurrentUser } from '@/src/lib/auth'
+import { prisma } from '@/src/lib/prisma'
+
+import { redirect } from 'next/navigation'
+
+
+
+
+export default async function ConfiguracionPage() {
+  const user = await getCurrentUser()
+  if (!user || !user.store) {
+    redirect('/login')
+  }
+
+  const [stores, cloudBanners] = await Promise.all([
+  prisma.store.findUnique({ where: { id: user.store.id } }),
+  prisma.bannerTemplate.findMany({
+    where: { isActive: true },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, name: true, categoryHint: true, imageUrl: true },
+  }),
+])
+
+
+  const store = await prisma.store.findUnique({
+    where: { id: user.store.id },
+  })
+
+  if (!store) {
+    redirect('/login')
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <h1 className="text-lg font-bold text-gray-900">Ajustes de mi tienda</h1>
+        <p className="text-xs text-gray-500">
+          Configura tus reglas de mayoreo, WhatsApp y apariencia pública.
+        </p>
+      </div>
+
+      <StoreSettingsForm
+        initialData={{
+          name: store.name,
+          slug: store.slug,
+          businessType: store.businessType,
+          whatsappNumber: store.whatsappNumber,
+          primaryColor: store.primaryColor,
+          logoUrl: store.logoUrl,
+          address: store.address,
+          shippingInfo: store.shippingInfo,
+          instagramUrl: store.instagramUrl,
+          facebookUrl: store.facebookUrl,
+          tiktokUrl: store.tiktokUrl,
+          wholesaleRuleType: store.wholesaleRuleType,
+          wholesaleMinPieces: store.wholesaleMinPieces,
+          wholesaleMinAmount: store.wholesaleMinAmount
+            ? Number(store.wholesaleMinAmount)
+            : null,
+          option1Label: store.option1Label,
+          option2Label: store.option2Label,
+          viewsCount: store.viewsCount,
+          whatsappClicks: store.whatsappClicks,
+          headerBanner:store.headerBanner || ''
+        }}
+        cloudBanners={cloudBanners}
+        
+      />
+    </div>
+  )
+}

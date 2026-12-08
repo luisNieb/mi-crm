@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  SUPERADMIN
+}
+
+
+
+enum BusinessType {
+  CLOTHING    // Ropa y textil
+  FOOTWEAR    // Zapaterías
+  JEWELRY     // Joyería y accesorios
+  GENERAL     // Otros comercios
+}
+
+enum WholesaleRuleType {
+  MIN_PIECES  // Piezas surtidas (ej. 6 prendas en total)
+  PER_MODEL   // Corrida o mínimo del mismo modelo
+  MIN_AMOUNT  // Monto mínimo en carrito (ej. $1,500 MXN en joyería)
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+}
+
+
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String?
+  role         UserRole @default(USER)
+  store     Store?
+  createdAt DateTime @default(now())
+ 
+}
+
+model BannerTemplate {
+  id           String   @id @default(cuid())
+  name         String
+  categoryHint String   @default("General")
+  imageUrl     String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Store {
+  id                 String             @id @default(cuid())
+  slug               String             @unique
+  name               String
+  businessType       BusinessType       @default(CLOTHING)
+  whatsappNumber     String
+
+  // Identidad Visual y Confianza
+  logoUrl            String?
+  primaryColor       String             @default("#111827")
+  headerBanner       String?
+  address            String?
+  shippingInfo       String?
+  instagramUrl       String?
+  facebookUrl        String?
+  tiktokUrl          String?
+
+  // Reglas de Mayoreo Multi-Giro
+  wholesaleRuleType  WholesaleRuleType  @default(MIN_PIECES)
+  wholesaleMinPieces Int                @default(6)
+  wholesaleMinAmount Decimal?           @db.Decimal(10, 2)
+  option1Label       String             @default("Color")
+  option2Label       String             @default("Talla")
+
+  // Métricas Simples de Conversión
+  viewsCount         Int                @default(0)
+  whatsappClicks     Int                @default(0)
+
+  status             SubscriptionStatus @default(TRIAL)
+  ownerId            String             @unique
+  owner              User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  products           Product[]
+
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([slug])
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  storeId        String
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  name           String
+  description    String?
+  category       String?
+
+  retailPrice    Decimal  @db.Decimal(10, 2)
+  wholesalePrice Decimal  @db.Decimal(10, 2)
+
+  originalImage  String
+  processedImage String
+
+  // Matriz: [{ color: "Negro", sizes: [{ size: "M", available: true }] }]
+  variants       Json     @default("[]")
+
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  clicksCount    Int      @default(0)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([storeId, isActive])
+}

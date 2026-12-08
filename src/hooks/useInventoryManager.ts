@@ -1,0 +1,187 @@
+'use client'
+
+import { useState, useMemo, useTransition } from 'react'
+
+import { ColorVariant } from '@/src//types/catalog'
+import { bulkUpdateProductsAction, toggleProductActiveAction, toggleVariantSizeAction, updateProductPricesAction } from '../app/actions/product.actions'
+
+export interface InventoryProduct {
+  id: string
+  name: string
+  category: string | null
+  retailPrice: number
+  wholesalePrice: number
+  processedImage: string
+  isActive: boolean
+  variants: ColorVariant[]
+}
+
+export type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE'
+
+export function useInventoryManager(initialProducts: InventoryProduct[]) {
+  const [products, setProducts] = useState<InventoryProduct[]>(initialProducts)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [busyProductId, setBusyProductId] = useState<string | null>(null)
+  const [isBulkPending, startBulkTransition] = useTransition()
+
+  // Filtrado instantáneo en cliente (búsqueda por nombre/categoría + estado)
+  const filteredProducts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase()
+    return products.filter((p) => {
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ACTIVE' && p.isActive) ||
+        (statusFilter === 'INACTIVE' && !p.isActive)
+
+      if (!matchesStatus) return false
+      if (!query) return true
+
+      return (
+        p.name.toLowerCase().includes(query) ||
+        (p.category && p.category.toLowerCase().includes(query))
+      )
+    })
+  }, [products, searchQuery, statusFilter])
+
+  // 1. Toggle optimista de modelo completo (Encender / Apagar)
+  const handleToggleActive = async (productId: string, nextActive: boolean) => {
+    setProducts((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, isActive: nextActive } : p))
+    )
+    setBusyProductId(productId)
+    try {
+      await toggleProductActiveAction(productId, nextActive)
+    } catch {
+      // Revertir en caso de fallo de red
+      setProducts((prev) =>
+        prev.map((p) => (p.id === productId ? { ...p, isActive: !nextActive } : p))
+      )
+    } finally {
+      setBusyProductId(null)
+    }
+  }
+
+  // 2. Toggle optimista de una talla/medida específica
+  const handleToggleSize = async (
+    productId: string,
+    colorName: string,
+    sizeName: string
+  ) => {
+    const previousProducts = products
+
+    setProducts((prev) =>
+      prev.map((p) => {
+        if (p.id !== productId) return p
+        return {
+          ...p,
+          variants: p.variants.map((v) =>
+            v.color !== colorName
+              ? v
+              : {
+                  ...v,
+                  sizes: v.sizes.map((s) =>
+                    s.size === sizeName ? { ...s, available: !s.available } : s
+                  ),
+                }
+          ),
+        }
+      })
+    )
+
+    try {
+      await toggleVariantSizeAction(productId, colorName, sizeName)
+    } catch {
+      setProducts(previousProducts)
+    }
+  }
+
+  // 3. Edición rápida de precios menudeo / mayoreo
+  const handleUpdatePrices = async (
+    productId: string,
+    retailPrice: number,
+    wholesalePrice: number
+  ) => {
+    const previousProducts = products
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === productId ? { ...p, retailPrice, wholesalePrice } : p
+      )
+    )
+    setBusyProductId(productId)
+    try {
+      await updateProductPricesAction(productId, retailPrice, wholesalePrice)
+    } catch {
+      setProducts(previousProducts)
+    } finally {
+      setBusyProductId(null)
+    }
+  }
+
+  // 4. Selección múltiple y acciones masivas
+  const toggleSelect = (productId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId]
+    )
+  }
+
+  const clearSelection = () => setSelectedIds([])
+
+  const executeBulkAction = (
+    operation: 'PRICE_DELTA' | 'PRICE_PERCENTAGE' | 'SET_ACTIVE' | 'SET_INACTIVE',
+    value?: number
+  ) => {
+    if (selectedIds.length === 0) return
+
+    startBulkTransition(async () => {
+      await bulkUpdateProductsAction({
+        productIds: selectedIds,
+        operation,
+        value,
+      })
+
+      setProducts((prev) =>
+        prev.map((p) => {
+          if (!selectedIds.includes(p.id)) return p
+          if (operation === 'SET_ACTIVE') return { ...p, isActive: true }
+          if (operation === 'SET_INACTIVE') return { ...p, isActive: false }
+          if (typeof value === 'number') {
+            const nextRetail =
+              operation === 'PRICE_DELTA'
+                ? Math.max(0, p.retailPrice + value)
+                : Math.max(0, Math.round(p.retailPrice * (1 + value / 100)))
+            const nextWholesale =
+              operation === 'PRICE_DELTA'
+                ? Math.max(0, p.wholesalePrice + value)
+                : Math.max(0, Math.round(p.wholesalePrice * (1 + value / 100)))
+            return { ...p, retailPrice: nextRetail, wholesalePrice: nextWholesale }
+          }
+          return p
+        })
+      )
+
+      setSelectedIds([])
+    })
+  }
+
+  return {
+    products,
+    filteredProducts,
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    selectedIds,
+    toggleSelect,
+    clearSelection,
+    busyProductId,
+    isBulkPending,
+    handleToggleActive,
+    handleToggleSize,
+    handleUpdatePrices,
+    executeBulkAction,
+  }
+}

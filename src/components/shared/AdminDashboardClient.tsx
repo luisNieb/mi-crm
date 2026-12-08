@@ -1,0 +1,289 @@
+'use client'
+
+import { useRef } from 'react'
+import Link from 'next/link'
+import { SubscriptionStatus } from '@/src/generated/prisma'
+import { useAdminPanel } from '@/src/hooks/useAdminPanel'
+import { Input } from '@/src/components/ui/Input'
+import { Button } from '@/src/components/ui/Button'
+
+
+export interface AdminStoreItem {
+  id: string
+  name: string
+  slug: string
+  businessType: string
+  whatsappNumber: string
+  status: SubscriptionStatus
+  viewsCount: number
+  whatsappClicks: number
+  productsCount: number
+  ownerName: string | null
+  ownerEmail: string
+  createdAt: string
+}
+
+export interface AdminBannerItem {
+  id: string
+  name: string
+  categoryHint: string
+  imageUrl: string
+  isActive: boolean
+}
+
+export function AdminDashboardClient({
+  stores,
+  banners,
+}: {
+  stores: AdminStoreItem[]
+  banners: AdminBannerItem[]
+}) {
+  const admin = useAdminPanel()
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const activeStoresCount = stores.filter((s) => s.status === 'ACTIVE').length
+  const totalViews = stores.reduce((acc, s) => acc + s.viewsCount, 0)
+  const totalLeads = stores.reduce((acc, s) => acc + s.whatsappClicks, 0)
+
+  return (
+    <div className="flex flex-col gap-6 pb-12">
+      {/* KPIs Globales del SaaS */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
+          <span className="text-xs text-gray-500">Tiendas Activas</span>
+          <p className="mt-1 text-2xl font-extrabold text-gray-900">
+            {activeStoresCount} <span className="text-xs font-normal text-gray-400">/ {stores.length}</span>
+          </p>
+        </div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
+          <span className="text-xs text-gray-500">Banners Cloudinary</span>
+          <p className="mt-1 text-2xl font-extrabold text-indigo-600">
+            {banners.filter((b) => b.isActive).length}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
+          <span className="text-xs text-gray-500">Visitas Totales</span>
+          <p className="mt-1 text-2xl font-extrabold text-gray-900">
+            {totalViews.toLocaleString('es-MX')}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
+          <span className="text-xs text-gray-500">Pedidos WhatsApp</span>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+            {totalLeads.toLocaleString('es-MX')}
+          </p>
+        </div>
+      </div>
+
+      {admin.error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          {admin.error}
+        </div>
+      )}
+
+      {admin.successMsg && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+          {admin.successMsg}
+        </div>
+      )}
+
+      {/* SECCIÓN 1: Gestor de Banners en Cloudinary */}
+      <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs flex flex-col gap-4">
+        <div>
+          <h2 className="text-base font-bold text-gray-900">
+            Galería de Banners Oficiales (Cloudinary)
+          </h2>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Sube fotografías horizontales (ej. 1200×400px). Aparecerán automáticamente en los ajustes de todos tus clientes.
+          </p>
+        </div>
+
+        {/* Formulario para subir un nuevo banner */}
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3.5 sm:grid-cols-3">
+          <Input
+            label="Nombre del banner"
+            placeholder="Ej. Colección Otoño Boutique"
+            value={admin.bannerName}
+            onChange={(e) => admin.setBannerName(e.target.value)}
+          />
+          <Input
+            label="Etiqueta / Giro"
+            placeholder="Ej. Ropa y Moda"
+            value={admin.categoryHint}
+            onChange={(e) => admin.setCategoryHint(e.target.value)}
+          />
+          <div className="flex flex-col justify-end gap-1.5">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) admin.handleSelectBannerFile(file)
+              }}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fileRef.current?.click()}
+            >
+              {admin.previewUrl ? 'Cambiar imagen' : 'Elegir imagen'}
+            </Button>
+          </div>
+        </div>
+
+        {admin.previewUrl && (
+          <div className="flex flex-col gap-3 rounded-xl border border-gray-200 p-3">
+            <div className="relative h-28 w-full overflow-hidden rounded-lg bg-gray-900">
+              <img
+                src={admin.previewUrl}
+                alt="Vista previa"
+                className="h-full w-full object-cover opacity-80"
+              />
+              <div className="absolute inset-0 flex items-center px-4 text-white">
+                <div>
+                  <p className="text-sm font-extrabold">{admin.bannerName || 'Nombre de Tienda'}</p>
+                  <span className="text-[11px] bg-black/40 px-2 py-0.5 rounded">
+                    Vista previa con filtro oscuro
+                  </span>
+                </div>
+              </div>
+            </div>
+            <Button
+              type="button"
+              isLoading={admin.isUploading}
+              onClick={admin.handleUploadNewBanner}
+            >
+              Subir a Cloudinary y publicar banner
+            </Button>
+          </div>
+        )}
+
+        {/* Listado de banners subidos */}
+        {banners.length === 0 ? (
+          <p className="text-xs text-gray-400 italic">
+            Aún no has subido banners personalizados a Cloudinary.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {banners.map((banner) => (
+              <div
+                key={banner.id}
+                className={`overflow-hidden rounded-xl border ${
+                  banner.isActive ? 'border-gray-200' : 'border-gray-200 opacity-55'
+                }`}
+              >
+                <div className="relative h-24 w-full bg-gray-100">
+                  <img
+                    src={banner.imageUrl}
+                    alt={banner.name}
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute top-2 left-2 rounded bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
+                    {banner.categoryHint}
+                  </span>
+                </div>
+                <div className="p-2.5 flex items-center justify-between gap-2 bg-white">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-gray-900">
+                      {banner.name}
+                    </p>
+                    <p className="text-[10px] text-gray-500">
+                      {banner.isActive ? 'Visible para clientes' : 'Oculto'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={admin.isPending}
+                      onClick={() =>
+                        admin.handleToggleBanner(banner.id, !banner.isActive)
+                      }
+                      className="rounded-lg border border-gray-200 px-2 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
+                    >
+                      {banner.isActive ? 'Ocultar' : 'Activar'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={admin.isPending}
+                      onClick={() => admin.handleDeleteBanner(banner.id)}
+                      className="rounded-lg border border-red-100 bg-red-50 px-2 py-1 text-[11px] font-medium text-red-600 hover:bg-red-100 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* SECCIÓN 2: Directorio de Clientes Activos */}
+      <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs flex flex-col gap-3">
+        <div>
+          <h2 className="text-base font-bold text-gray-900">
+            Clientes y Tiendas Registradas ({stores.length})
+          </h2>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Monitorea actividad, productos publicados y estado de suscripción de cada comercio.
+          </p>
+        </div>
+
+        <div className="flex flex-col divide-y divide-gray-100">
+          {stores.map((store) => (
+            <div
+              key={store.id}
+              className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/${store.slug}`}
+                    target="_blank"
+                    className="truncate text-sm font-bold text-gray-900 hover:underline"
+                  >
+                    {store.name} ↗
+                  </Link>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      store.status === 'ACTIVE'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-red-100 text-red-700'
+                    }`}
+                  >
+                    {store.status === 'ACTIVE' ? 'ACTIVA' : 'SUSPENDIDA'}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Dueño: {store.ownerName} ({store.ownerEmail}) · WhatsApp: {store.whatsappNumber}
+                </p>
+                <p className="text-[11px] text-gray-400 mt-0.5">
+                  {store.productsCount} productos · {store.viewsCount} visitas · {store.whatsappClicks} pedidos WA
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={store.status === 'ACTIVE' ? 'outline' : 'primary'}
+                  disabled={admin.isPending}
+                  onClick={() =>
+                    admin.handleToggleStoreStatus(
+                      store.id,
+                      store.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+                    )
+                  }
+                >
+                  {store.status === 'ACTIVE' ? 'Suspender' : 'Reactivar'}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}

@@ -1,0 +1,167 @@
+'use client'
+
+import { StoreSettingsInitialData, useStoreSettings } from '@/src/hooks/useStoreSettings'
+import { FormEvent } from 'react'
+import { Input } from '../ui/Input'
+import { BusinessTypeSelector } from './BusinessTypeSelector'
+import { WholesaleRuleConfigurator } from './WholesaleRuleConfiguration'
+import { CloudBannerOption, StoreBrandingCard } from './StoreBrandingCard'
+import { Button } from '../ui/Button'
+import { StoreQrCard } from './StoreQrCard'
+import { SocialLinksCard } from './SocialLinksCard'
+
+
+interface StoreSettingsFormProps {
+  initialData: StoreSettingsInitialData
+  cloudBanners?: CloudBannerOption[]
+}
+
+
+export function StoreSettingsForm({
+ initialData,
+  cloudBanners,
+}:StoreSettingsFormProps) {
+  const s = useStoreSettings(initialData)
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    s.handleSaveSettings()
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-6">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-2xs">
+          <span className="text-xs text-gray-500">Visitas al catálogo</span>
+          <p className="mt-1 text-2xl font-extrabold text-gray-900">
+            {initialData.viewsCount.toLocaleString('es-MX')}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-2xs">
+          <span className="text-xs text-gray-500">Pedidos a WhatsApp</span>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-700">
+            {initialData.whatsappClicks.toLocaleString('es-MX')}
+          </p>
+        </div>
+      </div>
+
+      <StoreQrCard
+        storeSlug={initialData.slug}
+        storeName={s.name}
+        primaryColor={s.primaryColor}
+      />
+
+      {s.error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+        >
+          {s.error}
+        </div>
+      )}
+
+      {s.savedSuccess && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800"
+        >
+          ✓ Cambios guardados y publicados en /{initialData.slug}
+        </div>
+      )}
+
+      <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs flex flex-col gap-4">
+        <h2 className="text-sm font-bold text-gray-900">Datos del Negocio</h2>
+
+        <Input
+          label="Nombre de la tienda"
+          value={s.name}
+          onChange={(e) => s.setName(e.target.value)}
+          required
+        />
+
+        <Input
+          label="WhatsApp donde llegan los pedidos"
+          type="tel"
+          inputMode="numeric"
+          placeholder="445 123 4567"
+          helperText="A 10 dígitos (se agrega 521 automáticamente para México)."
+          value={s.whatsappNumber}
+          onChange={(e) => s.setWhatsappNumber(e.target.value)}
+          required
+        />
+
+        <BusinessTypeSelector
+          value={s.businessType}
+          onChange={s.handleBusinessTypeChange}
+        />
+
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            label="Etiqueta opción 1"
+            placeholder="Ej. Color"
+            value={s.option1Label}
+            onChange={(e) => s.setOption1Label(e.target.value)}
+            required
+          />
+          <Input
+            label="Etiqueta opción 2"
+            placeholder="Ej. Talla"
+            value={s.option2Label}
+            onChange={(e) => s.setOption2Label(e.target.value)}
+            required
+          />
+        </div>
+
+        <Input
+          label="Dirección o ubicación del local (opcional)"
+          placeholder="Ej. Calle Hidalgo #120, Zona Centro"
+          value={s.address}
+          onChange={(e) => s.setAddress(e.target.value)}
+        />
+
+        <Input
+          label="Información de envíos (opcional)"
+          placeholder="Ej. Envíos a todo México por Estafeta y Paquetexpress"
+          value={s.shippingInfo}
+          onChange={(e) => s.setShippingInfo(e.target.value)}
+        />
+      </section>
+
+      <SocialLinksCard
+        instagramUrl={s.instagramUrl}
+        facebookUrl={s.facebookUrl}
+        tiktokUrl={s.tiktokUrl}
+        onChangeInstagram={s.setInstagramUrl}
+        onChangeFacebook={s.setFacebookUrl}
+        onChangeTiktok={s.setTiktokUrl}
+      />
+
+      <WholesaleRuleConfigurator
+        ruleType={s.wholesaleRuleType}
+        minPieces={s.wholesaleMinPieces}
+        minAmount={s.wholesaleMinAmount}
+        onChangeRuleType={s.setWholesaleRuleType}
+        onChangeMinPieces={s.setWholesaleMinPieces}
+        onChangeMinAmount={s.setWholesaleMinAmount}
+      />
+
+      <StoreBrandingCard
+        storeName={s.name}
+        primaryColor={s.primaryColor}
+        logoUrl={s.logoUrl}
+        isUploadingLogo={s.isUploadingLogo}
+        headerBanner={s.headerBanner}
+        cloudBanners={cloudBanners}
+        onChangeBanner={s.setHeaderBanner}
+        onChangeColor={s.setPrimaryColor}
+        onUploadLogo={s.handleLogoUpload}
+        onRemoveLogo={() => s.setLogoUrl(null)}
+
+      />
+
+      <Button type="submit" fullWidth size="lg" isLoading={s.isPending}>
+        Guardar configuración
+      </Button>
+    </form>
+  )
+}

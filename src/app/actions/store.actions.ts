@@ -1,0 +1,126 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+
+import { BusinessType, WholesaleRuleType } from '@/src/generated/prisma'
+import { getCurrentUser } from '@/src/lib/auth'
+import { prisma } from '@/src/lib/prisma'
+
+
+// Agrega este helper arriba en src/actions/store.actions.ts
+function normalizeSocialUrl(
+  raw: string | null | undefined,
+  baseUrl: string
+): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed
+  }
+  const handle = trimmed.replace(/^@+/, '')
+  return `${baseUrl}${handle}`
+}
+
+const UpdateStoreSettingsSchema = z.object({
+  name: z.string().min(2, 'El nombre de la tienda es requerido'),
+  businessType: z.nativeEnum(BusinessType),
+  whatsappNumber: z
+    .string()
+    .min(10, 'Número de WhatsApp inválido')
+    .transform((val) => {
+      const digits = val.replace(/\D/g, '')
+      return digits.length === 10 ? `521${digits}` : digits
+    }),
+  primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Color hexadecimal inválido'),
+  logoUrl: z.string().url().optional().nullable(),
+  address: z.string().max(200).optional().nullable(),
+  shippingInfo: z.string().max(300).optional().nullable(),
+  instagramUrl: z.string().max(200).optional().nullable(),
+  facebookUrl: z.string().max(200).optional().nullable(),
+  tiktokUrl: z.string().max(200).optional().nullable(),
+  wholesaleRuleType: z.nativeEnum(WholesaleRuleType),
+  wholesaleMinPieces: z.coerce.number().int().min(1).default(6),
+  wholesaleMinAmount: z.coerce.number().min(0).optional().nullable(),
+  option1Label: z.string().min(1).max(30).default('Color'),
+  option2Label: z.string().min(1).max(30).default('Talla'),
+  headerBanner: z.string().max(50).optional().nullable(),
+})
+
+export async function updateStoreSettingsAction(
+  input: z.infer<typeof UpdateStoreSettingsSchema>
+) {
+  const user = await getCurrentUser()
+  if (!user || !user.store) {
+    return { error: 'No autorizado' }
+  }
+
+  const parsed = UpdateStoreSettingsSchema.safeParse(input)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message }
+  }
+
+  const data = parsed.data
+
+  const updated = await prisma.store.update({
+    where: { id: user.store.id },
+    data: {
+      name: data.name,
+      businessType: data.businessType,
+      whatsappNumber: data.whatsappNumber,
+      primaryColor: data.primaryColor,
+      logoUrl: data.logoUrl || null,
+      address: data.address || null,
+      shippingInfo: data.shippingInfo || null,
+      instagramUrl: normalizeSocialUrl(data.instagramUrl, 'https://instagram.com/'),
+      facebookUrl: normalizeSocialUrl(data.facebookUrl, 'https://facebook.com/'),
+      tiktokUrl: normalizeSocialUrl(data.tiktokUrl, 'https://tiktok.com/@'),
+      wholesaleRuleType: data.wholesaleRuleType,
+      wholesaleMinPieces: data.wholesaleMinPieces,
+      wholesaleMinAmount:
+        data.wholesaleRuleType === 'MIN_AMOUNT' ? data.wholesaleMinAmount ?? 0 : null,
+      option1Label: data.option1Label,
+      option2Label: data.option2Label,
+      headerBanner: data.headerBanner || null,
+    },
+  })
+
+  revalidatePath('/configuracion')
+  revalidatePath('/inventario')
+  revalidatePath(`/${updated.slug}`)
+
+  return { success: true }
+}
+
+/**
+ * Incrementa métricas simples de conversión desde el catálogo público (fire-and-forget)
+ */
+export async function trackStoreEventAction(
+  storeId: string,
+  event: 'VIEW' | 'WHATSAPP_CLICK',
+  productId?: string
+) {
+  try {
+    if (event === 'VIEW') {
+      await prisma.store.update({
+        where: { id: storeId },
+        data: { viewsCount: { increment: 1 } },
+      })
+    } else if (event === 'WHATSAPP_CLICK') {
+      await prisma.store.update({
+        where: { id: storeId },
+        data: { whatsappClicks: { increment: 1 } },
+      })
+
+      if (productId) {
+        await prisma.product.update({
+          where: { id: productId },
+          data: { clicksCount: { increment: 1 } },
+        })
+      }
+    }
+  } catch {
+    // Silenciamos errores de telemetría para no interrumpir la navegación del cliente
+  }
+}
