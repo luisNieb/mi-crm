@@ -23,6 +23,7 @@ interface InventoryProductCardProps {
   trackStock?: boolean
   isSelected: boolean
   isBusy: boolean
+  onOpenCopyModal?: (product: InventoryProduct) => void
   onToggleSelect: (id: string) => void
   onToggleActive: (id: string, next: boolean) => void
   onToggleSize: (id: string, color: string, size: string) => void
@@ -35,6 +36,7 @@ export function InventoryProductCard({
   trackStock = false,
   isSelected,
   isBusy,
+  onOpenCopyModal,
   onToggleSelect,
   onToggleActive,
   onToggleSize,
@@ -58,13 +60,12 @@ export function InventoryProductCard({
 
   return (
     <article
-      className={`rounded-2xl border bg-white p-3.5 shadow-2xs transition-all ${
-        isSelected
+      className={`rounded-2xl border bg-white p-3.5 shadow-2xs transition-all ${isSelected
           ? 'border-gray-900 ring-1 ring-gray-900'
           : product.isActive
             ? 'border-gray-200'
             : 'border-gray-200 bg-gray-50/75 opacity-80'
-      }`}
+        }`}
     >
       {/* Fila superior: Checkbox + Foto + Título/Precios + Switch */}
       <div className="flex items-start gap-3">
@@ -108,17 +109,30 @@ export function InventoryProductCard({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onOpenStockModal(product)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                  totalStock === 0
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${totalStock === 0
                     ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
                     : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
-                }`}
+                  }`}
               >
                 <span>📦 Stock: {totalStock}</span>
                 <span className="text-[10px] opacity-75">✎</span>
               </button>
             )}
+
+            {onOpenCopyModal && (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => onOpenCopyModal(product)}
+              className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100 cursor-pointer"
+            >
+              <span>✨ Copy IA</span>
+            </button>
+          )}
           </div>
+
+          
+
 
           {/* Precios o Editor Inline */}
           {!isEditingPrice ? (

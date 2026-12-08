@@ -18,10 +18,17 @@ export default async function InventarioPage() {
   }
 
   const [store, rawProducts] = await Promise.all([
-    prisma.store.findUnique({
-      where: { id: user.store.id },
-      select: { trackStock: true },
-    }),
+   prisma.store.findUnique({
+    where: { id: user.store.id },
+    select: {
+      name: true,
+      slug: true,
+      whatsappNumber: true,
+      primaryColor: true,
+      logoUrl: true,
+      trackStock: true,
+    },
+  }),
     prisma.product.findMany({
       where: { storeId: user.store.id },
       orderBy: { createdAt: 'desc' },
@@ -53,6 +60,17 @@ export default async function InventarioPage() {
     <InventoryClientView
       initialProducts={initialProducts}
       trackStock={store?.trackStock ?? false}
+      storeInfo={
+      store
+        ? {
+            name: store.name,
+            slug: store.slug,
+            whatsappNumber: store.whatsappNumber,
+            primaryColor: store.primaryColor,
+            logoUrl: store.logoUrl,
+          }
+        : null
+    }
     />
   )
 }

@@ -1,11 +1,16 @@
 'use client'
 
+import { SocialCopyModal } from '@/src/modules/social-copy/SocialCopyModal'
+
+import { StoryFlyerModal } from '@/src/modules/story-flyer/StoryFlyerModal'
+import { FlyerStoreInfo } from '@/src/modules/story-flyer/flyer.generator'
+
 import { InventoryProduct, StatusFilter, useInventoryManager } from '@/src/hooks/useInventoryManager';
 import Link from 'next/link'
 import { Button } from '../ui/Button';
 import { InventoryProductCard } from './InventoryProductCard';
 import { BulkActionBar } from './BulkActionBar';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { QuickStockModal } from '@/src/modules/inventory/QuickStockModal';
 
 
@@ -20,13 +25,17 @@ const FILTER_TABS: { value: StatusFilter; label: string }[] = [
 interface InventoryClientViewProps {
   initialProducts: InventoryProduct[]
   trackStock?: boolean
+  storeInfo?: FlyerStoreInfo | null
 }
 
 export function InventoryClientView({
   initialProducts,
   trackStock = false,
+  storeInfo
 }: InventoryClientViewProps) {
   const [stockTarget, setStockTarget] = useState<InventoryProduct | null>(null)
+
+  const [isFlyerModalOpen, setIsFlyerModalOpen] = useState(false)
 
   const {
     products,
@@ -45,6 +54,16 @@ export function InventoryClientView({
     handleUpdatePrices,
     executeBulkAction,
   } = useInventoryManager(initialProducts)
+
+  const selectedProducts = useMemo(
+    () =>
+      selectedIds
+        .map((id) => products.find((p) => p.id === id))
+        .filter((p): p is InventoryProduct => Boolean(p)),
+    [products, selectedIds]
+  )
+
+  const [copyTarget, setCopyTarget] = useState<InventoryProduct | null>(null)
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -65,11 +84,10 @@ export function InventoryClientView({
                 key={tab.value}
                 type="button"
                 onClick={() => setStatusFilter(tab.value)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  statusFilter === tab.value
-                    ? 'bg-gray-900 text-white'
-                    : 'bg-white text-gray-600 border border-gray-200'
-                }`}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${statusFilter === tab.value
+                  ? 'bg-gray-900 text-white'
+                  : 'bg-white text-gray-600 border border-gray-200'
+                  }`}
               >
                 {tab.label}
               </button>
@@ -110,6 +128,7 @@ export function InventoryClientView({
               onToggleSize={handleToggleSize}
               onSavePrices={handleUpdatePrices}
               onOpenStockModal={setStockTarget}
+              onOpenCopyModal={setCopyTarget}
             />
           ))}
         </div>
@@ -120,7 +139,28 @@ export function InventoryClientView({
         isPending={isBulkPending}
         onClear={clearSelection}
         onExecute={executeBulkAction}
+        onCreateFlyer={
+          storeInfo ? () => setIsFlyerModalOpen(true) : undefined
+        }
       />
+
+      {/* Modal copyTarget */}
+      {copyTarget && (
+        <SocialCopyModal
+          productId={copyTarget.id}
+          productName={copyTarget.name}
+          productImage={copyTarget.processedImage}
+          onClose={() => setCopyTarget(null)}
+        />
+      )}
+
+      {isFlyerModalOpen && storeInfo && selectedProducts.length > 0 && (
+        <StoryFlyerModal
+          store={storeInfo}
+          products={selectedProducts}
+          onClose={() => setIsFlyerModalOpen(false)}
+        />
+      )}
 
       {/* Modal rápido de existencias (solo se monta al abrir un modelo) */}
       {stockTarget && (

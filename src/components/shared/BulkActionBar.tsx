@@ -6,6 +6,7 @@ import { Button } from '@/src/components/ui/Button'
 interface BulkActionBarProps {
   selectedCount: number
   isPending: boolean
+  onCreateFlyer?: () => void
   onClear: () => void
   onExecute: (
     operation: 'PRICE_DELTA' | 'PRICE_PERCENTAGE' | 'SET_ACTIVE' | 'SET_INACTIVE',
@@ -16,6 +17,7 @@ interface BulkActionBarProps {
 export function BulkActionBar({
   selectedCount,
   isPending,
+  onCreateFlyer,
   onClear,
   onExecute,
 }: BulkActionBarProps) {
@@ -78,6 +80,17 @@ export function BulkActionBar({
           >
             Aplicar $
           </Button>
+
+          {onCreateFlyer && selectedCount >= 1 && selectedCount <= 4 && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={onCreateFlyer}
+              className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-gray-950 hover:bg-amber-300 cursor-pointer"
+            >
+              🎨 Flyer ({selectedCount}/4)
+            </button>
+          )}
         </div>
       </div>
     </div>
