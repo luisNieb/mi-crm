@@ -10,6 +10,8 @@ import {
   CatalogProductOption,
 } from './OrderEditModal'
 import { Button } from '@/src/components/ui/Button'
+import { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
+import { ReceiptPreviewModal } from '../../receipt/ReceiptPreviewModal'
 
 export interface SerializedOrder extends EditableOrder {
   status: 'PENDING' | 'COMPLETED' | 'CANCELLED'
@@ -24,6 +26,7 @@ export interface SerializedOrder extends EditableOrder {
 interface OrdersDashboardProps {
   orders: SerializedOrder[]
   catalogProducts: CatalogProductOption[]
+  storeInfo: ReceiptStoreInfo
   kpis: {
     todayTotal: number
     last7DaysTotal: number
@@ -33,6 +36,7 @@ interface OrdersDashboardProps {
 }
 
 export function OrdersDashboard({
+  storeInfo,
   orders,
   catalogProducts,
   kpis,
@@ -45,6 +49,9 @@ export function OrdersDashboard({
   const [isPending, startTransition] = useTransition()
   //analitics
   const [isAiModalOpen, setIsAiModalOpen] = useState(false)
+
+  //receipt
+  const [receiptOrder, setReceiptOrder] = useState<SerializedOrder | null>(null)
 
   const pendingOrders = orders.filter((o) => o.status === 'PENDING')
   const completedOrders = orders.filter((o) => o.status === 'COMPLETED')
@@ -112,7 +119,7 @@ export function OrdersDashboard({
           </span>
         </button>
       )
-         
+
       }
 
       {/* Pestañas: Por confirmar vs Finalizadas */}
@@ -120,11 +127,10 @@ export function OrdersDashboard({
         <button
           type="button"
           onClick={() => setActiveTab('PENDING')}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'PENDING'
-              ? 'bg-white text-gray-900 shadow-2xs'
-              : 'text-gray-600 hover:text-gray-900'
-          }`}
+          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'PENDING'
+            ? 'bg-white text-gray-900 shadow-2xs'
+            : 'text-gray-600 hover:text-gray-900'
+            }`}
         >
           <span>Por confirmar</span>
           {pendingOrders.length > 0 && (
@@ -137,11 +143,10 @@ export function OrdersDashboard({
         <button
           type="button"
           onClick={() => setActiveTab('COMPLETED')}
-          className={`rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'COMPLETED'
-              ? 'bg-white text-gray-900 shadow-2xs'
-              : 'text-gray-600 hover:text-gray-900'
-          }`}
+          className={`rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'COMPLETED'
+            ? 'bg-white text-gray-900 shadow-2xs'
+            : 'text-gray-600 hover:text-gray-900'
+            }`}
         >
           Finalizadas ({completedOrders.length})
         </button>
@@ -271,21 +276,32 @@ export function OrdersDashboard({
                     </button>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-[11px] text-gray-500">
+                  <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2 text-[11px] text-gray-500">
                     <span>
                       ✅ Confirmada{' '}
                       {order.confirmedAt
                         ? new Date(order.confirmedAt).toLocaleDateString('es-MX')
                         : ''}
                     </span>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleCancel(order.id)}
-                      className="text-red-600 hover:underline cursor-pointer"
-                    >
-                      Anular venta
-                    </button>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setReceiptOrder(order)}
+                        className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 font-bold text-gray-800 hover:bg-gray-100 cursor-pointer"
+                      >
+                        🧾 Nota
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleCancel(order.id)}
+                        className="text-red-600 hover:underline cursor-pointer"
+                      >
+                        Anular venta
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -293,10 +309,19 @@ export function OrdersDashboard({
           })}
         </div>
       )}
-      
-       {isAiModalOpen && (
-  <SalesAssistantModal onClose={() => setIsAiModalOpen(false)} />
-     )}
+
+      {isAiModalOpen && (
+        <SalesAssistantModal onClose={() => setIsAiModalOpen(false)} />
+      )}
+
+       {/* receiptOrder */}
+      {receiptOrder && (
+        <ReceiptPreviewModal
+          store={storeInfo}
+          order={receiptOrder}
+          onClose={() => setReceiptOrder(null)}
+        />
+      )}
 
       {editingOrder && (
         <OrderEditModal
@@ -306,8 +331,8 @@ export function OrdersDashboard({
         />
       )}
     </div>
-     
-    
+
+
   )
-  
+
 }

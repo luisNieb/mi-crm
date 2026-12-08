@@ -10,7 +10,16 @@ export default async function VentasPage() {
     redirect('/login')
   }
 
-  const [orders, products] = await Promise.all([
+
+  const [store,orders, products] = await Promise.all([
+    prisma.store.findUniqueOrThrow({
+    where: { id: user.store.id },
+    select: {
+      name: true,
+      whatsappNumber: true,
+      primaryColor: true,
+    },
+  }),
     prisma.order.findMany({
       where: {
         storeId: user.store.id,
@@ -100,6 +109,7 @@ export default async function VentasPage() {
       </div>
 
       <OrdersDashboard
+        storeInfo={store}
         orders={serializedOrders}
         catalogProducts={catalogProducts}
         kpis={{ todayTotal, last7DaysTotal, monthTotal }}
