@@ -21,7 +21,7 @@ export function Chip({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center justify-center rounded-lg border font-medium transition-all active:scale-95 cursor-pointer select-none ${sizeClass} ${
+      className={`inline-flex max-w-full items-center justify-center rounded-lg border font-medium transition-all active:scale-95 cursor-pointer select-none ${sizeClass} ${
         active
           ? 'border-gray-900 bg-gray-900 text-white'
           : strikethrough
@@ -29,7 +29,7 @@ export function Chip({
           : 'border-gray-300 bg-white text-gray-800 hover:border-gray-400'
       }`}
     >
-      {label}
+      <span className="truncate">{label}</span>
     </button>
   )
 }

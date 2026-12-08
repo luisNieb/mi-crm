@@ -117,7 +117,7 @@ export function PublicCatalogClient({
           No encontramos modelos disponibles con ese filtro.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
           {filteredProducts.map((product) => (
             <PublicProductCard
               key={product.id}
@@ -133,6 +133,8 @@ export function PublicCatalogClient({
       )}
 
       <CartDrawer
+        storeId={storeId}
+        wholesaleConfig={wholesaleConfig}
         summary={cart.summary}
         isOpen={cart.isOpen}
         primaryColor={primaryColor}
@@ -144,7 +146,6 @@ export function PublicCatalogClient({
         onClose={() => cart.setIsOpen(false)}
         onUpdateQuantity={cart.updateQuantity}
         onClear={cart.clearCart}
-        onSendWhatsApp={cart.sendOrderToWhatsApp}
       />
     </div>
   )

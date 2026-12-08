@@ -6,9 +6,10 @@ import { useState } from 'react'
 
 interface MobileNavProps {
   storeSlug: string
+  pendingOrdersCount: number
 }
 
-export function MobileNav({ storeSlug }: MobileNavProps) {
+export function MobileNav({ storeSlug , pendingOrdersCount }: MobileNavProps) {
   const pathname = usePathname()
   const [copied, setCopied] = useState(false)
 
@@ -58,6 +59,18 @@ export function MobileNav({ storeSlug }: MobileNavProps) {
           <span className="text-lg leading-none">⚙️</span>
           <span>Ajustes</span>
         </Link>
+
+         <Link
+          href="/ventas"
+          className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 text-xs font-medium transition-colors ${
+            pathname === '/ventas' ? 'text-gray-900 font-semibold' : 'text-gray-500'
+          }`}
+        >
+          <span className="text-lg leading-none">⚙️</span>
+          <span>Ventas {pendingOrdersCount}</span>
+        </Link>
+
+
       </div>
     </nav>
   )

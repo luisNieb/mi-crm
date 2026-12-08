@@ -1,10 +1,15 @@
 'use client'
 
+import { useState } from 'react'
 
 import { Button } from '@/src/components/ui/Button'
-import { CartSummary } from '@/src/lib/watsapp'
+import { createPendingOrderAction } from '@/src/modules/orders/order.actions'
+import { trackStoreEventAction } from '@/src/app/actions/store.actions'
+import { CartSummary, StoreWholesaleConfig } from '@/src/lib/watsapp'
 
 interface CartDrawerProps {
+  storeId: string
+  wholesaleConfig: StoreWholesaleConfig
   summary: CartSummary
   isOpen: boolean
   primaryColor: string
@@ -21,10 +26,11 @@ interface CartDrawerProps {
     delta: number
   ) => void
   onClear: () => void
-  onSendWhatsApp: () => void
 }
 
 export function CartDrawer({
+  storeId,
+  wholesaleConfig,
   summary,
   isOpen,
   primaryColor,
@@ -36,8 +42,86 @@ export function CartDrawer({
   onClose,
   onUpdateQuantity,
   onClear,
-  onSendWhatsApp,
 }: CartDrawerProps) {
+  const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
+  const [orderError, setOrderError] = useState<string | null>(null)
+
+  const handleSendWhatsAppOrder = async () => {
+    if (!customerName.trim() || customerName.trim().length < 2) {
+      setOrderError('Por favor escribe tu nombre antes de enviar el pedido.')
+      return
+    }
+
+    if (summary.items.length === 0) return
+
+    setOrderError(null)
+    setIsSubmittingOrder(true)
+
+    try {
+      const total = summary.finalTotal
+      const isWholesale = summary.isWholesaleUnlocked
+
+      // 1. Registrar pedido PENDING en la tienda y obtener folio consecutivo
+      const res = await createPendingOrderAction({
+        storeId,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim() || undefined,
+        isWholesale,
+        totalAmount: total,
+        items: summary.items.map((item) => ({
+          productId: item.productId,
+          productName: item.productName,
+          color: item.color,
+          size: item.size,
+          quantity: item.quantity,
+          unitPrice: item.appliedUnitPrice,
+        })),
+      })
+
+      if ('error' in res) {
+        setOrderError(res.error ?? 'No se pudo registrar el pedido.')
+        return
+      }
+
+      const folioLabel = res.folio ? ` #${res.folio}` : ''
+
+      // 2. Construir mensaje de WhatsApp con folio y nombre del cliente
+      const lines = summary.items.map(
+        (i) =>
+          `• ${i.quantity}x ${i.productName} (${i.color}, ${i.size}) - $${(
+            i.appliedUnitPrice * i.quantity
+          ).toLocaleString('es-MX')}`
+      )
+
+      const message = [
+        `Hola *${wholesaleConfig.storeName}*, soy *${customerName.trim()}*.`,
+        `Te envío mi pedido${folioLabel} (${isWholesale ? 'Mayoreo' : 'Menudeo'}):`,
+        '',
+        ...lines,
+        '',
+        ...(customerNote.trim() ? [`*Nota:* ${customerNote.trim()}`, ''] : []),
+        `*Total estimado: $${total.toLocaleString('es-MX')} MXN*`,
+      ].join('\n')
+
+      void trackStoreEventAction(storeId, 'WHATSAPP_CLICK')
+
+      const cleanPhone = wholesaleConfig.whatsappNumber.replace(/\D/g, '')
+      const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
+
+      onClear()
+      onClose()
+      window.open(waUrl, '_blank', 'noopener,noreferrer')
+    } catch (err) {
+      setOrderError(
+        err instanceof Error ? err.message : 'No se pudo registrar el pedido.'
+      )
+    } finally {
+      setIsSubmittingOrder(false)
+    }
+  }
+
   if (summary.totalPieces === 0) return null
 
   return (
@@ -216,8 +300,38 @@ export function CartDrawer({
                 </span>
               </div>
 
-              <div className="flex gap-2.5">
-                <Button type="button" variant="outline" onClick={onClear}>
+              {/* Datos del cliente para registrar el pedido */}
+              <div className="flex flex-col gap-2 border-t border-gray-100 pt-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    placeholder="Tu nombre *"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400"
+                  />
+                  <input
+                    type="tel"
+                    placeholder="Tu WhatsApp (opcional)"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400"
+                  />
+                </div>
+                {orderError && (
+                  <p className="text-[11px] font-medium text-red-600">
+                    {orderError}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-3 flex gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onClear}
+                  disabled={isSubmittingOrder}
+                >
                   Vaciar
                 </Button>
                 <Button
@@ -225,9 +339,12 @@ export function CartDrawer({
                   variant="whatsapp"
                   fullWidth
                   size="lg"
-                  onClick={onSendWhatsApp}
+                  onClick={handleSendWhatsAppOrder}
+                  disabled={isSubmittingOrder}
                 >
-                  Enviar pedido por WhatsApp
+                  {isSubmittingOrder
+                    ? 'Registrando pedido...'
+                    : 'Enviar pedido por WhatsApp'}
                 </Button>
               </div>
             </div>

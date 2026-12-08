@@ -1,0 +1,301 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { confirmOrderAction, cancelOrderAction } from '../order.actions'
+import {
+  OrderEditModal,
+  EditableOrder,
+  CatalogProductOption,
+} from './OrderEditModal'
+import { Button } from '@/src/components/ui/Button'
+
+export interface SerializedOrder extends EditableOrder {
+  status: 'PENDING' | 'COMPLETED' | 'CANCELLED'
+  createdAt: string
+  confirmedAt: string | null
+  customerStats?: {
+    totalOrders: number
+    totalSpent: number
+  } | null
+}
+
+interface OrdersDashboardProps {
+  orders: SerializedOrder[]
+  catalogProducts: CatalogProductOption[]
+  kpis: {
+    todayTotal: number
+    last7DaysTotal: number
+    monthTotal: number
+  }
+  onOpenAiAssistant?: () => void
+}
+
+export function OrdersDashboard({
+  orders,
+  catalogProducts,
+  kpis,
+  onOpenAiAssistant,
+}: OrdersDashboardProps) {
+  const router = useRouter()
+  const [activeTab, setActiveTab] = useState<'PENDING' | 'COMPLETED'>('PENDING')
+  const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [isPending, startTransition] = useTransition()
+
+  const pendingOrders = orders.filter((o) => o.status === 'PENDING')
+  const completedOrders = orders.filter((o) => o.status === 'COMPLETED')
+  const visibleOrders = activeTab === 'PENDING' ? pendingOrders : completedOrders
+
+  const handleConfirm = (orderId: string) => {
+    setError(null)
+    startTransition(async () => {
+      const res = await confirmOrderAction(orderId)
+      if (res.error) setError(res.error)
+      else router.refresh()
+    })
+  }
+
+  const handleCancel = (orderId: string) => {
+    setError(null)
+    startTransition(async () => {
+      const res = await cancelOrderAction(orderId)
+      if (res.error) setError(res.error)
+      else router.refresh()
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-4 pb-10">
+      {/* KPIs de Ingresos Cerrados */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
+          <span className="text-[11px] text-gray-500">Hoy</span>
+          <p className="mt-0.5 text-base font-extrabold text-gray-900">
+            ${kpis.todayTotal.toLocaleString('es-MX')}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
+          <span className="text-[11px] text-gray-500">7 días</span>
+          <p className="mt-0.5 text-base font-extrabold text-gray-900">
+            ${kpis.last7DaysTotal.toLocaleString('es-MX')}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
+          <span className="text-[11px] text-gray-500">Este mes</span>
+          <p className="mt-0.5 text-base font-extrabold text-emerald-600">
+            ${kpis.monthTotal.toLocaleString('es-MX')}
+          </p>
+        </div>
+      </div>
+
+      {/* Botón hacia el Asistente IA de Ventas (se conecta en Fase 4) */}
+      {onOpenAiAssistant && (
+        <button
+          type="button"
+          onClick={onOpenAiAssistant}
+          className="flex w-full items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-left transition-colors hover:bg-indigo-100/70 cursor-pointer"
+        >
+          <div>
+            <p className="text-xs font-extrabold text-indigo-950">
+              ✨ Preguntar a mis ventas (Voz o Texto)
+            </p>
+            <p className="text-[11px] text-indigo-700">
+              Ej. &ldquo;Dame el resumen de ventas de los últimos 5 días&rdquo;
+            </p>
+          </div>
+          <span className="rounded-xl bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white">
+            Consultar
+          </span>
+        </button>
+      )}
+
+      {/* Pestañas: Por confirmar vs Finalizadas */}
+      <div className="grid grid-cols-2 rounded-xl bg-gray-200/75 p-1">
+        <button
+          type="button"
+          onClick={() => setActiveTab('PENDING')}
+          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'PENDING'
+              ? 'bg-white text-gray-900 shadow-2xs'
+              : 'text-gray-600 hover:text-gray-900'
+          }`}
+        >
+          <span>Por confirmar</span>
+          {pendingOrders.length > 0 && (
+            <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+              {pendingOrders.length}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('COMPLETED')}
+          className={`rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'COMPLETED'
+              ? 'bg-white text-gray-900 shadow-2xs'
+              : 'text-gray-600 hover:text-gray-900'
+          }`}
+        >
+          Finalizadas ({completedOrders.length})
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+          {error}
+        </div>
+      )}
+
+      {/* Listado de Pedidos */}
+      {visibleOrders.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center">
+          <p className="text-sm font-bold text-gray-800">
+            {activeTab === 'PENDING'
+              ? 'No tienes pedidos pendientes por confirmar'
+              : 'Aún no hay ventas finalizadas'}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            {activeTab === 'PENDING'
+              ? 'Cuando tus clientes envíen su carrito por WhatsApp aparecerán aquí.'
+              : 'Confirma tus pedidos pendientes para registrar tus ingresos.'}
+          </p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {visibleOrders.map((order) => {
+            const totalPieces = order.items.reduce(
+              (acc, i) => acc + i.quantity,
+              0
+            )
+            return (
+              <div
+                key={order.id}
+                className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs flex flex-col gap-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md bg-gray-900 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                        #{order.folio}
+                      </span>
+                      <h3 className="text-sm font-extrabold text-gray-900">
+                        {order.customerName}
+                      </h3>
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">
+                        {order.isWholesale ? 'Mayoreo' : 'Menudeo'}
+                      </span>
+                    </div>
+
+                    {order.customerStats && order.customerStats.totalOrders > 1 && (
+                      <p className="mt-1 text-[11px] font-semibold text-indigo-600">
+                        ⭐ Cliente frecuente · {order.customerStats.totalOrders}{' '}
+                        compras (${order.customerStats.totalSpent.toLocaleString('es-MX')})
+                      </p>
+                    )}
+
+                    <p className="mt-0.5 text-[11px] text-gray-400">
+                      {new Date(order.createdAt).toLocaleString('es-MX', {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      · {totalPieces} {totalPieces === 1 ? 'pieza' : 'piezas'}
+                    </p>
+                  </div>
+
+                  <p className="text-base font-extrabold text-gray-900">
+                    ${order.totalAmount.toLocaleString('es-MX')}
+                  </p>
+                </div>
+
+                {/* Desglose compacto de artículos */}
+                <div className="rounded-xl bg-gray-50 p-2.5 flex flex-col gap-1">
+                  {order.items.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between text-xs text-gray-700"
+                    >
+                      <span className="truncate">
+                        <strong className="text-gray-900">{item.quantity}x</strong>{' '}
+                        {item.productName} ({item.color}, {item.size})
+                      </span>
+                      <span className="shrink-0 font-semibold text-gray-900">
+                        ${(item.unitPrice * item.quantity).toLocaleString('es-MX')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {order.notes && (
+                  <p className="text-xs italic text-gray-600">
+                    📝 {order.notes}
+                  </p>
+                )}
+
+                {/* Acciones según estado */}
+                {order.status === 'PENDING' ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                      disabled={isPending}
+                      onClick={() => handleConfirm(order.id)}
+                    >
+                      ✓ Confirmar venta
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isPending}
+                      onClick={() => setEditingOrder(order)}
+                    >
+                      Editar
+                    </Button>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleCancel(order.id)}
+                      className="rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer"
+                    >
+                      Descartar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-[11px] text-gray-500">
+                    <span>
+                      ✅ Confirmada{' '}
+                      {order.confirmedAt
+                        ? new Date(order.confirmedAt).toLocaleDateString('es-MX')
+                        : ''}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleCancel(order.id)}
+                      className="text-red-600 hover:underline cursor-pointer"
+                    >
+                      Anular venta
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {editingOrder && (
+        <OrderEditModal
+          order={editingOrder}
+          catalogProducts={catalogProducts}
+          onClose={() => setEditingOrder(null)}
+        />
+      )}
+    </div>
+  )
+}

@@ -100,7 +100,7 @@ export function PublicProductCard({
   }
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xs">
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xs">
       {/* Imagen principal */}
       <div className="relative aspect-[4/5] w-full bg-gray-100 overflow-hidden">
         <img
@@ -110,40 +110,40 @@ export function PublicProductCard({
           className="h-full w-full object-cover"
         />
         {product.category && (
-          <span className="absolute top-2.5 left-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-gray-800 backdrop-blur-xs">
+          <span className="absolute top-2 left-2 max-w-[calc(100%_-_1rem)] truncate rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-gray-800 backdrop-blur-xs sm:top-2.5 sm:left-2.5 sm:px-2.5 sm:text-[11px]">
             {product.category}
           </span>
         )}
       </div>
 
       {/* Información y selectores */}
-      <div className="flex flex-1 flex-col justify-between p-3.5 gap-3">
+      <div className="flex flex-1 flex-col justify-between p-2.5 gap-2 sm:p-3.5 sm:gap-3">
         <div>
-          <h2 className="text-sm font-bold text-gray-900 line-clamp-2">
+          <h2 className="text-[13px] font-bold leading-snug text-gray-900 line-clamp-2 sm:text-sm">
             {product.name}
           </h2>
           {product.description && (
-            <p className="mt-1 text-xs text-gray-500 line-clamp-2">
+            <p className="mt-1 text-[11px] text-gray-500 line-clamp-1 sm:text-xs sm:line-clamp-2">
               {product.description}
             </p>
           )}
 
           {/* Precios Menudeo y Mayoreo */}
-          <div className="mt-2.5 flex items-baseline gap-2.5">
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:mt-2.5 sm:gap-2.5">
             <div>
-              <span className="block text-[10px] uppercase tracking-wide text-gray-400">
+              <span className="block text-[9px] uppercase tracking-wide text-gray-400 sm:text-[10px]">
                 Menudeo
               </span>
-              <span className="text-base font-bold text-gray-900">
+              <span className="text-sm font-bold text-gray-900 sm:text-base">
                 ${product.retailPrice.toLocaleString('es-MX')}
               </span>
             </div>
 
-            <div className="rounded-lg bg-emerald-50 px-2 py-1 border border-emerald-100">
-              <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+            <div className="rounded-lg bg-emerald-50 px-1.5 py-0.5 border border-emerald-100 sm:px-2 sm:py-1">
+              <span className="block text-[9px] font-semibold uppercase tracking-wide text-emerald-700 sm:text-[10px]">
                 Mayoreo
               </span>
-              <span className="text-sm font-extrabold text-emerald-700">
+              <span className="text-xs font-extrabold text-emerald-700 sm:text-sm">
                 ${product.wholesalePrice.toLocaleString('es-MX')}
               </span>
             </div>
@@ -152,9 +152,9 @@ export function PublicProductCard({
 
         {/* Selector de Color / Opción 1 */}
         {product.variants.length > 0 && (
-          <div className="flex flex-col gap-2 border-t border-gray-100 pt-2.5">
+          <div className="flex flex-col gap-1.5 border-t border-gray-100 pt-2 sm:gap-2 sm:pt-2.5">
             <div>
-              <span className="text-[11px] font-medium text-gray-500">
+              <span className="text-[10px] font-medium text-gray-500 sm:text-[11px]">
                 {option1Label}: <strong className="text-gray-800">{selectedColor}</strong>
               </span>
               <div className="mt-1 flex flex-wrap gap-1.5">
@@ -177,7 +177,7 @@ export function PublicProductCard({
             {/* Selector de Talla / Opción 2 */}
             {activeVariant && (
               <div>
-                <span className="text-[11px] font-medium text-gray-500">
+                <span className="text-[10px] font-medium text-gray-500 sm:text-[11px]">
                   {option2Label}:
                 </span>
                 <div className="mt-1 flex flex-wrap gap-1.5">
@@ -239,11 +239,19 @@ export function PublicProductCard({
           className={justAdded ? '!bg-emerald-600 !text-white' : ''}
           onClick={handleAdd}
         >
-          {!hasAvailableSizes
-            ? 'Agotado'
-            : justAdded
-            ? '✓ Agregado al pedido'
-            : '+ Agregar al pedido'}
+          {!hasAvailableSizes ? (
+            'Agotado'
+          ) : justAdded ? (
+            <>
+              ✓ <span className="sm:hidden">Agregado</span>
+              <span className="hidden sm:inline">Agregado al pedido</span>
+            </>
+          ) : (
+            <>
+              + <span className="sm:hidden">Agregar</span>
+              <span className="hidden sm:inline">Agregar al pedido</span>
+            </>
+          )}
         </Button>
       </div>
     </article>

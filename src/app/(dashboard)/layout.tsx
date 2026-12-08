@@ -24,6 +24,8 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
     user.store.createdAt
   )
 
+  const pendingOrdersCount = await prisma.order.count({ where: { storeId: user.store.id, status: 'PENDING' } })
+  
   // Si la prueba venció, sincronizamos el estado en BD y bloqueamos el panel
   if (user.store.status === 'TRIAL' && access.isTrialExpired) {
     await prisma.store.update({
@@ -73,7 +75,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
       )}
 
       <main className="mx-auto max-w-lg px-4 pt-4">{children}</main>
-      <MobileNav storeSlug={user.store.slug} />
+      <MobileNav  storeSlug={user.store.slug} pendingOrdersCount={pendingOrdersCount} />
     </div>
   )
 }
