@@ -1,5 +1,6 @@
 'use client'
 
+import { SalesAssistantModal } from '@/src/modules/analytics-ai/SalesAssistantModal'
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { confirmOrderAction, cancelOrderAction } from '../order.actions'
@@ -42,6 +43,8 @@ export function OrdersDashboard({
   const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  //analitics
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false)
 
   const pendingOrders = orders.filter((o) => o.status === 'PENDING')
   const completedOrders = orders.filter((o) => o.status === 'COMPLETED')
@@ -90,10 +93,10 @@ export function OrdersDashboard({
       </div>
 
       {/* Botón hacia el Asistente IA de Ventas (se conecta en Fase 4) */}
-      {onOpenAiAssistant && (
+      {!onOpenAiAssistant && (
         <button
           type="button"
-          onClick={onOpenAiAssistant}
+          onClick={() => setIsAiModalOpen(true)}
           className="flex w-full items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-left transition-colors hover:bg-indigo-100/70 cursor-pointer"
         >
           <div>
@@ -108,7 +111,9 @@ export function OrdersDashboard({
             Consultar
           </span>
         </button>
-      )}
+      )
+         
+      }
 
       {/* Pestañas: Por confirmar vs Finalizadas */}
       <div className="grid grid-cols-2 rounded-xl bg-gray-200/75 p-1">
@@ -288,6 +293,10 @@ export function OrdersDashboard({
           })}
         </div>
       )}
+      
+       {isAiModalOpen && (
+  <SalesAssistantModal onClose={() => setIsAiModalOpen(false)} />
+     )}
 
       {editingOrder && (
         <OrderEditModal
@@ -297,5 +306,8 @@ export function OrdersDashboard({
         />
       )}
     </div>
+     
+    
   )
+  
 }

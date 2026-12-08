@@ -66,7 +66,7 @@ export function MobileNav({ storeSlug , pendingOrdersCount }: MobileNavProps) {
             pathname === '/ventas' ? 'text-gray-900 font-semibold' : 'text-gray-500'
           }`}
         >
-          <span className="text-lg leading-none">⚙️</span>
+          <span className="text-lg leading-none">✨</span>
           <span>Ventas {pendingOrdersCount}</span>
         </Link>
 
