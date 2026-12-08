@@ -17,6 +17,7 @@ interface InventoryProductCardProps {
   onSavePrices: (id: string, retail: number, wholesale: number) => void
 }
 
+//main
 
 interface InventoryProductCardProps {
   product: InventoryProduct
