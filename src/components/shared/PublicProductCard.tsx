@@ -22,6 +22,10 @@ interface PublicProductCardProps {
   primaryColor: string
   option1Label: string
   option2Label: string
+  /** Etiqueta del precio principal (segun el giro de la tienda). */
+  retailPriceLabel: string
+  /** Etiqueta del precio secundario (segun el giro de la tienda). */
+  wholesalePriceLabel: string
   trackStock: boolean
   onAddToCart: (item: {
     productId: string
@@ -39,6 +43,8 @@ export function PublicProductCard({
   primaryColor,
   option1Label,
   option2Label,
+  retailPriceLabel,
+  wholesalePriceLabel,
   trackStock,
   onAddToCart,
 }: PublicProductCardProps) {
@@ -73,6 +79,12 @@ export function PublicProductCard({
 
   const hasAvailableSizes =
     activeVariant?.sizes.some(isSizePurchasable) ?? product.variants.length === 0
+
+  // El precio secundario solo se muestra cuando aporta información real:
+  // debe existir (> 0) y ser distinto del precio principal.
+  const showWholesalePrice =
+    product.wholesalePrice > 0 &&
+    product.wholesalePrice !== product.retailPrice
 
   const handleAdd = () => {
     if (!hasAvailableSizes) return
@@ -128,25 +140,27 @@ export function PublicProductCard({
             </p>
           )}
 
-          {/* Precios Menudeo y Mayoreo */}
+          {/* Precio principal y, si aplica, precio secundario */}
           <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:mt-2.5 sm:gap-2.5">
             <div>
               <span className="block text-[9px] uppercase tracking-wide text-gray-400 sm:text-[10px]">
-                Menudeo
+                {retailPriceLabel}
               </span>
               <span className="text-sm font-bold text-gray-900 sm:text-base">
                 ${product.retailPrice.toLocaleString('es-MX')}
               </span>
             </div>
 
-            <div className="rounded-lg bg-emerald-50 px-1.5 py-0.5 border border-emerald-100 sm:px-2 sm:py-1">
-              <span className="block text-[9px] font-semibold uppercase tracking-wide text-emerald-700 sm:text-[10px]">
-                Mayoreo
-              </span>
-              <span className="text-xs font-extrabold text-emerald-700 sm:text-sm">
-                ${product.wholesalePrice.toLocaleString('es-MX')}
-              </span>
-            </div>
+            {showWholesalePrice && (
+              <div className="rounded-lg bg-emerald-50 px-1.5 py-0.5 border border-emerald-100 sm:px-2 sm:py-1">
+                <span className="block text-[9px] font-semibold uppercase tracking-wide text-emerald-700 sm:text-[10px]">
+                  {wholesalePriceLabel}
+                </span>
+                <span className="text-xs font-extrabold text-emerald-700 sm:text-sm">
+                  ${product.wholesalePrice.toLocaleString('es-MX')}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

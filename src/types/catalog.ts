@@ -31,7 +31,7 @@ export const ColorVariantSchema = z.object({
   hex: z.string().describe('Color en hexadecimal'),
   sizes: z
     .array(SizeVariantSchema)
-    .min(1)
+    .min(1, 'Debes agregar al menos una variante antes de publicar.')
     .describe(
       'Lista de tallas, números o medidas disponibles para este color/acabado.'
     ),
@@ -67,7 +67,7 @@ export const ParsedProductSchema = z.object({
     ),
   variants: z
     .array(ColorVariantSchema)
-    .min(1)
+    .min(1, 'Debes agregar al menos una variante antes de publicar.')
     .describe('Matriz de colores/acabados y sus respectivas tallas/números.'),
 })
 

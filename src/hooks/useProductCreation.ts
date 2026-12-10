@@ -3,14 +3,24 @@
 import { useCallback, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ParsedProduct } from '../types/catalog'
+import type { BusinessType } from '../generated/prisma'
 import { uploadProductPhoto } from '../lib/cloudinary-upload'
+import { getBusinessPreset } from '../config/business-presets'
+import {
+  allowsEmptyVariants,
+  createDefaultVariant,
+  missingVariantMessage,
+} from '../lib/product-variants'
 import { createProductAction } from '../app/actions/product.actions'
 
 
 
 export type CreationStep = 'CAPTURE' | 'ANALYZING' | 'REVIEW'
 
-export function useProductCreation() {
+export function useProductCreation(
+  businessType?: BusinessType | null,
+  trackStock = false
+) {
   const router = useRouter()
   const [step, setStep] = useState<CreationStep>('CAPTURE')
   const [imageFile, setImageFile] = useState<File | null>(null)
@@ -100,17 +110,38 @@ export function useProductCreation() {
   }
 
   // Paso 2 -> Guardar definitivo en Neon y limpiar estado en memoria
-  const publishProduct = (onSuccessReset?: () => void) => {
-    if (!draft || !uploadedUrls) return
+  const publishProduct = (
+    draftOverride?: ParsedProduct,
+    onSuccessReset?: () => void
+  ) => {
+    // El editor envía el borrador final con la variante pendiente ya incluida.
+    const candidate = draftOverride ?? draft
+    if (!candidate || !uploadedUrls) return
     setError(null)
+
+    let variants = candidate.variants
+    if (variants.length === 0) {
+      // Giros sin opciones obligatorias: publicamos con una variante neutra.
+      if (!allowsEmptyVariants(businessType)) {
+        const preset = getBusinessPreset(businessType)
+        setError(missingVariantMessage(preset.option1Label, businessType))
+        return
+      }
+      variants = [createDefaultVariant({ withStock: trackStock })]
+    }
 
     startSaveTransition(async () => {
       try {
-        await createProductAction({
-          ...draft,
+        const result = await createProductAction({
+          ...candidate,
+          variants,
           originalImage: uploadedUrls.originalImage,
           processedImage: uploadedUrls.processedImage,
         })
+
+        if (!result.success) {
+          throw new Error(result.error)
+        }
 
         // Limpiar todos los datos del producto recién creado
         resetCreation()

@@ -2,8 +2,11 @@
 
 import { useState, useMemo, useTransition } from 'react'
 
-import { ColorVariant } from '@/src//types/catalog'
+import { ColorVariant } from '@/src/types/catalog'
 import { bulkUpdateProductsAction, toggleProductActiveAction, toggleVariantSizeAction, updateProductPricesAction } from '../app/actions/product.actions'
+
+const NETWORK_ERROR =
+  'No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.'
 
 export interface InventoryProduct {
   id: string
@@ -25,6 +28,9 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [busyProductId, setBusyProductId] = useState<string | null>(null)
   const [isBulkPending, startBulkTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+
+  const clearError = () => setError(null)
 
   // Filtrado instantáneo en cliente (búsqueda por nombre/categoría + estado)
   const filteredProducts = useMemo(() => {
@@ -47,17 +53,23 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
 
   // 1. Toggle optimista de modelo completo (Encender / Apagar)
   const handleToggleActive = async (productId: string, nextActive: boolean) => {
+    const previousProducts = products
+    setError(null)
     setProducts((prev) =>
       prev.map((p) => (p.id === productId ? { ...p, isActive: nextActive } : p))
     )
     setBusyProductId(productId)
     try {
-      await toggleProductActiveAction(productId, nextActive)
+      const result = await toggleProductActiveAction(productId, nextActive)
+      if (!result.success) {
+        // Revertir si el servidor rechazó el cambio
+        setProducts(previousProducts)
+        setError(result.error)
+      }
     } catch {
       // Revertir en caso de fallo de red
-      setProducts((prev) =>
-        prev.map((p) => (p.id === productId ? { ...p, isActive: !nextActive } : p))
-      )
+      setProducts(previousProducts)
+      setError(NETWORK_ERROR)
     } finally {
       setBusyProductId(null)
     }
@@ -70,6 +82,7 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     sizeName: string
   ) => {
     const previousProducts = products
+    setError(null)
 
     setProducts((prev) =>
       prev.map((p) => {
@@ -91,9 +104,18 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     )
 
     try {
-      await toggleVariantSizeAction(productId, colorName, sizeName)
+      const result = await toggleVariantSizeAction(
+        productId,
+        colorName,
+        sizeName
+      )
+      if (!result.success) {
+        setProducts(previousProducts)
+        setError(result.error)
+      }
     } catch {
       setProducts(previousProducts)
+      setError(NETWORK_ERROR)
     }
   }
 
@@ -104,6 +126,7 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     wholesalePrice: number
   ) => {
     const previousProducts = products
+    setError(null)
     setProducts((prev) =>
       prev.map((p) =>
         p.id === productId ? { ...p, retailPrice, wholesalePrice } : p
@@ -111,9 +134,18 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     )
     setBusyProductId(productId)
     try {
-      await updateProductPricesAction(productId, retailPrice, wholesalePrice)
+      const result = await updateProductPricesAction(
+        productId,
+        retailPrice,
+        wholesalePrice
+      )
+      if (!result.success) {
+        setProducts(previousProducts)
+        setError(result.error)
+      }
     } catch {
       setProducts(previousProducts)
+      setError(NETWORK_ERROR)
     } finally {
       setBusyProductId(null)
     }
@@ -135,35 +167,45 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     value?: number
   ) => {
     if (selectedIds.length === 0) return
+    setError(null)
 
     startBulkTransition(async () => {
-      await bulkUpdateProductsAction({
-        productIds: selectedIds,
-        operation,
-        value,
-      })
-
-      setProducts((prev) =>
-        prev.map((p) => {
-          if (!selectedIds.includes(p.id)) return p
-          if (operation === 'SET_ACTIVE') return { ...p, isActive: true }
-          if (operation === 'SET_INACTIVE') return { ...p, isActive: false }
-          if (typeof value === 'number') {
-            const nextRetail =
-              operation === 'PRICE_DELTA'
-                ? Math.max(0, p.retailPrice + value)
-                : Math.max(0, Math.round(p.retailPrice * (1 + value / 100)))
-            const nextWholesale =
-              operation === 'PRICE_DELTA'
-                ? Math.max(0, p.wholesalePrice + value)
-                : Math.max(0, Math.round(p.wholesalePrice * (1 + value / 100)))
-            return { ...p, retailPrice: nextRetail, wholesalePrice: nextWholesale }
-          }
-          return p
+      try {
+        const result = await bulkUpdateProductsAction({
+          productIds: selectedIds,
+          operation,
+          value,
         })
-      )
 
-      setSelectedIds([])
+        if (!result.success) {
+          setError(result.error)
+          return
+        }
+
+        setProducts((prev) =>
+          prev.map((p) => {
+            if (!selectedIds.includes(p.id)) return p
+            if (operation === 'SET_ACTIVE') return { ...p, isActive: true }
+            if (operation === 'SET_INACTIVE') return { ...p, isActive: false }
+            if (typeof value === 'number') {
+              const nextRetail =
+                operation === 'PRICE_DELTA'
+                  ? Math.max(0, p.retailPrice + value)
+                  : Math.max(0, Math.round(p.retailPrice * (1 + value / 100)))
+              const nextWholesale =
+                operation === 'PRICE_DELTA'
+                  ? Math.max(0, p.wholesalePrice + value)
+                  : Math.max(0, Math.round(p.wholesalePrice * (1 + value / 100)))
+              return { ...p, retailPrice: nextRetail, wholesalePrice: nextWholesale }
+            }
+            return p
+          })
+        )
+
+        setSelectedIds([])
+      } catch {
+        setError(NETWORK_ERROR)
+      }
     })
   }
 
@@ -179,6 +221,8 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     clearSelection,
     busyProductId,
     isBulkPending,
+    error,
+    clearError,
     handleToggleActive,
     handleToggleSize,
     handleUpdatePrices,

@@ -1,8 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { ParsedProduct } from '@/src/types/catalog'
+import { ColorVariant, ParsedProduct } from '@/src/types/catalog'
 import { colorNameToHex, ensureHex } from '@/src/lib/color-hex'
+import {
+  allowsEmptyVariants,
+  createDefaultVariant,
+  missingVariantMessage,
+} from '@/src/lib/product-variants'
 import { Input } from '@/src/components/ui/Input'
 import { Button } from '@/src/components/ui/Button'
 import { Chip } from '@/src/components/ui/Chip'
@@ -16,7 +21,8 @@ interface ProductDraftEditorProps {
   storeInfo?: StoreLabelInfo | null
   onChange: (updated: ParsedProduct) => void
   onBack: () => void
-  onPublish: () => void
+  /** Recibe el borrador final, ya con la variante pendiente incluida. */
+  onPublish: (finalDraft: ParsedProduct) => void
 }
 
 export function ProductDraftEditor({
@@ -45,35 +51,106 @@ export function ProductDraftEditor({
 
   const [newColor, setNewColor] = useState('')
   const [newSizes, setNewSizes] = useState(suggestedSizes)
+  // Solo consideramos el input de tamaño como "escrito" si el usuario lo tocó:
+  // así el valor sugerido por defecto no crea una variante fantasma.
+  const [sizesTouched, setSizesTouched] = useState(false)
+  const [variantError, setVariantError] = useState<string | null>(null)
 
-  const handleAddVariant = () => {
-    const cleanColor = newColor.trim()
-    if (!cleanColor) return
+  const buildSize = (size: string) =>
+    trackStock
+      ? { size, available: true, stock: 1 }
+      : { size, available: true }
 
-    const buildSize = (size: string) =>
-      trackStock
-        ? { size, available: true, stock: 1 }
-        : { size, available: true }
-
-    const parsedSizes = newSizes
+  const parseSizesInput = (value: string) =>
+    value
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
       .map(buildSize)
 
+  const buildVariant = (color: string, sizesInput: string): ColorVariant => {
+    const parsedSizes = parseSizesInput(sizesInput)
+    return {
+      color,
+      hex: colorNameToHex(color),
+      sizes: parsedSizes.length > 0 ? parsedSizes : [buildSize('Único')],
+    }
+  }
+
+  /** Variante escrita pero aún no agregada con el botón `+ {opt1}`. */
+  const buildPendingVariant = (): ColorVariant | null => {
+    const cleanColor = newColor.trim()
+    const typedSizes = sizesTouched ? newSizes.trim() : ''
+    if (!cleanColor && !typedSizes) return null
+
+    // Si escribió el color, respetamos el input de tamaño tal como se ve
+    // (igual que si hubiera presionado el botón). Si solo escribió el
+    // tamaño, usamos una opción 1 neutra para no perder la captura.
+    return buildVariant(cleanColor || 'Estándar', newSizes)
+  }
+
+  /** Agrega una variante, fusionando tallas si la opción 1 ya existe. */
+  const mergeVariant = (
+    variants: ColorVariant[],
+    incoming: ColorVariant | null
+  ): ColorVariant[] => {
+    if (!incoming) return variants
+
+    const normalized = incoming.color.trim().toLowerCase()
+    const existingIndex = variants.findIndex(
+      (v) => v.color.trim().toLowerCase() === normalized
+    )
+
+    if (existingIndex === -1) return [...variants, incoming]
+
+    return variants.map((variant, index) => {
+      if (index !== existingIndex) return variant
+
+      const sizes = [...variant.sizes]
+      incoming.sizes.forEach((sizeObj) => {
+        if (!sizes.some((s) => s.size === sizeObj.size)) sizes.push(sizeObj)
+      })
+      return { ...variant, sizes }
+    })
+  }
+
+  const hasPendingInput =
+    newColor.trim().length > 0 ||
+    (sizesTouched && newSizes.trim().length > 0)
+
+  const handleAddVariant = () => {
+    const incoming = buildPendingVariant()
+    if (!incoming) return
+
     onChange({
       ...draft,
-      variants: [
-        ...draft.variants,
-        {
-          color: cleanColor,
-          hex: colorNameToHex(cleanColor),
-          sizes:
-            parsedSizes.length > 0 ? parsedSizes : [buildSize('Unitalla')],
-        },
-      ],
+      variants: mergeVariant(draft.variants, incoming),
     })
     setNewColor('')
+    setSizesTouched(false)
+    setVariantError(null)
+  }
+
+  const handlePublish = () => {
+    setVariantError(null)
+
+    // Recupera lo que el usuario escribió aunque no haya presionado `+ {opt1}`.
+    let variants = mergeVariant(draft.variants, buildPendingVariant())
+
+    if (variants.length === 0) {
+      if (allowsEmptyVariants(storeInfo?.businessType)) {
+        // Giro sin opciones obligatorias (alimentos, belleza, general):
+        // publicamos con una variante neutra en lugar de bloquear el guardado.
+        variants = [createDefaultVariant({ withStock: trackStock })]
+      } else {
+        setVariantError(missingVariantMessage(opt1, storeInfo?.businessType))
+        return
+      }
+    }
+
+    const finalDraft: ParsedProduct = { ...draft, variants }
+    onChange(finalDraft)
+    onPublish(finalDraft)
   }
 
   const handleUpdateVariantHex = (color: string, hex: string) => {
@@ -116,6 +193,8 @@ export function ProductDraftEditor({
       }),
     })
   }
+
+  const hasNoVariants = draft.variants.length === 0
 
   return (
     <div className="flex flex-col gap-4">
@@ -188,10 +267,25 @@ export function ProductDraftEditor({
         </div>
 
         {/* Variantes extraídas */}
-        <div className="flex flex-col gap-2.5 border-t border-gray-100 pt-3">
+        <div
+          className={`flex flex-col gap-2.5 pt-3 ${
+            hasNoVariants
+              ? 'rounded-xl border border-amber-300 bg-amber-50 p-3'
+              : 'border-t border-gray-100'
+          }`}
+        >
           <span className="text-sm font-medium text-gray-700">
             {opt1} y {opt2} detectados
           </span>
+
+          {hasNoVariants && (
+            <p className="text-xs font-medium text-amber-800">
+              Aún no hay opciones de {opt1.toLowerCase()}.
+              {allowsEmptyVariants(storeInfo?.businessType)
+                ? ' Puedes agregarlas abajo o publicar y se usará la opción "Estándar".'
+                : ' Agrega al menos una abajo antes de publicar.'}
+            </p>
+          )}
 
           {draft.variants.map((variant, variantIndex) => (
             <div
@@ -255,27 +349,54 @@ export function ProductDraftEditor({
           ))}
 
           {/* Agregar opción adicional rápida */}
-          <div className="flex gap-2 pt-1">
-            <input
-              type="text"
-              placeholder={`${opt1} (ej. ${isFood ? 'Fresa' : 'Rojo'})`}
-              value={newColor}
-              onChange={(e) => setNewColor(e.target.value)}
-              className="h-9 flex-1 rounded-lg border text-gray-600 border-gray-300 px-2.5 text-xs"
-            />
-            <input
-              type="text"
-              placeholder={`${opt2} (${suggestedSizes})`}
-              value={newSizes}
-              onChange={(e) => setNewSizes(e.target.value)}
-              className="h-9 w-28 rounded-lg border text-gray-600  border-gray-300 px-2.5 text-xs"
-            />
-            <Button type="button" size="sm" variant="secondary" onClick={handleAddVariant}>
-              + {opt1}
-            </Button>
+          <div className="flex flex-col gap-1.5 pt-1">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder={`${opt1} (ej. ${isFood ? 'Fresa' : 'Rojo'})`}
+                value={newColor}
+                onChange={(e) => {
+                  setNewColor(e.target.value)
+                  setVariantError(null)
+                }}
+                className="h-9 flex-1 rounded-lg border text-gray-600 border-gray-300 px-2.5 text-xs"
+              />
+              <input
+                type="text"
+                placeholder={`${opt2} (${suggestedSizes})`}
+                value={newSizes}
+                onChange={(e) => {
+                  setNewSizes(e.target.value)
+                  setSizesTouched(true)
+                }}
+                className="h-9 w-28 rounded-lg border text-gray-600  border-gray-300 px-2.5 text-xs"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={handleAddVariant}
+                disabled={!hasPendingInput}
+              >
+                + {opt1}
+              </Button>
+            </div>
+            <p className="text-xs text-gray-500">
+              Escribe una opción y presiona + {opt1} para añadirla antes de
+              publicar.
+            </p>
           </div>
         </div>
       </div>
+
+      {variantError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+        >
+          {variantError}
+        </div>
+      )}
 
       <div className="flex gap-2.5">
         <Button type="button" variant="outline" onClick={onBack} disabled={isSaving}>
@@ -286,7 +407,7 @@ export function ProductDraftEditor({
           fullWidth
           size="lg"
           isLoading={isSaving}
-          onClick={onPublish}
+          onClick={handlePublish}
         >
           Publicar en mi catálogo
         </Button>

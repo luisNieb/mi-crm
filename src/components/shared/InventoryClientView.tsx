@@ -51,6 +51,8 @@ export function InventoryClientView({
     clearSelection,
     busyProductId,
     isBulkPending,
+    error,
+    clearError,
     handleToggleActive,
     handleToggleSize,
     handleUpdatePrices,
@@ -69,6 +71,23 @@ export function InventoryClientView({
 
   return (
     <div className="flex flex-col gap-3.5">
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={clearError}
+            aria-label="Cerrar aviso"
+            className="shrink-0 cursor-pointer text-red-500 hover:text-red-700"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Buscador y Filtros */}
       <div className="flex flex-col gap-2.5">
         <input

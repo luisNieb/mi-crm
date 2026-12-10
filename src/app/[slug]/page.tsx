@@ -6,6 +6,7 @@ import { PublicProduct } from '@/src/components/shared/PublicProductCard'
 import { PublicCatalogClient } from '@/src/components/shared/PublicCatalogClient'
 import { getHeaderPreset } from '@/src/lib/header-presets'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
+import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
 
 
@@ -28,6 +29,7 @@ export async function generateMetadata({
       name: true,
       shippingInfo: true,
       address: true,
+      businessType: true,
       retailPriceLabel: true,
       wholesalePriceLabel: true,
     },
@@ -37,12 +39,14 @@ export async function generateMetadata({
     return { title: 'Catálogo no encontrado' }
   }
 
+  const { retailPriceLabel, wholesalePriceLabel } = resolvePriceLabels(store)
+
   return {
     title: `${store.name} | Catálogo Digital`,
     description:
       store.shippingInfo ||
       store.address ||
-      `Consulta precios de ${store.retailPriceLabel.toLowerCase()} y ${store.wholesalePriceLabel.toLowerCase()} de ${store.name} y haz tu pedido por WhatsApp.`,
+      `Consulta precios de ${retailPriceLabel.toLowerCase()} y ${wholesalePriceLabel.toLowerCase()} de ${store.name} y haz tu pedido por WhatsApp.`,
   }
 }
 
@@ -113,14 +117,18 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
     variants: normalizeStoredVariants(p.variants),
   }))
 
+  // Etiquetas con respaldo en el preset del giro: corrige tiendas FOOD que
+  // aún conservan "Menudeo" / "Mayoreo" de la migración inicial.
+  const priceLabels = resolvePriceLabels(store)
+
   const wholesaleBannerText =
     store.wholesaleRuleType === 'MIN_PIECES'
-      ? `${store.wholesalePriceLabel} desde ${store.wholesaleMinPieces} ${
+      ? `${priceLabels.wholesalePriceLabel} desde ${store.wholesaleMinPieces} ${
           store.businessType === 'FOOD' ? 'productos' : 'piezas'
         }`
       : store.wholesaleRuleType === 'PER_MODEL'
-        ? `${store.wholesalePriceLabel} llevando ${store.wholesaleMinPieces}+ del mismo modelo`
-        : `${store.wholesalePriceLabel} en compras desde $${Number(
+        ? `${priceLabels.wholesalePriceLabel} llevando ${store.wholesaleMinPieces}+ del mismo modelo`
+        : `${priceLabels.wholesalePriceLabel} en compras desde $${Number(
             store.wholesaleMinAmount ?? 0
           ).toLocaleString('es-MX')} MXN`
 
@@ -246,8 +254,8 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
               : null,
             option1Label: store.option1Label,
             option2Label: store.option2Label,
-            retailPriceLabel: store.retailPriceLabel,
-            wholesalePriceLabel: store.wholesalePriceLabel,
+            retailPriceLabel: priceLabels.retailPriceLabel,
+            wholesalePriceLabel: priceLabels.wholesalePriceLabel,
             enableOrderNotes: store.enableOrderNotes,
           }}
           trackStock={store.trackStock}

@@ -16,7 +16,7 @@ export function NuevoProductoClient({
   storeInfo?: StoreLabelInfo | null
 }) {
   const voice = useVoiceRecorder()
-  const creation = useProductCreation()
+  const creation = useProductCreation(storeInfo?.businessType, trackStock)
   const { opt1, opt2, itemSingular } = getStoreLabels(storeInfo)
 
   return (
@@ -96,7 +96,9 @@ export function NuevoProductoClient({
           storeInfo={storeInfo}
           onChange={creation.setDraft}
           onBack={() => creation.setStep('CAPTURE')}
-          onPublish={() => creation.publishProduct(() => voice.resetAudio())}
+          onPublish={(finalDraft) =>
+            creation.publishProduct(finalDraft, () => voice.resetAudio())
+          }
         />
       )}
     </div>

@@ -8,6 +8,7 @@ import {
 } from '@/src/components/shared/PublicProductCard'
 import { CartDrawer } from '@/src/components/shared/CartDrawer'
 import { StoreWholesaleConfig } from '@/src/lib/watsapp'
+import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { useCart } from '@/src/hooks/useCart'
 
 interface PublicCatalogClientProps {
@@ -30,7 +31,16 @@ export function PublicCatalogClient({
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL')
 
-  const cart = useCart(storeId, storeSlug, wholesaleConfig)
+  // Respaldamos las etiquetas de precios en el preset del giro cuando la tienda
+  // todavía conserva los valores de migración ("Menudeo" / "Mayoreo").
+  const resolvedConfig = useMemo<StoreWholesaleConfig>(() => {
+    const { retailPriceLabel, wholesalePriceLabel } =
+      resolvePriceLabels(wholesaleConfig)
+
+    return { ...wholesaleConfig, retailPriceLabel, wholesalePriceLabel }
+  }, [wholesaleConfig])
+
+  const cart = useCart(storeId, storeSlug, resolvedConfig)
 
   const categories = useMemo(() => {
     const unique = new Set<string>()
@@ -54,8 +64,8 @@ export function PublicCatalogClient({
     })
   }, [products, search, selectedCategory])
 
-  const opt1 = wholesaleConfig.option1Label || 'Color'
-  const opt2 = wholesaleConfig.option2Label || 'Talla'
+  const opt1 = resolvedConfig.option1Label || 'Color'
+  const opt2 = resolvedConfig.option2Label || 'Talla'
 
   return (
     <div className="pb-28">
@@ -125,6 +135,8 @@ export function PublicCatalogClient({
               primaryColor={primaryColor}
               option1Label={opt1}
               option2Label={opt2}
+              retailPriceLabel={resolvedConfig.retailPriceLabel}
+              wholesalePriceLabel={resolvedConfig.wholesalePriceLabel}
               trackStock={trackStock}
               onAddToCart={cart.addItem}
             />
@@ -134,7 +146,7 @@ export function PublicCatalogClient({
 
       <CartDrawer
         storeId={storeId}
-        wholesaleConfig={wholesaleConfig}
+        wholesaleConfig={resolvedConfig}
         summary={cart.summary}
         isOpen={cart.isOpen}
         primaryColor={primaryColor}

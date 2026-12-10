@@ -52,7 +52,7 @@ export const BUSINESS_PRESETS: Record<BusinessType, BusinessPreset> = {
     wholesalePriceLabel: 'Combo / Paquete',
     defaultTrackStock: false,
     defaultEnableOrderNotes: true,
-    orderNotesPlaceholder: 'Ej. Paso en 20 min, leche deslactosada, sin cebolla...',
+    orderNotesPlaceholder: 'Ej. Paso en 20 min, leche deslactosada, sin azucar...',
     aiProductHint: 'Alimento o bebida preparada con variantes de tamaño, sabor o temperatura.',
   },
   BEAUTY: {
