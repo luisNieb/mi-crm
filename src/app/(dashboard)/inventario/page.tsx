@@ -23,9 +23,14 @@ export default async function InventarioPage() {
     select: {
       name: true,
       slug: true,
+      businessType: true,
       whatsappNumber: true,
       primaryColor: true,
       logoUrl: true,
+      option1Label: true,
+      option2Label: true,
+      retailPriceLabel: true,
+      wholesalePriceLabel: true,
       trackStock: true,
     },
   }),
@@ -65,9 +70,14 @@ export default async function InventarioPage() {
         ? {
             name: store.name,
             slug: store.slug,
+            businessType: store.businessType,
             whatsappNumber: store.whatsappNumber,
             primaryColor: store.primaryColor,
             logoUrl: store.logoUrl,
+            option1Label: store.option1Label,
+            option2Label: store.option2Label,
+            retailPriceLabel: store.retailPriceLabel,
+            wholesalePriceLabel: store.wholesalePriceLabel,
           }
         : null
     }

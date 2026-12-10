@@ -24,7 +24,13 @@ export async function generateMetadata({
   const { slug } = await params
   const store = await prisma.store.findUnique({
     where: { slug },
-    select: { name: true, shippingInfo: true, address: true },
+    select: {
+      name: true,
+      shippingInfo: true,
+      address: true,
+      retailPriceLabel: true,
+      wholesalePriceLabel: true,
+    },
   })
 
   if (!store) {
@@ -36,7 +42,7 @@ export async function generateMetadata({
     description:
       store.shippingInfo ||
       store.address ||
-      `Consulta precios de menudeo y mayoreo de ${store.name} y haz tu pedido por WhatsApp.`,
+      `Consulta precios de ${store.retailPriceLabel.toLowerCase()} y ${store.wholesalePriceLabel.toLowerCase()} de ${store.name} y haz tu pedido por WhatsApp.`,
   }
 }
 
@@ -109,10 +115,12 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
 
   const wholesaleBannerText =
     store.wholesaleRuleType === 'MIN_PIECES'
-      ? `Mayoreo desde ${store.wholesaleMinPieces} piezas surtidas`
+      ? `${store.wholesalePriceLabel} desde ${store.wholesaleMinPieces} ${
+          store.businessType === 'FOOD' ? 'productos' : 'piezas'
+        }`
       : store.wholesaleRuleType === 'PER_MODEL'
-        ? `Mayoreo llevando ${store.wholesaleMinPieces}+ piezas del mismo modelo`
-        : `Mayoreo en compras desde $${Number(
+        ? `${store.wholesalePriceLabel} llevando ${store.wholesaleMinPieces}+ del mismo modelo`
+        : `${store.wholesalePriceLabel} en compras desde $${Number(
             store.wholesaleMinAmount ?? 0
           ).toLocaleString('es-MX')} MXN`
 
@@ -229,6 +237,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
           primaryColor={store.primaryColor}
           wholesaleConfig={{
             storeName: store.name,
+            businessType: store.businessType,
             whatsappNumber: store.whatsappNumber,
             wholesaleRuleType: store.wholesaleRuleType,
             wholesaleMinPieces: store.wholesaleMinPieces,
@@ -237,6 +246,9 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
               : null,
             option1Label: store.option1Label,
             option2Label: store.option2Label,
+            retailPriceLabel: store.retailPriceLabel,
+            wholesalePriceLabel: store.wholesalePriceLabel,
+            enableOrderNotes: store.enableOrderNotes,
           }}
           trackStock={store.trackStock}
           products={serializedProducts}

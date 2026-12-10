@@ -14,10 +14,20 @@ export default async function NuevoProductoPage() {
 
   const store = await prisma.store.findUnique({
     where: { id: user.store.id },
-    select: { trackStock: true },
+    select: {
+      businessType: true,
+      option1Label: true,
+      option2Label: true,
+      retailPriceLabel: true,
+      wholesalePriceLabel: true,
+      trackStock: true,
+    },
   })
 
-  console.log(store)
-
-  return <NuevoProductoClient trackStock={store?.trackStock ?? false} />
+  return (
+    <NuevoProductoClient
+      trackStock={store?.trackStock ?? false}
+      storeInfo={store}
+    />
+  )
 }

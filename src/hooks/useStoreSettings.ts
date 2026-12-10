@@ -4,8 +4,7 @@ import { useState, useTransition } from 'react'
 import { BusinessType, WholesaleRuleType } from '../generated/prisma'
 import { uploadProductPhoto } from '../lib/cloudinary-upload'
 import { updateStoreSettingsAction } from '../app/actions/store.actions'
-
-
+import { getBusinessPreset } from '../config/business-presets'
 
 export interface StoreSettingsInitialData {
   name: string
@@ -24,9 +23,12 @@ export interface StoreSettingsInitialData {
   wholesaleMinAmount: number | null
   option1Label: string
   option2Label: string
+  retailPriceLabel: string
+  wholesalePriceLabel: string
+  enableOrderNotes: boolean
   viewsCount: number
-  whatsappClicks: number,
-  headerBanner:string
+  whatsappClicks: number
+  headerBanner: string
   trackStock: boolean
 }
 
@@ -48,8 +50,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
   const [facebookUrl, setFacebookUrl] = useState(initial.facebookUrl || '')
   const [tiktokUrl, setTiktokUrl] = useState(initial.tiktokUrl || '')
   const [headerBanner, setHeaderBanner] = useState<string>(
-  initial.headerBanner || 'boutique-waves'
-)
+    initial.headerBanner || 'boutique-waves'
+  )
 
   const [wholesaleRuleType, setWholesaleRuleType] = useState<WholesaleRuleType>(
     initial.wholesaleRuleType
@@ -63,6 +65,15 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
 
   const [option1Label, setOption1Label] = useState(initial.option1Label || 'Color')
   const [option2Label, setOption2Label] = useState(initial.option2Label || 'Talla')
+  const [retailPriceLabel, setRetailPriceLabel] = useState(
+    initial.retailPriceLabel || 'Menudeo'
+  )
+  const [wholesalePriceLabel, setWholesalePriceLabel] = useState(
+    initial.wholesalePriceLabel || 'Mayoreo'
+  )
+  const [enableOrderNotes, setEnableOrderNotes] = useState(
+    initial.enableOrderNotes ?? false
+  )
 
   const [trackStock, setTrackStock] = useState(initial.trackStock ?? false)
 
@@ -73,16 +84,13 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
 
   const handleBusinessTypeChange = (nextType: BusinessType) => {
     setBusinessType(nextType)
-    if (nextType === 'FOOTWEAR') {
-      setOption1Label('Color')
-      setOption2Label('Número')
-    } else if (nextType === 'JEWELRY') {
-      setOption1Label('Material')
-      setOption2Label('Medida')
-    } else {
-      setOption1Label('Color')
-      setOption2Label('Talla')
-    }
+    const preset = getBusinessPreset(nextType)
+    setOption1Label(preset.option1Label)
+    setOption2Label(preset.option2Label)
+    setRetailPriceLabel(preset.retailPriceLabel)
+    setWholesalePriceLabel(preset.wholesalePriceLabel)
+    setTrackStock(preset.defaultTrackStock)
+    setEnableOrderNotes(preset.defaultEnableOrderNotes)
   }
 
   const handleLogoUpload = async (file: File) => {
@@ -120,6 +128,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
           wholesaleRuleType === 'MIN_AMOUNT' ? wholesaleMinAmount : null,
         option1Label,
         option2Label,
+        retailPriceLabel,
+        wholesalePriceLabel,
+        enableOrderNotes,
         headerBanner,
         trackStock,
       })
@@ -167,6 +178,12 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setOption1Label,
     option2Label,
     setOption2Label,
+    retailPriceLabel,
+    setRetailPriceLabel,
+    wholesalePriceLabel,
+    setWholesalePriceLabel,
+    enableOrderNotes,
+    setEnableOrderNotes,
     error,
     savedSuccess,
     isPending,

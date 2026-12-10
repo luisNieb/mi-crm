@@ -9,6 +9,7 @@ import { GoogleGenAI, Type } from '@google/genai'
 import { getCurrentUser } from '@/src/lib/auth'
 import { ensureHex } from '@/src/lib/color-hex'
 import { ParsedProduct } from '@/src/types/catalog'
+import { getBusinessPreset } from '@/src/config/business-presets'
 
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
@@ -63,20 +64,32 @@ export async function POST(request: Request) {
       })
     }
 
+    const preset = getBusinessPreset(user.store.businessType)
+    const opt1 = user.store.option1Label || preset.option1Label
+    const opt2 = user.store.option2Label || preset.option2Label
+    const retailLabel = user.store.retailPriceLabel || preset.retailPriceLabel
+    const wholesaleLabel = user.store.wholesalePriceLabel || preset.wholesalePriceLabel
+
     const prompt = `
-Eres un asistente experto en catalogación de comercio mayorista y minorista en México.
+Eres un asistente experto en catalogación comercial en México.
 Analiza la imagen del producto${audioFile ? ', escucha la nota de voz del comerciante' : ''} y toma en cuenta estas notas escritas: "${notes}".
 
-Giro del negocio: ${user.store.businessType}.
+Giro del negocio: ${preset.label} (${user.store.businessType}) — ${preset.aiProductHint}
+Etiqueta de variante 1 (${opt1}) -> guárdala en el campo "color" del JSON.
+Etiqueta de variante 2 (${opt2}) -> guárdala en el campo "size" del JSON.
+Etiqueta de precio base: "${retailLabel}".
+Etiqueta de precio por volumen/paquete: "${wholesaleLabel}".
 
 Extrae y genera la ficha comercial del producto en español:
-- name: Nombre comercial atractivo y claro del modelo (ej. "Conjunto Deportivo Licra Colombiana").
-- description: Descripción breve y persuasiva (1 o 2 frases) destacando tela, corte o estilo visible.
-- category: Categoría corta (ej. "Conjuntos", "Vestidos", "Calzado", "Blusas", "Accesorios").
-- retailPrice: Precio de menudeo en pesos mexicanos (número entero). Si no se menciona, estima uno realista según el producto.
-- wholesalePrice: Precio de mayoreo en pesos mexicanos (número entero). Si solo se menciona un precio, sugiere un mayoreo ~15-20% menor.
-- variants: Lista de colores y tallas/medidas mencionadas. Si no se mencionan colores o tallas, infiere el color principal visible en la foto con tallas estándar ("S", "M", "L" o "Unitalla").
-  Para cada color incluye "hex" con un hexadecimal aproximado al color real (ej. Rojo -> #DC2626). Si el comerciante menciona piezas disponibles, incluye "stock" numérico en cada talla.
+- name: Nombre comercial atractivo y claro del producto acorde al giro "${preset.label}".
+- description: Descripción breve y persuasiva (1 o 2 frases) destacando sus características principales visibles o mencionadas.
+- category: Categoría corta acorde al giro (ej. en alimentos: "Bebidas Frías", "Frappés", "Crepas Dulces", "Postres"; en ropa: "Conjuntos", "Vestidos", "Blusas"; en belleza: "Skincare", "Labiales", "Perfumes").
+- retailPrice: Precio "${retailLabel}" en pesos mexicanos (número entero). Si no se menciona, estima uno realista según el producto y giro.
+- wholesalePrice: Precio "${wholesaleLabel}" en pesos mexicanos (número entero). Si el comerciante menciona un precio por paquete/combo/mayoreo úsalo; si solo menciona un precio en un giro de alimentos/cafetería donde no aplique precio por volumen, pon 0; en otros giros sugiere ~15-20% menor.
+- variants: Lista de opciones para "${opt1}" (campo "color") y "${opt2}" (campo "size").
+  * Si el comerciante menciona variantes en voz o notas (ej. "Caliente y Frío en 12 oz y 16 oz" o "Negro y Blanco en S, M, L"), respétalas exactamente.
+  * Si no menciona variantes, infiere una opción lógica para el giro (ej. en alimentos/bebidas: color = "Estándar" o sabor principal, size = "Individual" o "16 oz"; en ropa: color visible y tallas "S", "M", "L").
+  * Para cada elemento en "variants" incluye "hex" con un hexadecimal aproximado al tono visible (ej. Café/Moka -> #4B2E2B, Fresa -> #E11D48, Rojo -> #DC2626). Si menciona existencias/porciones disponibles, incluye "stock" numérico.
 `
 
     parts.push({ text: prompt })

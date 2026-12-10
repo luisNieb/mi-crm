@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import {
   FlyerProductItem,
   FlyerStoreInfo,
@@ -19,7 +20,8 @@ export function StoryFlyerModal({
   products,
   onClose,
 }: StoryFlyerModalProps) {
-  const [showWholesale, setShowWholesale] = useState(true)
+  const hasAnyWholesale = products.some((p) => p.wholesalePrice > 0)
+  const [showWholesale, setShowWholesale] = useState(hasAnyWholesale)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [pngBlob, setPngBlob] = useState<Blob | null>(null)
   const [filename, setFilename] = useState<string>(
@@ -28,10 +30,13 @@ export function StoryFlyerModal({
   const [isGenerating, setIsGenerating] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const wholesaleLabel = store.wholesalePriceLabel?.trim() || 'Mayoreo'
+  const isFood = store.businessType === 'FOOD'
+  const itemSingular = isFood ? 'producto' : 'modelo'
+  const itemPlural = isFood ? 'productos' : 'modelos'
+
   useEffect(() => {
     let isMounted = true
-    setIsGenerating(true)
-    setError(null)
 
     const origin =
       typeof window !== 'undefined' ? window.location.origin : ''
@@ -75,7 +80,11 @@ export function StoryFlyerModal({
     const file = new File([pngBlob], filename, { type: 'image/png' })
     const origin =
       typeof window !== 'undefined' ? window.location.origin : ''
-    const shareText = `✨ Modelos disponibles en ${store.name}. Haz tu pedido aquí: ${origin}/${store.slug}`
+    const shareText = isFood
+      ? `✨ Especiales disponibles en ${store.name}. Haz tu pedido aquí: ${origin}/${store.slug}`
+      : `✨ ${
+          products.length === 1 ? 'Disponible' : 'Novedades disponibles'
+        } en ${store.name}. Haz tu pedido aquí: ${origin}/${store.slug}`
 
     if (
       typeof navigator !== 'undefined' &&
@@ -108,7 +117,7 @@ export function StoryFlyerModal({
             </h3>
             <p className="text-[11px] text-gray-500">
               Formato vertical 1080×1920 ({Math.min(products.length, 4)}{' '}
-              {products.length === 1 ? 'modelo' : 'modelos'})
+              {products.length === 1 ? itemSingular : itemPlural})
             </p>
           </div>
           <button
@@ -120,18 +129,24 @@ export function StoryFlyerModal({
           </button>
         </div>
 
-        {/* Opción rápida para mostrar u ocultar precio mayoreo */}
-        <div className="mt-2.5 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2">
-          <span className="text-xs font-semibold text-gray-700">
-            Mostrar etiqueta de Mayoreo
-          </span>
-          <input
-            type="checkbox"
-            checked={showWholesale}
-            onChange={(e) => setShowWholesale(e.target.checked)}
-            className="h-4 w-4 rounded border-gray-300 text-gray-900 cursor-pointer"
-          />
-        </div>
+        {/* Opción rápida para mostrar u ocultar precio secundario (solo si algún producto lo tiene) */}
+        {hasAnyWholesale && (
+          <div className="mt-2.5 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2">
+            <span className="text-xs font-semibold text-gray-700">
+              Mostrar etiqueta de {wholesaleLabel}
+            </span>
+            <input
+              type="checkbox"
+              checked={showWholesale}
+              onChange={(e) => {
+                setIsGenerating(true)
+                setError(null)
+                setShowWholesale(e.target.checked)
+              }}
+              className="h-4 w-4 rounded border-gray-300 text-gray-900 cursor-pointer"
+            />
+          </div>
+        )}
 
         {/* Vista previa del Canvas */}
         <div className="my-3 flex-1 overflow-y-auto rounded-xl border border-gray-200 bg-gray-900 p-3 flex items-center justify-center">
@@ -144,9 +159,12 @@ export function StoryFlyerModal({
               Diseñando flyer en alta resolución...
             </div>
           ) : (
-            <img
+            <Image
               src={previewUrl}
               alt="Vista previa de flyer para historia"
+              width={1080}
+              height={1920}
+              unoptimized
               className="max-h-[54dvh] w-auto rounded-lg shadow-lg object-contain"
             />
           )}

@@ -5,6 +5,8 @@ import { Button } from '@/src/components/ui/Button'
 
 interface BulkActionBarProps {
   selectedCount: number
+  itemSingular?: string
+  itemPlural?: string
   isPending: boolean
   onCreateFlyer?: () => void
   onClear: () => void
@@ -16,6 +18,8 @@ interface BulkActionBarProps {
 
 export function BulkActionBar({
   selectedCount,
+  itemSingular = 'modelo',
+  itemPlural = 'modelos',
   isPending,
   onCreateFlyer,
   onClear,
@@ -29,7 +33,10 @@ export function BulkActionBar({
     <div className="fixed bottom-18 inset-x-3 z-40 mx-auto max-w-lg rounded-2xl border border-gray-800 bg-gray-900 p-3.5 text-white shadow-xl">
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-gray-800">
         <span className="text-xs font-semibold">
-          {selectedCount} {selectedCount === 1 ? 'modelo seleccionado' : 'modelos seleccionados'}
+          {selectedCount}{' '}
+          {selectedCount === 1
+            ? `${itemSingular} seleccionado`
+            : `${itemPlural} seleccionados`}
         </span>
         <button
           type="button"

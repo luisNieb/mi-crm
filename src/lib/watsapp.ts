@@ -1,5 +1,4 @@
-import { WholesaleRuleType } from "../generated/prisma"
-
+import { BusinessType, WholesaleRuleType } from '../generated/prisma'
 
 export interface CartItem {
   productId: string
@@ -15,12 +14,16 @@ export interface CartItem {
 
 export interface StoreWholesaleConfig {
   storeName: string
+  businessType: BusinessType
   whatsappNumber: string
   wholesaleRuleType: WholesaleRuleType
   wholesaleMinPieces: number
   wholesaleMinAmount: number | null
-  option1Label?: string // Ej. "Color" o "Material"
-  option2Label?: string // Ej. "Talla", "Número" o "Medida"
+  option1Label?: string // Ej. "Color" o "Base / Temperatura"
+  option2Label?: string // Ej. "Talla", "Tamaño" o "Medida"
+  retailPriceLabel: string
+  wholesalePriceLabel: string
+  enableOrderNotes: boolean
 }
 
 export interface EvaluatedCartItem extends CartItem {
@@ -40,10 +43,10 @@ export interface CartSummary {
 }
 
 /**
- * Evalúa el carrito aplicando la regla de mayoreo de la tienda:
- * - MIN_PIECES: Desbloquea mayoreo en todo el carrito si suma >= N piezas surtidas.
- * - PER_MODEL: Desbloquea mayoreo por modelo si la suma de piezas de ese mismo productId >= N.
- * - MIN_AMOUNT: Desbloquea mayoreo en todo el carrito si el subtotal a menudeo >= $X MXN.
+ * Evalúa el carrito aplicando la regla de volumen/mayoreo de la tienda:
+ * - MIN_PIECES: Desbloquea tarifa de volumen en todo el carrito si suma >= N unidades surtidas.
+ * - PER_MODEL: Desbloquea tarifa de volumen por producto si la suma de ese mismo productId >= N.
+ * - MIN_AMOUNT: Desbloquea tarifa de volumen en todo el carrito si el subtotal base >= $X MXN.
  */
 export function evaluateCartWholesale(
   rawItems: CartItem[],
@@ -57,7 +60,14 @@ export function evaluateCartWholesale(
     0
   )
 
-  // Agrupamos piezas por modelo (productId) para evaluar la regla PER_MODEL
+  const wholesaleLabel = config.wholesalePriceLabel || 'Mayoreo'
+  const wholesaleLabelLower = wholesaleLabel.toLowerCase()
+  const isFood = config.businessType === 'FOOD'
+  const unitSingular = isFood ? 'producto más' : 'pieza más'
+  const unitPlural = isFood ? 'productos más' : 'piezas más'
+  const unitTotalLabel = isFood ? 'productos' : 'piezas'
+
+  // Agrupamos unidades por producto (productId) para evaluar la regla PER_MODEL
   const piecesByModel = validItems.reduce<Record<string, number>>((acc, item) => {
     acc[item.productId] = (acc[item.productId] || 0) + item.quantity
     return acc
@@ -71,29 +81,35 @@ export function evaluateCartWholesale(
     globalWholesale = totalPieces >= min
     const missing = min - totalPieces
     progressMessage = globalWholesale
-      ? `¡Precio de mayoreo activado! (${totalPieces} piezas)`
-      : `Agrega ${missing} ${missing === 1 ? 'pieza más' : 'piezas más'} para activar precio de mayoreo`
+      ? `¡Precio ${wholesaleLabelLower} activado! (${totalPieces} ${unitTotalLabel})`
+      : `Agrega ${missing} ${missing === 1 ? unitSingular : unitPlural} para activar precio ${wholesaleLabelLower}`
   } else if (config.wholesaleRuleType === 'MIN_AMOUNT') {
     const minAmount = Number(config.wholesaleMinAmount ?? 0)
     globalWholesale = retailSubtotal >= minAmount
     const missing = Math.max(0, minAmount - retailSubtotal)
     progressMessage = globalWholesale
-      ? `¡Precio de mayoreo activado! (Compra mayor a $${minAmount.toLocaleString('es-MX')})`
-      : `Agrega $${missing.toLocaleString('es-MX')} MXN más para activar precio de mayoreo`
+      ? `¡Precio ${wholesaleLabelLower} activado! (Compra mayor a $${minAmount.toLocaleString('es-MX')})`
+      : `Agrega $${missing.toLocaleString('es-MX')} MXN más para activar precio ${wholesaleLabelLower}`
   } else if (config.wholesaleRuleType === 'PER_MODEL') {
     const minPerModel = Math.max(1, config.wholesaleMinPieces)
-    const hasAnyWholesaleModel = Object.values(piecesByModel).some((qty) => qty >= minPerModel)
+    const hasAnyWholesaleModel = Object.values(piecesByModel).some(
+      (qty) => qty >= minPerModel
+    )
     globalWholesale = hasAnyWholesaleModel
     progressMessage = hasAnyWholesaleModel
-      ? `Mayoreo activo en modelos con ${minPerModel}+ piezas`
-      : `Lleva ${minPerModel} piezas de un mismo modelo para precio de mayoreo`
+      ? `Tarifa ${wholesaleLabelLower} activa en productos con ${minPerModel}+ ${unitTotalLabel}`
+      : `Lleva ${minPerModel} ${unitTotalLabel} de un mismo producto para precio ${wholesaleLabelLower}`
   }
 
   const evaluatedItems: EvaluatedCartItem[] = validItems.map((item) => {
-    const isWholesaleItem =
+    const qualifiesByRule =
       config.wholesaleRuleType === 'PER_MODEL'
         ? (piecesByModel[item.productId] || 0) >= Math.max(1, config.wholesaleMinPieces)
         : globalWholesale
+
+    // Solo aplica precio secundario si el producto realmente tiene uno configurado (> 0)
+    const hasWholesalePrice = item.wholesalePrice > 0
+    const isWholesaleItem = qualifiesByRule && hasWholesalePrice
 
     const appliedUnitPrice = isWholesaleItem ? item.wholesalePrice : item.retailPrice
 
@@ -148,6 +164,9 @@ export function buildWhatsAppOrderUrl(
 
   const opt1 = config.option1Label || 'Color'
   const opt2 = config.option2Label || 'Talla'
+  const retailLabel = config.retailPriceLabel || 'Menudeo'
+  const wholesaleLabel = config.wholesalePriceLabel || 'Mayoreo'
+  const isFood = config.businessType === 'FOOD'
 
   const lines: string[] = [
     `Hola *${config.storeName}*, quiero hacer el siguiente pedido desde su catálogo:`,
@@ -155,7 +174,7 @@ export function buildWhatsAppOrderUrl(
   ]
 
   summary.items.forEach((item, index) => {
-    const priceTag = item.isWholesaleItem ? 'Mayoreo' : 'Menudeo'
+    const priceTag = item.isWholesaleItem ? wholesaleLabel : retailLabel
     lines.push(
       `*${index + 1}. ${item.productName}*`,
       `   • ${opt1}: ${item.color} | ${opt2}: ${item.size}`,
@@ -164,10 +183,12 @@ export function buildWhatsAppOrderUrl(
   })
 
   lines.push('', '────────────────────')
-  lines.push(`*Total de piezas:* ${summary.totalPieces}`)
+  lines.push(`*Total de ${isFood ? 'productos' : 'piezas'}:* ${summary.totalPieces}`)
 
   if (summary.totalSavings > 0) {
-    lines.push(`*Ahorro por mayoreo:* -${formatMXN(summary.totalSavings)}`)
+    lines.push(
+      `*Ahorro (${wholesaleLabel.toLowerCase()}):* -${formatMXN(summary.totalSavings)}`
+    )
   }
 
   lines.push(`*TOTAL ESTIMADO: ${formatMXN(summary.finalTotal)} MXN*`)
@@ -176,7 +197,12 @@ export function buildWhatsAppOrderUrl(
     lines.push('', `*Nota del cliente:* ${customerNote.trim()}`)
   }
 
-  lines.push('', '¿Me confirman existencia y datos para el envío/pago?')
+  lines.push(
+    '',
+    isFood
+      ? '¿Me confirman tiempo de preparación y datos para recoger o pagar?'
+      : '¿Me confirman existencia y datos para el envío/pago?'
+  )
 
   const messageText = lines.join('\n')
   const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageText)}`

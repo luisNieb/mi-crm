@@ -93,7 +93,7 @@ export function useProductCreation() {
       setError(
         err instanceof Error
           ? err.message
-          : 'Ocurrió un error al procesar la prenda.'
+          : 'Ocurrió un error al procesar el producto.'
       )
       setStep('CAPTURE')
     }

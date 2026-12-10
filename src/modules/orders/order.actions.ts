@@ -65,6 +65,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           status: 'PENDING',
           isWholesale: parsed.data.isWholesale,
           totalAmount: parsed.data.totalAmount,
+          notes: parsed.data.notes ?? null,
           items: {
             create: parsed.data.items.map((item) => ({
               productId: item.productId || null,

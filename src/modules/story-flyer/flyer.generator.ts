@@ -1,9 +1,13 @@
+import type { BusinessType } from '@/src/generated/prisma'
+
 export interface FlyerStoreInfo {
   name: string
   slug: string
+  businessType?: BusinessType
   whatsappNumber?: string | null
   primaryColor?: string | null
   logoUrl?: string | null
+  wholesalePriceLabel?: string | null
 }
 
 export interface FlyerProductItem {
@@ -125,9 +129,22 @@ export async function generateStoryFlyerBlob(
   ctx.font = '800 44px system-ui, -apple-system, sans-serif'
   ctx.fillText(store.name.toUpperCase(), W / 2, headerCenterY)
 
-  // Pastilla de colección / novedades
-  const badgeText =
-    items.length === 1 ? '✨ MODELO DISPONIBLE' : '✨ NUEVOS MODELOS DISPONIBLES'
+  // Pastilla superior dinámica según el giro del negocio
+  const isFood = store.businessType === 'FOOD'
+  const isApparelOrFootwear =
+    store.businessType === 'CLOTHING' || store.businessType === 'FOOTWEAR'
+
+  const badgeText = isFood
+    ? items.length === 1
+      ? '✨ DISPONIBLE HOY'
+      : '✨ ESPECIALES DISPONIBLES'
+    : isApparelOrFootwear
+      ? items.length === 1
+        ? '✨ MODELO DISPONIBLE'
+        : '✨ NUEVOS MODELOS DISPONIBLES'
+      : items.length === 1
+        ? '✨ PRODUCTO DESTACADO'
+        : '✨ NOVEDADES DISPONIBLES'
   ctx.font = '700 22px system-ui, -apple-system, sans-serif'
   const badgeW = ctx.measureText(badgeText).width + 56
   ctx.fillStyle = 'rgba(255, 255, 255, 0.14)'
@@ -250,7 +267,8 @@ export async function generateStoryFlyerBlob(
     if (showWholesale && product.wholesalePrice > 0) {
       const retailWidth = ctx.measureText(retailText).width
       const pillX = box.x + padCard + retailWidth + 16
-      const pillText = `Mayoreo $${product.wholesalePrice.toLocaleString('es-MX')}`
+      const secondaryLabel = store.wholesalePriceLabel?.trim() || 'Mayoreo'
+      const pillText = `${secondaryLabel} $${product.wholesalePrice.toLocaleString('es-MX')}`
 
       ctx.font =
         items.length === 1

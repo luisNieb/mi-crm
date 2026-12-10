@@ -16,8 +16,13 @@ export default async function VentasPage() {
     where: { id: user.store.id },
     select: {
       name: true,
+      businessType: true,
       whatsappNumber: true,
       primaryColor: true,
+      option1Label: true,
+      option2Label: true,
+      retailPriceLabel: true,
+      wholesalePriceLabel: true,
     },
   }),
     prisma.order.findMany({
@@ -109,7 +114,7 @@ export default async function VentasPage() {
       </div>
 
       <OrdersDashboard
-        storeInfo={store}
+        storeInfo={{ ...store, brandColor: store.primaryColor }}
         orders={serializedOrders}
         catalogProducts={catalogProducts}
         kpis={{ todayTotal, last7DaysTotal, monthTotal }}

@@ -63,7 +63,7 @@ export const ParsedProductSchema = z.object({
     .number()
     .nonnegative()
     .describe(
-      'Precio de venta al mayoreo en pesos mexicanos. Si no mencionan precio de mayoreo, usa el mismo que retailPrice.'
+      'Precio de venta por volumen o paquete en pesos mexicanos. Puede ser 0 si el giro no maneja precio por volumen (ej. alimentos/cafetería). Si no mencionan precio por volumen, usa el mismo que retailPrice.'
     ),
   variants: z
     .array(ColorVariantSchema)

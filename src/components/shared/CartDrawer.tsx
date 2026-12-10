@@ -6,6 +6,7 @@ import { Button } from '@/src/components/ui/Button'
 import { createPendingOrderAction } from '@/src/modules/orders/order.actions'
 import { trackStoreEventAction } from '@/src/app/actions/store.actions'
 import { CartSummary, StoreWholesaleConfig } from '@/src/lib/watsapp'
+import { getBusinessPreset } from '@/src/config/business-presets'
 
 interface CartDrawerProps {
   storeId: string
@@ -48,6 +49,12 @@ export function CartDrawer({
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
 
+  const preset = getBusinessPreset(wholesaleConfig.businessType)
+  const retailLabel = wholesaleConfig.retailPriceLabel || 'Menudeo'
+  const wholesaleLabel = wholesaleConfig.wholesalePriceLabel || 'Mayoreo'
+  const isFood = wholesaleConfig.businessType === 'FOOD'
+  const trimmedNote = wholesaleConfig.enableOrderNotes ? customerNote.trim() : ''
+
   const handleSendWhatsAppOrder = async () => {
     if (!customerName.trim() || customerName.trim().length < 2) {
       setOrderError('Por favor escribe tu nombre antes de enviar el pedido.')
@@ -70,6 +77,7 @@ export function CartDrawer({
         customerPhone: customerPhone.trim() || undefined,
         isWholesale,
         totalAmount: total,
+        notes: trimmedNote || undefined,
         items: summary.items.map((item) => ({
           productId: item.productId,
           productName: item.productName,
@@ -87,21 +95,21 @@ export function CartDrawer({
 
       const folioLabel = res.folio ? ` #${res.folio}` : ''
 
-      // 2. Construir mensaje de WhatsApp con folio y nombre del cliente
-      const lines = summary.items.map(
-        (i) =>
-          `• ${i.quantity}x ${i.productName} (${i.color}, ${i.size}) - $${(
-            i.appliedUnitPrice * i.quantity
-          ).toLocaleString('es-MX')}`
-      )
+      // 2. Construir mensaje de WhatsApp con folio, etiquetas dinámicas y nota
+      const lines = summary.items.map((i) => {
+        const itemTier = i.isWholesaleItem ? wholesaleLabel : retailLabel
+        return `• ${i.quantity}x ${i.productName} (${i.color}, ${i.size}) [${itemTier}] - $${(
+          i.appliedUnitPrice * i.quantity
+        ).toLocaleString('es-MX')}`
+      })
 
       const message = [
         `Hola *${wholesaleConfig.storeName}*, soy *${customerName.trim()}*.`,
-        `Te envío mi pedido${folioLabel} (${isWholesale ? 'Mayoreo' : 'Menudeo'}):`,
+        `Te envío mi pedido${folioLabel} (${isWholesale ? wholesaleLabel : retailLabel}):`,
         '',
         ...lines,
         '',
-        ...(customerNote.trim() ? [`*Nota:* ${customerNote.trim()}`, ''] : []),
+        ...(trimmedNote ? [`*Nota:* ${trimmedNote}`, ''] : []),
         `*Total estimado: $${total.toLocaleString('es-MX')} MXN*`,
       ].join('\n')
 
@@ -135,7 +143,7 @@ export function CartDrawer({
             style={{ backgroundColor: primaryColor }}
             className="flex w-full flex-col rounded-2xl p-3.5 text-white shadow-xl active:scale-[0.99] transition-transform cursor-pointer"
           >
-            {/* Indicador de progreso hacia precio de mayoreo */}
+            {/* Indicador de progreso hacia tarifa por volumen */}
             <div className="mb-1.5 w-full rounded-lg bg-black/20 px-2.5 py-1 text-left text-xs font-medium">
               {summary.isWholesaleUnlocked ? '🎉 ' : '💡 '}
               {summary.progressMessage}
@@ -168,7 +176,14 @@ export function CartDrawer({
               <div>
                 <h2 className="text-base font-bold text-gray-900">
                   Tu Pedido ({summary.totalPieces}{' '}
-                  {summary.totalPieces === 1 ? 'pieza' : 'piezas'})
+                  {summary.totalPieces === 1
+                    ? isFood
+                      ? 'producto'
+                      : 'pieza'
+                    : isFood
+                      ? 'productos'
+                      : 'piezas'}
+                  )
                 </h2>
                 <p
                   className={`text-xs font-medium mt-0.5 ${
@@ -215,8 +230,8 @@ export function CartDrawer({
                           ${item.appliedUnitPrice.toLocaleString('es-MX')} c/u
                         </span>
                         {item.isWholesaleItem && (
-                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                            MAYOREO
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                            {wholesaleLabel}
                           </span>
                         )}
                       </div>
@@ -243,7 +258,7 @@ export function CartDrawer({
                           title={
                             isAtMaxStock
                               ? `Máximo disponible: ${item.maxStock}`
-                              : 'Agregar una pieza'
+                              : 'Agregar una unidad'
                           }
                           onClick={() =>
                             onUpdateQuantity(item.productId, item.color, item.size, 1)
@@ -267,26 +282,30 @@ export function CartDrawer({
                 )
               })}
 
-              {/* Nota opcional del comprador */}
-              <div className="mt-2">
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Nota para la tienda (opcional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ej. Envío a Guadalajara o paso a recoger hoy"
-                  value={customerNote}
-                  onChange={(e) => onCustomerNoteChange(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm text-gray-900"
-                />
-              </div>
+              {/* Nota opcional del comprador (solo si la tienda la tiene activa) */}
+              {wholesaleConfig.enableOrderNotes && (
+                <div className="mt-2">
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    {isFood
+                      ? 'Instrucciones de preparación o recolección (opcional)'
+                      : 'Nota para la tienda (opcional)'}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={preset.orderNotesPlaceholder}
+                    value={customerNote}
+                    onChange={(e) => onCustomerNoteChange(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm text-gray-900"
+                  />
+                </div>
+              )}
             </div>
 
             {/* Resumen de totales y botón de WhatsApp */}
             <div className="border-t border-gray-200 bg-gray-50 px-5 py-4">
               {summary.totalSavings > 0 && (
                 <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-emerald-700">
-                  <span>Ahorro aplicado por mayoreo:</span>
+                  <span>Ahorro ({wholesaleLabel.toLowerCase()}):</span>
                   <span>-${summary.totalSavings.toLocaleString('es-MX')} MXN</span>
                 </div>
               )}

@@ -6,6 +6,7 @@ import { getCurrentUser } from '@/src/lib/auth'
 
 import { ColorVariant } from '@/src/types/catalog'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
+import { getBusinessPreset } from '@/src/config/business-presets'
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 
@@ -77,13 +78,21 @@ export async function POST(req: NextRequest) {
       Array.isArray(product.variants) ? product.variants : []
     ) as ColorVariant[]
 
+    const preset = getBusinessPreset(store.businessType)
+    const opt1 = store.option1Label || preset.option1Label
+    const opt2 = store.option2Label || preset.option2Label
+    const retailLabel = store.retailPriceLabel || preset.retailPriceLabel
+    const wholesaleLabel = store.wholesalePriceLabel || preset.wholesalePriceLabel
+    const retailNum = Number(product.retailPrice)
+    const wholesaleNum = Number(product.wholesalePrice)
+
     const availableSummary = variants
       .map((v) => {
         const activeSizes = v.sizes
           .filter((s) => s.available)
           .map((s) => s.size)
         return activeSizes.length > 0
-          ? `${v.color} (tallas: ${activeSizes.join(', ')})`
+          ? `${v.color} (${opt2.toLowerCase()}: ${activeSizes.join(', ')})`
           : null
       })
       .filter(Boolean)
@@ -93,14 +102,17 @@ export async function POST(req: NextRequest) {
     const catalogUrl = `${origin}/${store.slug}`
 
     const prompt = [
-      `Tienda: ${store.name}`,
+      `Negocio: ${store.name}`,
+      `Giro: ${preset.label} (${store.businessType})`,
       `Link del catálogo: ${catalogUrl}`,
       `Producto: ${product.name}`,
       product.category ? `Categoría: ${product.category}` : null,
       product.description ? `Descripción: ${product.description}` : null,
-      `Precio Menudeo: $${Number(product.retailPrice).toLocaleString('es-MX')} MXN`,
-      `Precio Mayoreo: $${Number(product.wholesalePrice).toLocaleString('es-MX')} MXN`,
-      `Variantes disponibles: ${availableSummary || 'Consultar disponibilidad'}`,
+      `Precio ${retailLabel}: $${retailNum.toLocaleString('es-MX')} MXN`,
+      wholesaleNum > 0
+        ? `Precio ${wholesaleLabel}: $${wholesaleNum.toLocaleString('es-MX')} MXN`
+        : null,
+      `Opciones disponibles (${opt1} / ${opt2}): ${availableSummary || 'Consultar disponibilidad'}`,
     ]
       .filter(Boolean)
       .join('\n')
@@ -109,8 +121,7 @@ export async function POST(req: NextRequest) {
       model: 'gemini-2.5-flash',
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       config: {
-        systemInstruction:
-          'Eres un experto en ventas por WhatsApp e Instagram para comerciantes en México. Redacta textos persuasivos, naturales y listos para copiar y pegar sin corchetes ni espacios por rellenar. Usa únicamente los precios, colores y tallas proporcionados.',
+        systemInstruction: `Eres un experto en ventas por WhatsApp e Instagram para negocios de "${preset.label}" en México. Redacta textos persuasivos, naturales y listos para copiar y pegar sin corchetes ni espacios por rellenar. Usa el vocabulario natural de este giro (no hables de tallas ni envíos textiles si es cafetería/alimentos o belleza) y utiliza únicamente los precios y opciones proporcionados.`,
         temperature: 0.7,
         responseMimeType: 'application/json',
         responseSchema: {

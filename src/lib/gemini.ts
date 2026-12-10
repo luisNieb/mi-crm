@@ -16,6 +16,12 @@ const BUSINESS_CONTEXT: Record<BusinessType, string> = {
   JEWELRY: `El comercio es una JOYERÍA / BISUTERÍA. 
   - En "color" coloca el material o acabado (ej. "Oro laminado 18k", "Plata .925", "Acero inoxidable", "Dorado").
   - En "size" coloca la medida (ej. "45 cm", "Ajustable") o "Único" si no aplica medida (como aretes).`,
+  FOOD: `El comercio es una CAFETERÍA / NEGOCIO DE ALIMENTOS para llevar en México.
+  - En "color" coloca la base, sabor o temperatura (ej. "Caliente", "Fría", "Americano", "Moca").
+  - En "size" coloca el tamaño o extra (ej. "Chico", "Mediano", "Grande", "Con leche deslactosada") o "Único" si no aplica.`,
+  BEAUTY: `El comercio vende COSMÉTICOS, SKINCARE o PERFUMES.
+  - En "color" coloca el tono, aroma o acabado (ej. "Beige claro", "Vainilla", "Mate").
+  - En "size" coloca la presentación o mililitros (ej. "30 ml", "50 ml") o "Único" si no aplica.`,
   GENERAL: `El comercio vende artículos generales. Adapta color/estilo y talla/presentación según lo que describa el usuario.`,
 }
 

@@ -4,6 +4,7 @@ import { SocialCopyModal } from '@/src/modules/social-copy/SocialCopyModal'
 
 import { StoryFlyerModal } from '@/src/modules/story-flyer/StoryFlyerModal'
 import { FlyerStoreInfo } from '@/src/modules/story-flyer/flyer.generator'
+import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
 
 import { InventoryProduct, StatusFilter, useInventoryManager } from '@/src/hooks/useInventoryManager';
 import Link from 'next/link'
@@ -25,7 +26,7 @@ const FILTER_TABS: { value: StatusFilter; label: string }[] = [
 interface InventoryClientViewProps {
   initialProducts: InventoryProduct[]
   trackStock?: boolean
-  storeInfo?: FlyerStoreInfo | null
+  storeInfo?: (FlyerStoreInfo & StoreLabelInfo) | null
 }
 
 export function InventoryClientView({
@@ -33,6 +34,7 @@ export function InventoryClientView({
   trackStock = false,
   storeInfo
 }: InventoryClientViewProps) {
+  const { itemSingular, itemPlural } = getStoreLabels(storeInfo)
   const [stockTarget, setStockTarget] = useState<InventoryProduct | null>(null)
 
   const [isFlyerModalOpen, setIsFlyerModalOpen] = useState(false)
@@ -71,7 +73,7 @@ export function InventoryClientView({
       <div className="flex flex-col gap-2.5">
         <input
           type="search"
-          placeholder="Buscar modelo o categoría..."
+          placeholder={`Buscar ${itemSingular} o categoría...`}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
@@ -105,12 +107,12 @@ export function InventoryClientView({
         <div className="mt-6 rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center">
           <p className="text-sm font-medium text-gray-700">
             {products.length === 0
-              ? 'Aún no tienes modelos en tu catálogo'
-              : 'Ningún modelo coincide con tu búsqueda'}
+              ? `Aún no tienes ${itemPlural} en tu catálogo`
+              : `Ningún ${itemSingular} coincide con tu búsqueda`}
           </p>
           {products.length === 0 && (
             <Link href="/nuevo" className="mt-4 inline-block">
-              <Button size="md">+ Subir mi primer modelo con IA</Button>
+              <Button size="md">+ Subir mi primer {itemSingular} con IA</Button>
             </Link>
           )}
         </div>
@@ -121,6 +123,7 @@ export function InventoryClientView({
               key={product.id}
               product={product}
               trackStock={trackStock}
+              storeInfo={storeInfo}
               isSelected={selectedIds.includes(product.id)}
               isBusy={busyProductId === product.id}
               onToggleSelect={toggleSelect}
@@ -136,6 +139,8 @@ export function InventoryClientView({
 
       <BulkActionBar
         selectedCount={selectedIds.length}
+        itemSingular={itemSingular}
+        itemPlural={itemPlural}
         isPending={isBulkPending}
         onClear={clearSelection}
         onExecute={executeBulkAction}
@@ -168,6 +173,7 @@ export function InventoryClientView({
           productId={stockTarget.id}
           productName={stockTarget.name}
           initialVariants={stockTarget.variants}
+          storeInfo={storeInfo}
           onClose={() => setStockTarget(null)}
         />
       )}

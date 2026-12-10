@@ -1,10 +1,12 @@
 'use client'
 
 import { Button } from "../ui/Button"
+import { getStoreLabels, StoreLabelInfo } from "../../lib/store-labels"
 
 
 
 interface VoiceRecorderCardProps {
+  storeInfo?: StoreLabelInfo | null
   isRecording: boolean
   audioUrl: string | null
   durationSeconds: number
@@ -23,6 +25,7 @@ function formatSeconds(sec: number) {
 }
 
 export function VoiceRecorderCard({
+  storeInfo,
   isRecording,
   audioUrl,
   durationSeconds,
@@ -33,14 +36,21 @@ export function VoiceRecorderCard({
   onStopRecording,
   onResetAudio,
 }: VoiceRecorderCardProps) {
+  const { opt1, opt2, retailLabel, wholesaleLabel, isFood } =
+    getStoreLabels(storeInfo)
+
+  const example = isFood
+    ? `Frappé de fresa, 65 ${retailLabel.toLowerCase()}, 110 ${wholesaleLabel.toLowerCase()}, en 12 oz y 16 oz`
+    : `Conjunto licra colombiana, 280 ${retailLabel.toLowerCase()}, 220 ${wholesaleLabel.toLowerCase()}, en negro y rosa, ${opt2.toLowerCase()} chica, mediana y grande`
+
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs flex flex-col gap-3">
       <div>
         <h2 className="text-sm font-bold text-gray-900">
-          2. Dicta precios, colores y tallas
+          2. Dicta precios, {opt1.toLowerCase()} y {opt2.toLowerCase()}
         </h2>
         <p className="text-xs text-gray-500 mt-0.5">
-          Ej: &ldquo;Conjunto licra colombiana, 280 menudeo, 220 mayoreo, en negro y rosa, tallas chica, mediana y grande&rdquo;
+          Ej: &ldquo;{example}&rdquo;
         </p>
       </div>
 

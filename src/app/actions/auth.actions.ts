@@ -7,6 +7,7 @@ import { BusinessType } from '@/src/generated/prisma'
 import { prisma } from '@/src/lib/prisma'
 import { createSession, deleteSession } from '@/src/lib/auth'
 import { TRIAL_DAYS } from '@/src/modules/subsbriptions/subscription'
+import { getBusinessPreset } from '@/src/config/business-presets'
 
 // Helper para convertir "Modas Lupita" -> "modas-lupita" sin acentos ni símbolos
 function generateSlug(storeName: string): string {
@@ -61,16 +62,9 @@ export async function registerMerchantAction(formData: z.infer<typeof RegisterSc
   }
 
   // Etiquetas iniciales inteligentes según giro comercial
-  const labels =
-    businessType === 'FOOTWEAR'
-      ? { option1Label: 'Color', option2Label: 'Número' }
-      : businessType === 'JEWELRY'
-      ? { option1Label: 'Material', option2Label: 'Medida' }
-      : { option1Label: 'Color', option2Label: 'Talla' }
+  const preset = getBusinessPreset(businessType)
 
   const hashedPassword = await bcrypt.hash(password, 10)
-
-  // Todos los registros nuevos arrancan con 15 días de prueba gratuita
   const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
 
   const newUser = await prisma.user.create({
@@ -84,13 +78,19 @@ export async function registerMerchantAction(formData: z.infer<typeof RegisterSc
           slug: baseSlug,
           businessType,
           whatsappNumber,
-          ...labels,
+          option1Label: preset.option1Label,
+          option2Label: preset.option2Label,
+          retailPriceLabel: preset.retailPriceLabel,
+          wholesalePriceLabel: preset.wholesalePriceLabel,
+          trackStock: preset.defaultTrackStock,
+          enableOrderNotes: preset.defaultEnableOrderNotes,
           status: 'TRIAL',
           trialEndsAt,
         },
       },
     },
   })
+ 
 
   await createSession({ userId: newUser.id, email: newUser.email })
   redirect('/inventario')

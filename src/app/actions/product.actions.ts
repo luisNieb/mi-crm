@@ -133,21 +133,31 @@ export async function toggleVariantSizeAction(
   return { success: true, variants: updatedVariants }
 }
 
-// 4. Edición inline rápida de precios (menudeo / mayoreo)
+// 4. Edición inline rápida de precios (precio base / precio por volumen)
+const UpdateProductPricesSchema = z.object({
+  productId: z.string().min(1),
+  retailPrice: z.number().min(0, 'El precio no puede ser negativo'),
+  wholesalePrice: z.number().min(0, 'El precio no puede ser negativo'),
+})
+
 export async function updateProductPricesAction(
   productId: string,
   retailPrice: number,
   wholesalePrice: number
 ) {
   const store = await getAuthorizedStore()
-
-  if (retailPrice < 0 || wholesalePrice < 0) {
-    throw new Error('Los precios no pueden ser negativos')
-  }
+  const data = UpdateProductPricesSchema.parse({
+    productId,
+    retailPrice,
+    wholesalePrice,
+  })
 
   await prisma.product.updateMany({
-    where: { id: productId, storeId: store.id },
-    data: { retailPrice, wholesalePrice },
+    where: { id: data.productId, storeId: store.id },
+    data: {
+      retailPrice: data.retailPrice,
+      wholesalePrice: data.wholesalePrice,
+    },
   })
 
   revalidatePath('/inventario')

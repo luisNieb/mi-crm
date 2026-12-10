@@ -1,7 +1,14 @@
+import type { BusinessType } from '@/src/generated/prisma'
+
 export interface ReceiptStoreInfo {
   name: string
+  businessType?: BusinessType
   whatsappNumber?: string | null
   brandColor?: string | null
+  option1Label?: string | null
+  option2Label?: string | null
+  retailPriceLabel?: string | null
+  wholesalePriceLabel?: string | null
 }
 
 export interface ReceiptOrderData {
@@ -58,6 +65,11 @@ export async function generateReceiptPngBlob(
   const padding = 44
   const contentWidth = width - padding * 2
   const accentColor = store.brandColor || '#111827'
+  const opt1 = store.option1Label?.trim() || 'Color'
+  const opt2 = store.option2Label?.trim() || 'Talla'
+  const retailLabel = store.retailPriceLabel?.trim() || 'Menudeo'
+  const wholesaleLabel = store.wholesalePriceLabel?.trim() || 'Mayoreo'
+  const isFood = store.businessType === 'FOOD'
 
   // Calcular altura dinámica según cantidad de partidas y notas
   const baseHeaderHeight = 250
@@ -154,7 +166,7 @@ export async function generateReceiptPngBlob(
   ctx.fillStyle = '#059669'
   ctx.font = '700 13px system-ui, -apple-system, sans-serif'
   ctx.fillText(
-    order.isWholesale ? 'Precio Mayoreo · Pagado' : 'Precio Menudeo · Pagado',
+    `${order.isWholesale ? wholesaleLabel : retailLabel} · Pagado`,
     width - padding - 18,
     y + 73
   )
@@ -199,7 +211,7 @@ export async function generateReceiptPngBlob(
     ctx.fillStyle = '#6B7280'
     ctx.font = '500 13px system-ui, -apple-system, sans-serif'
     ctx.fillText(
-      `Color: ${item.color} · Talla: ${item.size}`,
+      `${opt1}: ${item.color} · ${opt2}: ${item.size}`,
       padding + 64,
       y + 20
     )
@@ -256,7 +268,15 @@ export async function generateReceiptPngBlob(
   ctx.fillStyle = '#D1D5DB'
   ctx.font = '600 14px system-ui, -apple-system, sans-serif'
   ctx.fillText(
-    `Total (${totalPieces} ${totalPieces === 1 ? 'pieza' : 'piezas'})`,
+    `Total (${totalPieces} ${
+      totalPieces === 1
+        ? isFood
+          ? 'producto'
+          : 'pieza'
+        : isFood
+          ? 'productos'
+          : 'piezas'
+    })`,
     padding + 20,
     y + 40
   )

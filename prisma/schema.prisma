@@ -24,6 +24,8 @@ enum BusinessType {
   FOOTWEAR    // Zapaterías
   JEWELRY     // Joyería y accesorios
   GENERAL     // Otros comercios
+  FOOD        // Cafeterías, creperías y alimentos para llevar
+  BEAUTY      // Cosméticos, skincare y perfumería
 }
 
 enum WholesaleRuleType {
@@ -88,6 +90,9 @@ model Store {
   wholesaleMinAmount Decimal?           @db.Decimal(10, 2)
   option1Label       String             @default("Color")
   option2Label       String             @default("Talla")
+  retailPriceLabel    String             @default("Menudeo")
+  wholesalePriceLabel String             @default("Mayoreo")
+  enableOrderNotes    Boolean            @default(false)
 
   // Métricas Simples de Conversión
   viewsCount         Int                @default(0)

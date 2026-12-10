@@ -6,6 +6,7 @@ import { Switch } from '../ui/Switch'
 import { Button } from '../ui/Button'
 import { Chip } from '../ui/Chip'
 import { getTotalProductStock } from '@/src/modules/inventory/stock.service'
+import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
 
 interface InventoryProductCardProps {
   product: InventoryProduct
@@ -22,6 +23,7 @@ interface InventoryProductCardProps {
 interface InventoryProductCardProps {
   product: InventoryProduct
   trackStock?: boolean
+  storeInfo?: StoreLabelInfo | null
   isSelected: boolean
   isBusy: boolean
   onOpenCopyModal?: (product: InventoryProduct) => void
@@ -35,6 +37,7 @@ interface InventoryProductCardProps {
 export function InventoryProductCard({
   product,
   trackStock = false,
+  storeInfo,
   isSelected,
   isBusy,
   onOpenCopyModal,
@@ -44,6 +47,10 @@ export function InventoryProductCard({
   onSavePrices,
   onOpenStockModal,
 }: InventoryProductCardProps) {
+  const { retailLabel, wholesaleLabel } = getStoreLabels(storeInfo)
+  const retailShort = retailLabel.split(' ')[0]
+  const wholesaleShort = wholesaleLabel.split(' ')[0]
+
   const [isEditingPrice, setIsEditingPrice] = useState(false)
   const [retailInput, setRetailInput] = useState(String(product.retailPrice))
   const [wholesaleInput, setWholesaleInput] = useState(
@@ -144,35 +151,37 @@ export function InventoryProductCard({
                 setWholesaleInput(String(product.wholesalePrice))
                 setIsEditingPrice(true)
               }}
-              className="mt-1.5 flex items-center gap-2 rounded-lg bg-gray-50 px-2 py-1 text-xs hover:bg-gray-100 cursor-pointer"
+              className="mt-1.5 flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 px-2 py-1 text-xs hover:bg-gray-100 cursor-pointer"
             >
               <span className="text-gray-600">
-                Menudeo:{' '}
+                {retailLabel}:{' '}
                 <strong className="text-gray-900">${product.retailPrice}</strong>
               </span>
               <span className="text-gray-300">|</span>
               <span className="text-emerald-700">
-                Mayoreo: <strong>${product.wholesalePrice}</strong>
+                {wholesaleLabel}: <strong>${product.wholesalePrice}</strong>
               </span>
               <span className="ml-1 text-[11px] text-gray-400">✎</span>
             </button>
           ) : (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-1 text-xs text-gray-600">
-                Men:
+                {retailShort}:
                 <input
                   type="number"
                   inputMode="numeric"
+                  min={0}
                   value={retailInput}
                   onChange={(e) => setRetailInput(e.target.value)}
                   className="h-8 w-20 rounded-lg border border-gray-300 bg-white px-2 text-xs font-semibold text-gray-900"
                 />
               </label>
               <label className="flex items-center gap-1 text-xs text-emerald-700">
-                May:
+                {wholesaleShort}:
                 <input
                   type="number"
                   inputMode="numeric"
+                  min={0}
                   value={wholesaleInput}
                   onChange={(e) => setWholesaleInput(e.target.value)}
                   className="h-8 w-20 rounded-lg border border-gray-300 bg-white px-2 text-xs font-semibold text-gray-900"

@@ -6,11 +6,13 @@ import { useRouter } from 'next/navigation'
 import { updateProductVariantsStockAction } from './stock.actions'
 import { Button } from '@/src/components/ui/Button'
 import { ColorVariant } from '@/src/types/catalog'
+import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
 
 interface QuickStockModalProps {
   productId: string
   productName: string
   initialVariants: ColorVariant[]
+  storeInfo?: StoreLabelInfo | null
   onClose: () => void
 }
 
@@ -18,8 +20,10 @@ export function QuickStockModal({
   productId,
   productName,
   initialVariants,
+  storeInfo,
   onClose,
 }: QuickStockModalProps) {
+  const { opt1, opt2, stockUnitPlural } = getStoreLabels(storeInfo)
   const router = useRouter()
   const [variants, setVariants] = useState<ColorVariant[]>(
     structuredClone(initialVariants)
@@ -69,7 +73,8 @@ export function QuickStockModal({
               Existencias: {productName}
             </h3>
             <p className="text-[11px] text-gray-500">
-              Ajusta las piezas disponibles por color y talla
+              Ajusta {stockUnitPlural} disponibles por {opt1.toLowerCase()} y{' '}
+              {opt2.toLowerCase()}
             </p>
           </div>
           <button

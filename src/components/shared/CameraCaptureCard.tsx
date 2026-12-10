@@ -4,6 +4,7 @@ import { useRef } from 'react'
 
 interface CameraCaptureCardProps {
   previewUrl: string | null
+  itemLabel?: string
   removeBg: boolean
   onToggleRemoveBg: (next: boolean) => void
   onSelectFile: (file: File) => void
@@ -11,6 +12,7 @@ interface CameraCaptureCardProps {
 
 export function CameraCaptureCard({
   previewUrl,
+  itemLabel = 'producto',
   removeBg,
   onToggleRemoveBg,
   onSelectFile,
@@ -26,7 +28,7 @@ export function CameraCaptureCard({
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-bold text-gray-900">1. Foto del modelo</h2>
+        <h2 className="text-sm font-bold text-gray-900">1. Foto del {itemLabel}</h2>
         <label className="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer select-none">
           <input
             type="checkbox"
