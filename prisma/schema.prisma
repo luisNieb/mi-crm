@@ -57,6 +57,18 @@ model User {
  
 }
 
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+}
+
 model BannerTemplate {
   id           String   @id @default(cuid())
   name         String
