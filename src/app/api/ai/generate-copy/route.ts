@@ -7,6 +7,7 @@ import { getCurrentUser } from '@/src/lib/auth'
 import { ColorVariant } from '@/src/types/catalog'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { getBusinessPreset } from '@/src/config/business-presets'
+import { formatAiErrorMessage, withGeminiRetry } from '@/src/lib/ai-errors'
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 
@@ -117,24 +118,26 @@ export async function POST(req: NextRequest) {
       .filter(Boolean)
       .join('\n')
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      config: {
-        systemInstruction: `Eres un experto en ventas por WhatsApp e Instagram para negocios de "${preset.label}" en México. Redacta textos persuasivos, naturales y listos para copiar y pegar sin corchetes ni espacios por rellenar. Usa el vocabulario natural de este giro (no hables de tallas ni envíos textiles si es cafetería/alimentos o belleza) y utiliza únicamente los precios y opciones proporcionados.`,
-        temperature: 0.7,
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            whatsappStatus: { type: Type.STRING },
-            whatsappBroadcast: { type: Type.STRING },
-            instagramCaption: { type: Type.STRING },
+    const response = await withGeminiRetry(() =>
+      ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        config: {
+          systemInstruction: `Eres un experto en ventas por WhatsApp e Instagram para negocios de "${preset.label}" en México. Redacta textos persuasivos, naturales y listos para copiar y pegar sin corchetes ni espacios por rellenar. Usa el vocabulario natural de este giro (no hables de tallas ni envíos textiles si es cafetería/alimentos o belleza) y utiliza únicamente los precios y opciones proporcionados.`,
+          temperature: 0.7,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              whatsappStatus: { type: Type.STRING },
+              whatsappBroadcast: { type: Type.STRING },
+              instagramCaption: { type: Type.STRING },
+            },
+            required: ['whatsappStatus', 'whatsappBroadcast', 'instagramCaption'],
           },
-          required: ['whatsappStatus', 'whatsappBroadcast', 'instagramCaption'],
         },
-      },
-    })
+      })
+    )
 
     const rawText = response.text?.trim()
     if (!rawText) {
@@ -148,10 +151,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ copy, catalogUrl })
   } catch (err) {
-    const message =
-      err instanceof Error
-        ? err.message
-        : 'Error al generar textos promocionales.'
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json(
+      { error: formatAiErrorMessage(err) },
+      { status: 500 }
+    )
   }
 }

@@ -1,5 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { z } from 'zod'
+import { NextResponse } from 'next/server'
 
 
 // Reemplaza esto con tu helper de sesión (Auth.js / Clerk / JWT propio)
@@ -10,6 +9,7 @@ import { getCurrentUser } from '@/src/lib/auth'
 import { ensureHex } from '@/src/lib/color-hex'
 import { ParsedProduct } from '@/src/types/catalog'
 import { getBusinessPreset } from '@/src/config/business-presets'
+import { formatAiErrorMessage, withGeminiRetry } from '@/src/lib/ai-errors'
 
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
@@ -95,60 +95,62 @@ Extrae y genera la ficha comercial del producto en español:
     parts.push({ text: prompt })
 
     // 3. Llamada a Gemini 2.5 Flash con Structured Outputs (garantiza JSON puro)
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: parts,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            name: { type: Type.STRING },
-            description: { type: Type.STRING },
-            category: { type: Type.STRING },
-            retailPrice: { type: Type.NUMBER },
-            wholesalePrice: { type: Type.NUMBER },
-            variants: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  color: { type: Type.STRING },
-                  hex: {
-                    type: Type.STRING,
-                    description: 'Color del acabado en hexadecimal, ej. #111827',
-                  },
-                  sizes: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        size: { type: Type.STRING },
-                        available: { type: Type.BOOLEAN },
-                        stock: {
-                          type: Type.INTEGER,
-                          description: 'Piezas disponibles si el vendedor menciona cantidad',
+    const response = await withGeminiRetry(() =>
+      ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: parts,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              name: { type: Type.STRING },
+              description: { type: Type.STRING },
+              category: { type: Type.STRING },
+              retailPrice: { type: Type.NUMBER },
+              wholesalePrice: { type: Type.NUMBER },
+              variants: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    color: { type: Type.STRING },
+                    hex: {
+                      type: Type.STRING,
+                      description: 'Color del acabado en hexadecimal, ej. #111827',
+                    },
+                    sizes: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          size: { type: Type.STRING },
+                          available: { type: Type.BOOLEAN },
+                          stock: {
+                            type: Type.INTEGER,
+                            description: 'Piezas disponibles si el vendedor menciona cantidad',
+                          },
                         },
+                        required: ['size', 'available'],
                       },
-                      required: ['size', 'available'],
                     },
                   },
+                  required: ['color', 'hex', 'sizes'],
                 },
-                required: ['color', 'hex', 'sizes'],
               },
             },
+            required: [
+              'name',
+              'description',
+              'category',
+              'retailPrice',
+              'wholesalePrice',
+              'variants',
+            ],
           },
-          required: [
-            'name',
-            'description',
-            'category',
-            'retailPrice',
-            'wholesalePrice',
-            'variants',
-          ],
         },
-      },
-    })
+      })
+    )
 
     const rawText = response.text || ''
     // Limpieza defensiva en caso de espacios o bloques markdown residuales
@@ -172,12 +174,7 @@ Extrae y genera la ficha comercial del producto en español:
   } catch (error) {
     console.error('[AI_PARSE_PRODUCT_ERROR]:', error)
     return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : 'Error al analizar el producto con Gemini',
-      },
+      { error: formatAiErrorMessage(error) },
       { status: 500 }
     )
   }

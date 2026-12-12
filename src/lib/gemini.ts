@@ -2,6 +2,7 @@ import { GoogleGenAI, Type, Schema } from '@google/genai'
 import { BusinessType } from '../generated/prisma'
 import { ParsedProduct, ParsedProductSchema } from '../types/catalog'
 import { ensureHex } from './color-hex'
+import { withGeminiRetry } from './ai-errors'
 
 
 
@@ -126,16 +127,18 @@ REGLAS ESTRICTAS:
       : 'Extrae la información del producto a partir del audio y/o imagen adjunta.',
   })
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
-    contents,
-    config: {
-      systemInstruction,
-      responseMimeType: 'application/json',
-      responseSchema: geminiProductResponseSchema,
-      temperature: 0.1, // Baja temperatura para máxima precisión en precios y tallas
-    },
-  })
+  const response = await withGeminiRetry(() =>
+    ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: geminiProductResponseSchema,
+        temperature: 0.1, // Baja temperatura para máxima precisión en precios y tallas
+      },
+    })
+  )
 
   if (!response.text) {
     throw new Error('Gemini no devolvió contenido.')

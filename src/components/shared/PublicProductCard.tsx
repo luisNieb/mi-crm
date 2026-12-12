@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Search } from 'lucide-react'
 
 import { Chip } from '@/src/components/ui/Chip'
 import { Button } from '@/src/components/ui/Button'
@@ -14,8 +15,21 @@ export interface PublicProduct {
   retailPrice: number
   wholesalePrice: number
   processedImage: string
+  originalImage?: string
   variants: ColorVariant[]
 }
+
+export interface PublicAddToCartItem {
+  productId: string
+  productName: string
+  color: string
+  size: string
+  retailPrice: number
+  wholesalePrice: number
+  maxStock?: number
+}
+
+export type PublicAddToCart = (item: PublicAddToCartItem) => void
 
 interface PublicProductCardProps {
   product: PublicProduct
@@ -27,15 +41,9 @@ interface PublicProductCardProps {
   /** Etiqueta del precio secundario (segun el giro de la tienda). */
   wholesalePriceLabel: string
   trackStock: boolean
-  onAddToCart: (item: {
-    productId: string
-    productName: string
-    color: string
-    size: string
-    retailPrice: number
-    wholesalePrice: number
-    maxStock?: number
-  }) => void
+  onAddToCart: PublicAddToCart
+  /** Abre la vista rápida con la variante activa de esta tarjeta. */
+  onOpenDetail?: (product: PublicProduct, color: string, size: string) => void
 }
 
 export function PublicProductCard({
@@ -47,6 +55,7 @@ export function PublicProductCard({
   wholesalePriceLabel,
   trackStock,
   onAddToCart,
+  onOpenDetail,
 }: PublicProductCardProps) {
   // Una talla se puede comprar si está disponible y, con control de
   // existencias activo, aún tiene piezas (o no reporta stock).
@@ -86,6 +95,10 @@ export function PublicProductCard({
     product.wholesalePrice > 0 &&
     product.wholesalePrice !== product.retailPrice
 
+  const openDetail = () => {
+    onOpenDetail?.(product, selectedColor, selectedSize)
+  }
+
   const handleAdd = () => {
     if (!hasAvailableSizes) return
     const sizeToUse = selectedSize || 'Única'
@@ -113,26 +126,42 @@ export function PublicProductCard({
 
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xs">
-      {/* Imagen principal */}
-      <div className="relative aspect-[4/5] w-full bg-gray-100 overflow-hidden">
+      {/* Imagen principal (abre la vista rápida) */}
+      <button
+        type="button"
+        onClick={openDetail}
+        aria-label={`Ver detalle de ${product.name}`}
+        className="group relative aspect-[4/5] w-full cursor-pointer overflow-hidden bg-gray-100 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-900"
+      >
         <img
-          src={product.processedImage}
+          src={product.processedImage || product.originalImage}
           alt={product.name}
           loading="lazy"
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
         {product.category && (
           <span className="absolute top-2 left-2 max-w-[calc(100%_-_1rem)] truncate rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-gray-800 backdrop-blur-xs sm:top-2.5 sm:left-2.5 sm:px-2.5 sm:text-[11px]">
             {product.category}
           </span>
         )}
-      </div>
+        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-1 text-[10px] font-semibold text-white shadow-sm backdrop-blur-xs transition-colors group-hover:bg-black/80 sm:bottom-2.5 sm:right-2.5">
+          <Search className="h-3 w-3" aria-hidden="true" />
+          <span className="hidden sm:inline">Ver detalle</span>
+          <span className="sr-only sm:hidden">Ver detalle</span>
+        </span>
+      </button>
 
       {/* Información y selectores */}
       <div className="flex flex-1 flex-col justify-between p-2.5 gap-2 sm:p-3.5 sm:gap-3">
         <div>
-          <h2 className="text-[13px] font-bold leading-snug text-gray-900 line-clamp-2 sm:text-sm">
-            {product.name}
+          <h2 className="text-[13px] font-bold leading-snug text-gray-900 sm:text-sm">
+            <button
+              type="button"
+              onClick={openDetail}
+              className="line-clamp-2 block w-full cursor-pointer text-left hover:text-gray-700"
+            >
+              {product.name}
+            </button>
           </h2>
           {product.description && (
             <p className="mt-1 text-[11px] text-gray-500 line-clamp-1 sm:text-xs sm:line-clamp-2">

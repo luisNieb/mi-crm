@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Button } from '@/src/components/ui/Button'
+import { formatAiErrorMessage } from '@/src/lib/ai-errors'
 
 interface GeneratedCopy {
   whatsappStatus: string
@@ -39,19 +40,29 @@ export function SocialCopyModal({
 
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error || 'No se pudo generar el texto promocional.')
+        const rawError =
+          typeof data?.error === 'string' ? data.error.trim() : ''
+        const shouldFormat =
+          !rawError ||
+          res.status >= 500 ||
+          rawError.startsWith('{') ||
+          rawError.startsWith('[')
+
+        setError(shouldFormat ? formatAiErrorMessage(rawError) : rawError)
         return
       }
 
       setCopy(data.copy)
-    } catch {
-      setError('Error de conexión al generar el copy.')
+    } catch (err) {
+      setError(formatAiErrorMessage(err))
     } finally {
       setIsLoading(false)
     }
   }
 
   useEffect(() => {
+    // Cargar el copy al abrir el modal es el comportamiento deseado.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchCopy()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId])

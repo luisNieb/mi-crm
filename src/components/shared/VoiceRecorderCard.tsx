@@ -90,7 +90,7 @@ export function VoiceRecorderCard({
       {/* Campo de texto complementario o alternativo */}
       <textarea
         rows={2}
-        placeholder="O escribe aquí notas adicionales (precio, tela, medidas)..."
+        placeholder={`O escribe aquí notas adicionales (precio, ${opt1.toLowerCase()}, ${opt2.toLowerCase()})...`}
         value={textNote}
         onChange={(e) => onTextNoteChange(e.target.value)}
         className="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"

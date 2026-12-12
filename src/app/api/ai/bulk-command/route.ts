@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
+import { formatAiErrorMessage, withGeminiRetry } from '@/src/lib/ai-errors'
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 
@@ -92,29 +93,31 @@ Reglas:
       })
     }
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            summary: { type: Type.STRING },
-            operation: {
-              type: Type.STRING,
-              enum: ['PRICE_DELTA', 'PRICE_PERCENTAGE', 'SET_ACTIVE', 'SET_INACTIVE'],
+    const response = await withGeminiRetry(() =>
+      ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              summary: { type: Type.STRING },
+              operation: {
+                type: Type.STRING,
+                enum: ['PRICE_DELTA', 'PRICE_PERCENTAGE', 'SET_ACTIVE', 'SET_INACTIVE'],
+              },
+              value: { type: Type.NUMBER },
+              matchedProductIds: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
             },
-            value: { type: Type.NUMBER },
-            matchedProductIds: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
+            required: ['summary', 'operation', 'matchedProductIds'],
           },
-          required: ['summary', 'operation', 'matchedProductIds'],
         },
-      },
-    })
+      })
+    )
 
     const rawJson = JSON.parse(response.text || '{}')
     const validatedPlan = BulkPlanSchema.parse(rawJson)
@@ -126,7 +129,7 @@ Reglas:
   } catch (error) {
     console.error('Error en bulk-command AI:', error)
     return NextResponse.json(
-      { error: 'No se pudo interpretar el comando masivo' },
+      { error: formatAiErrorMessage(error) },
       { status: 500 }
     )
   }

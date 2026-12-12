@@ -5,6 +5,7 @@ import { loginAction } from '../../actions/auth.actions'
 import { AuthCard } from '@/src/components/shared/AuthCard'
 import { Button } from '@/src/components/ui/Button'
 import { Input } from '@/src/components/ui/Input'
+import { PasswordInput } from '@/src/components/shared/PasswordInput'
 import { useAuthForm } from '@/src/hooks/useAuthForm'
 
 
@@ -23,7 +24,7 @@ export default function LoginPage() {
   return (
     <AuthCard
       title="Entra a tu catálogo"
-      subtitle="Administra tus modelos y recibe pedidos por WhatsApp"
+      subtitle="Administra tu catálogo y recibe pedidos por WhatsApp"
       error={error}
       footerText="¿Aún no tienes tu catálogo digital?"
       footerLinkText="Crea tu tienda gratis"
@@ -40,9 +41,8 @@ export default function LoginPage() {
           required
         />
 
-        <Input
+        <PasswordInput
           label="Contraseña"
-          type="password"
           autoComplete="current-password"
           placeholder="••••••••"
           value={password}

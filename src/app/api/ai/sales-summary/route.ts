@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/src/lib/auth'
 import { getStoreSalesSnapshot } from '@/src/modules/analytics-ai/analytics.query'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { getBusinessPreset } from '@/src/config/business-presets'
+import { formatAiErrorMessage, withGeminiRetry } from '@/src/lib/ai-errors'
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 
@@ -72,14 +73,16 @@ export async function POST(req: NextRequest) {
       'Formatea las cantidades de dinero en pesos mexicanos (ej. $4,250 MXN).',
     ].join(' ')
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{ role: 'user', parts }],
-      config: {
-        systemInstruction,
-        temperature: 0.2,
-      },
-    })
+    const response = await withGeminiRetry(() =>
+      ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [{ role: 'user', parts }],
+        config: {
+          systemInstruction,
+          temperature: 0.2,
+        },
+      })
+    )
 
     const answer =
       response.text?.trim() ||
@@ -90,10 +93,9 @@ export async function POST(req: NextRequest) {
       snapshot,
     })
   } catch (err) {
-    const message =
-      err instanceof Error
-        ? err.message
-        : 'Error al consultar el asistente de ventas.'
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json(
+      { error: formatAiErrorMessage(err) },
+      { status: 500 }
+    )
   }
 }

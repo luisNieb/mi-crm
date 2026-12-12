@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { prisma } from '@/src/lib/prisma'
 import { ColorVariantSchema, ParsedProductSchema } from '@/src/types/catalog'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
+import { deleteCloudinaryImageByUrl } from '@/src/lib/cloudinary'
 import { getCurrentUser } from '@/src/lib/auth'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 
@@ -114,6 +115,7 @@ export async function createProductAction(
     })
 
     revalidatePath('/inventario')
+    revalidatePath('/dashboard')
     revalidatePath(`/${store.slug}`)
     return { success: true, productId: product.id }
   } catch (error) {
@@ -121,7 +123,61 @@ export async function createProductAction(
   }
 }
 
-// 2. Switch maestro rápido (Encender/Apagar modelo completo con 1 toque)
+// 2. Actualizar la fotografía de un producto existente
+const UpdateProductImageSchema = z.object({
+  productId: z.string().min(1, 'Producto inválido.'),
+  imageUrl: z.string().url('La imagen no es válida.'),
+  originalImage: z.string().url('La imagen original no es válida.').optional(),
+})
+
+export type UpdateProductImageActionResult = ActionResult<{ imageUrl: string }>
+
+export async function updateProductImageAction(
+  input: z.infer<typeof UpdateProductImageSchema>
+): Promise<UpdateProductImageActionResult> {
+  const parsed = UpdateProductImageSchema.safeParse(input)
+  if (!parsed.success) return validationFailure(parsed.error)
+
+  const { productId, imageUrl, originalImage } = parsed.data
+
+  try {
+    const store = await getAuthorizedStore()
+
+    const product = await prisma.product.findFirst({
+      where: { id: productId, storeId: store.id },
+      select: { id: true, processedImage: true },
+    })
+
+    if (!product) {
+      return { success: false, error: 'Producto no encontrado.' }
+    }
+
+    const previousImageUrl = product.processedImage
+
+    await prisma.product.update({
+      where: { id: product.id },
+      data: {
+        processedImage: imageUrl,
+        ...(originalImage ? { originalImage } : {}),
+      },
+    })
+
+    // Liberamos el espacio de la foto anterior solo si realmente cambió.
+    if (previousImageUrl && previousImageUrl !== imageUrl) {
+      await deleteCloudinaryImageByUrl(previousImageUrl)
+    }
+
+    revalidatePath('/inventario')
+    revalidatePath('/vender')
+    revalidatePath(`/${store.slug}`)
+
+    return { success: true, imageUrl }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
+// 3. Switch maestro rápido (Encender/Apagar modelo completo con 1 toque)
 export async function toggleProductActiveAction(
   productId: string,
   isActive: boolean
@@ -135,6 +191,7 @@ export async function toggleProductActiveAction(
     })
 
     revalidatePath('/inventario')
+    revalidatePath('/dashboard')
     revalidatePath(`/${store.slug}`)
     return { success: true }
   } catch (error) {
@@ -142,7 +199,7 @@ export async function toggleProductActiveAction(
   }
 }
 
-// 3. Toggle táctil de una talla o medida específica dentro de un color
+// 4. Toggle táctil de una talla o medida específica dentro de un color
 export async function toggleVariantSizeAction(
   productId: string,
   colorName: string,
@@ -188,6 +245,7 @@ export async function toggleVariantSizeAction(
     })
 
     revalidatePath('/inventario')
+    revalidatePath('/dashboard')
     revalidatePath(`/${store.slug}`)
     return { success: true, variants: updatedVariants }
   } catch (error) {
@@ -195,7 +253,7 @@ export async function toggleVariantSizeAction(
   }
 }
 
-// 4. Edición inline rápida de precios (precio base / precio por volumen)
+// 5. Edición inline rápida de precios (precio base / precio por volumen)
 const UpdateProductPricesSchema = z.object({
   productId: z.string().min(1, 'Producto inválido.'),
   retailPrice: z.number().min(0, 'El precio no puede ser negativo'),
@@ -229,6 +287,7 @@ export async function updateProductPricesAction(
     })
 
     revalidatePath('/inventario')
+    revalidatePath('/dashboard')
     revalidatePath(`/${store.slug}`)
     return { success: true }
   } catch (error) {
@@ -236,7 +295,7 @@ export async function updateProductPricesAction(
   }
 }
 
-// 5. Edición masiva en lote para 30+ modelos (Subir/bajar precio o pausar en grupo)
+// 6. Edición masiva en lote para 30+ modelos (Subir/bajar precio o pausar en grupo)
 const BulkUpdateSchema = z
   .object({
     productIds: z
@@ -306,6 +365,7 @@ export async function bulkUpdateProductsAction(
     }
 
     revalidatePath('/inventario')
+    revalidatePath('/dashboard')
     revalidatePath(`/${store.slug}`)
     return { success: true }
   } catch (error) {

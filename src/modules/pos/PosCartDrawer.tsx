@@ -1,0 +1,113 @@
+'use client'
+
+import type { OrderPricingResult } from '@/src/modules/orders/order-pricing'
+import type { ManualOrderReceipt } from '@/src/modules/orders/order.schema'
+import { PosCartContent, type PosCartLine } from './PosCartContent'
+
+export type { PosCartLine } from './PosCartContent'
+
+interface PosCartDrawerProps {
+  isOpen: boolean
+  items: PosCartLine[]
+  pricing: OrderPricingResult
+  option1Label: string
+  option2Label: string
+  wholesaleLabel: string
+  primaryColor: string
+  enableOrderNotes: boolean
+  customerName: string
+  notes: string
+  error: string | null
+  isSubmitting: boolean
+  successOrder: ManualOrderReceipt | null
+  onClose: () => void
+  onUpdateQuantity: (key: string, delta: number) => void
+  onRemoveItem: (key: string) => void
+  onCustomerNameChange: (value: string) => void
+  onNotesChange: (value: string) => void
+  onClear: () => void
+  onRegister: () => void
+  onOpenReceipt: () => void
+  onNewSale: () => void
+}
+
+export function PosCartDrawer({
+  isOpen,
+  items,
+  pricing,
+  option1Label,
+  option2Label,
+  wholesaleLabel,
+  primaryColor,
+  enableOrderNotes,
+  customerName,
+  notes,
+  error,
+  isSubmitting,
+  successOrder,
+  onClose,
+  onUpdateQuantity,
+  onRemoveItem,
+  onCustomerNameChange,
+  onNotesChange,
+  onClear,
+  onRegister,
+  onOpenReceipt,
+  onNewSale,
+}: PosCartDrawerProps) {
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4 lg:hidden">
+      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+          <div>
+            <h2 className="text-base font-extrabold text-gray-900">
+              {successOrder ? 'Venta registrada' : 'Venta en mostrador'}
+            </h2>
+            <p className="text-xs text-gray-500">
+              {successOrder
+                ? `Folio #${successOrder.folio}`
+                : `${pricing.totalPieces} ${
+                    pricing.totalPieces === 1 ? 'pieza' : 'piezas'
+                  } en el carrito`}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={successOrder ? onNewSale : onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 cursor-pointer"
+            aria-label="Cerrar carrito"
+          >
+            ✕
+          </button>
+        </div>
+
+        <PosCartContent
+          layout="drawer"
+          items={items}
+          pricing={pricing}
+          option1Label={option1Label}
+          option2Label={option2Label}
+          wholesaleLabel={wholesaleLabel}
+          primaryColor={primaryColor}
+          enableOrderNotes={enableOrderNotes}
+          customerName={customerName}
+          notes={notes}
+          error={error}
+          isSubmitting={isSubmitting}
+          successOrder={successOrder}
+          onUpdateQuantity={onUpdateQuantity}
+          onRemoveItem={onRemoveItem}
+          onCustomerNameChange={onCustomerNameChange}
+          onNotesChange={onNotesChange}
+          onClear={onClear}
+          onRegister={onRegister}
+          onOpenReceipt={onOpenReceipt}
+          onNewSale={onNewSale}
+        />
+      </div>
+    </div>
+  )
+}

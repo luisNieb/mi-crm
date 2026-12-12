@@ -7,6 +7,7 @@ import {
   PublicProduct,
 } from '@/src/components/shared/PublicProductCard'
 import { CartDrawer } from '@/src/components/shared/CartDrawer'
+import { ProductDetailModal } from '@/src/modules/catalog/components/ProductDetailModal'
 import { StoreWholesaleConfig } from '@/src/lib/watsapp'
 import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { useCart } from '@/src/hooks/useCart'
@@ -30,6 +31,11 @@ export function PublicCatalogClient({
 }: PublicCatalogClientProps) {
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL')
+  const [detail, setDetail] = useState<{
+    product: PublicProduct
+    color: string
+    size: string
+  } | null>(null)
 
   // Respaldamos las etiquetas de precios en el preset del giro cuando la tienda
   // todavía conserva los valores de migración ("Menudeo" / "Mayoreo").
@@ -139,9 +145,28 @@ export function PublicCatalogClient({
               wholesalePriceLabel={resolvedConfig.wholesalePriceLabel}
               trackStock={trackStock}
               onAddToCart={cart.addItem}
+              onOpenDetail={(product, color, size) =>
+                setDetail({ product, color, size })
+              }
             />
           ))}
         </div>
+      )}
+
+      {detail && (
+        <ProductDetailModal
+          product={detail.product}
+          option1Label={opt1}
+          option2Label={opt2}
+          retailPriceLabel={resolvedConfig.retailPriceLabel}
+          wholesalePriceLabel={resolvedConfig.wholesalePriceLabel}
+          trackStock={trackStock}
+          primaryColor={primaryColor}
+          initialColor={detail.color}
+          initialSize={detail.size}
+          onAddToCart={cart.addItem}
+          onClose={() => setDetail(null)}
+        />
       )}
 
       <CartDrawer

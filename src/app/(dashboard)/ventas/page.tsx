@@ -3,6 +3,7 @@ import { prisma } from '@/src/lib/prisma'
 import { OrdersDashboard } from '@/src/modules/orders/conponents/OrdersDashboard'
 import { ColorVariant } from '@/src/types/catalog'
 import { redirect } from 'next/navigation'
+import { VentasHeader } from './VentasHeader'
 
 export default async function VentasPage() {
   const user = await getCurrentUser()
@@ -104,14 +105,7 @@ export default async function VentasPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-5">
-      <div className="mb-4">
-        <h1 className="text-lg font-extrabold text-gray-900">
-          Ventas y Pedidos WhatsApp
-        </h1>
-        <p className="text-xs text-gray-500">
-          Confirma tus ventas cerradas, ajusta piezas y controla tus ingresos.
-        </p>
-      </div>
+      <VentasHeader />
 
       <OrdersDashboard
         storeInfo={{ ...store, brandColor: store.primaryColor }}

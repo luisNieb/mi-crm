@@ -2,6 +2,7 @@
 
 import { InventoryProduct } from '@/src/hooks/useInventoryManager'
 import { useState } from 'react'
+import { Camera } from 'lucide-react'
 import { Switch } from '../ui/Switch'
 import { Button } from '../ui/Button'
 import { Chip } from '../ui/Chip'
@@ -27,6 +28,7 @@ interface InventoryProductCardProps {
   isSelected: boolean
   isBusy: boolean
   onOpenCopyModal?: (product: InventoryProduct) => void
+  onOpenImageModal?: (product: InventoryProduct) => void
   onToggleSelect: (id: string) => void
   onToggleActive: (id: string, next: boolean) => void
   onToggleSize: (id: string, color: string, size: string) => void
@@ -41,6 +43,7 @@ export function InventoryProductCard({
   isSelected,
   isBusy,
   onOpenCopyModal,
+  onOpenImageModal,
   onToggleSelect,
   onToggleActive,
   onToggleSize,
@@ -85,11 +88,32 @@ export function InventoryProductCard({
           className="mt-1 h-5 w-5 rounded border-gray-300 text-gray-900 focus:ring-gray-900 cursor-pointer"
         />
 
-        <img
-          src={product.processedImage}
-          alt={product.name}
-          className="h-16 w-16 shrink-0 rounded-xl border border-gray-100 object-cover bg-gray-100"
-        />
+        {onOpenImageModal ? (
+          <button
+            type="button"
+            onClick={() => onOpenImageModal(product)}
+            disabled={isBusy}
+            aria-label="Cambiar foto del producto"
+            title="Cambiar foto"
+            className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-gray-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 disabled:cursor-not-allowed"
+          >
+            <img
+              src={product.processedImage}
+              alt={product.name}
+              className="h-full w-full object-cover"
+            />
+            <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/25" />
+            <span className="absolute bottom-0.5 right-0.5 rounded-full bg-black/65 p-1 text-white">
+              <Camera className="h-3 w-3" aria-hidden="true" />
+            </span>
+          </button>
+        ) : (
+          <img
+            src={product.processedImage}
+            alt={product.name}
+            className="h-16 w-16 shrink-0 rounded-xl border border-gray-100 object-cover bg-gray-100"
+          />
+        )}
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">

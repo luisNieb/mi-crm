@@ -12,6 +12,22 @@ import {
   missingVariantMessage,
 } from '../lib/product-variants'
 import { createProductAction } from '../app/actions/product.actions'
+import { formatAiErrorMessage } from '../lib/ai-errors'
+
+// Cualquier mensaje técnico o JSON crudo que llegue a la UI se traduce aquí.
+function safeDisplayError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message.trim() : ''
+  if (!raw) return fallback
+
+  const looksRaw =
+    raw.startsWith('{') ||
+    raw.startsWith('[') ||
+    /fetch failed|failed to fetch|load failed|network|ECONNRESET|ETIMEDOUT|timeout|AbortError/i.test(
+      raw
+    )
+
+  return looksRaw ? formatAiErrorMessage(err) : raw
+}
 
 
 
@@ -94,16 +110,24 @@ export function useProductCreation(
 
       const data = await res.json()
       if (!res.ok) {
-        throw new Error(data.error || 'No se pudo analizar el producto con IA')
+        const rawError =
+          typeof data?.error === 'string' ? data.error.trim() : ''
+        const shouldFormat =
+          !rawError ||
+          res.status >= 500 ||
+          rawError.startsWith('{') ||
+          rawError.startsWith('[')
+
+        throw new Error(
+          shouldFormat ? formatAiErrorMessage(rawError) : rawError
+        )
       }
 
       setDraft(data.product)
       setStep('REVIEW')
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Ocurrió un error al procesar el producto.'
+        safeDisplayError(err, 'Ocurrió un error al procesar el producto.')
       )
       setStep('CAPTURE')
     }
@@ -147,8 +171,11 @@ export function useProductCreation(
         resetCreation()
         onSuccessReset?.()
 
-        router.push('/inventario')
+        // Invalidamos el Router Cache del cliente antes de navegar para que
+        // /inventario no reutilice el payload cacheado de una visita anterior
+        // y pinte el producto recién creado sin necesidad de F5.
         router.refresh()
+        router.push('/inventario')
       } catch (err) {
         setError(
           err instanceof Error

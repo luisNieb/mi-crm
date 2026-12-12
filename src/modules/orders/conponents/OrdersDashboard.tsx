@@ -1,7 +1,7 @@
 'use client'
 
 import { SalesAssistantModal } from '@/src/modules/analytics-ai/SalesAssistantModal'
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { confirmOrderAction, cancelOrderAction } from '../order.actions'
 import {
@@ -12,6 +12,14 @@ import {
 import { Button } from '@/src/components/ui/Button'
 import { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
 import { ReceiptPreviewModal } from '../../receipt/ReceiptPreviewModal'
+
+// Sincronización dirigida por cambios reales en Neon: sonda cada 10s mientras la
+// pestaña está visible, más una comprobación inmediata al recuperar el foco.
+const SYNC_INTERVAL_MS = 10_000
+// Evita sondas duplicadas cuando `focus` y `visibilitychange` llegan juntos.
+const MIN_SYNC_GAP_MS = 2_000
+// El aviso de pedido nuevo se oculta solo para no estorbar.
+const NOTICE_TIMEOUT_MS = 6_000
 
 export interface SerializedOrder extends EditableOrder {
   status: 'PENDING' | 'COMPLETED' | 'CANCELLED'
@@ -53,6 +61,83 @@ export function OrdersDashboard({
   //receipt
   const [receiptOrder, setReceiptOrder] = useState<SerializedOrder | null>(null)
 
+  // Aviso discreto cuando aparece un pedido nuevo en Neon.
+  const [notice, setNotice] = useState<string | null>(null)
+
+  // Última huella de cambios conocida + conteo previo de pendientes. Solo cuando
+  // la huella cambia pedimos el RSC fresco; así no gastamos consultas en balde.
+  const fingerprintRef = useRef<string | null>(null)
+  const pendingCountRef = useRef(0)
+  const lastSyncAtRef = useRef(0)
+
+  // Nota: `orders` se renderiza directo desde props. `router.refresh()` entrega
+  // el payload fresco del Server Component, así que no se copia a useState.
+  useEffect(() => {
+    let cancelled = false
+
+    const syncOrders = async () => {
+      // Si el dueño cambió de pestaña o bloqueó el celular, no consultamos Neon.
+      if (document.visibilityState !== 'visible') return
+
+      const now = Date.now()
+      if (now - lastSyncAtRef.current < MIN_SYNC_GAP_MS) return
+      lastSyncAtRef.current = now
+
+      try {
+        const res = await fetch('/api/orders/sync', { cache: 'no-store' })
+        if (!res.ok) return
+
+        const data = (await res.json()) as {
+          fingerprint: string
+          pendingCount: number
+        }
+        if (cancelled) return
+
+        const previousFingerprint = fingerprintRef.current
+        const previousPendingCount = pendingCountRef.current
+
+        fingerprintRef.current = data.fingerprint
+        pendingCountRef.current = data.pendingCount
+
+        // Primera lectura: solo tomamos la línea base (el SSR ya viene fresco).
+        if (previousFingerprint === null) return
+        if (data.fingerprint === previousFingerprint) return
+
+        // Hubo un pedido nuevo o una actualización real en la base de datos.
+        router.refresh()
+
+        if (data.pendingCount > previousPendingCount) {
+          setNotice('¡Nuevo pedido recibido!')
+        }
+      } catch {
+        // Sonda de fondo: si falla la red, reintentamos en el siguiente ciclo.
+      }
+    }
+
+    void syncOrders()
+    const intervalId = window.setInterval(syncOrders, SYNC_INTERVAL_MS)
+
+    document.addEventListener('visibilitychange', syncOrders)
+    window.addEventListener('focus', syncOrders)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', syncOrders)
+      window.removeEventListener('focus', syncOrders)
+    }
+  }, [router])
+
+  // Ocultar el aviso automáticamente pasados unos segundos.
+  useEffect(() => {
+    if (!notice) return
+    const timeoutId = window.setTimeout(
+      () => setNotice(null),
+      NOTICE_TIMEOUT_MS
+    )
+    return () => window.clearTimeout(timeoutId)
+  }, [notice])
+
   const pendingOrders = orders.filter((o) => o.status === 'PENDING')
   const completedOrders = orders.filter((o) => o.status === 'COMPLETED')
   const visibleOrders = activeTab === 'PENDING' ? pendingOrders : completedOrders
@@ -77,6 +162,24 @@ export function OrdersDashboard({
 
   return (
     <div className="flex flex-col gap-4 pb-10">
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800"
+        >
+          <span>🔔 {notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Cerrar aviso"
+            className="shrink-0 cursor-pointer text-emerald-600 hover:text-emerald-800"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* KPIs de Ingresos Cerrados */}
       <div className="grid grid-cols-3 gap-2.5">
         <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">

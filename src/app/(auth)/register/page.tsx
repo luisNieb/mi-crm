@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, FormEvent } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
 
 import { useAuthForm } from '@/src/hooks/useAuthForm'
 import { BusinessTypeSelector } from '@/src/components/shared/BusinessTypeSelector'
+import { PasswordInput } from '@/src/components/shared/PasswordInput'
 import { Input } from '@/src/components/ui/Input'
 import { Button } from '@/src/components/ui/Button'
 import { AuthCard } from '@/src/components/shared/AuthCard'
@@ -19,8 +19,6 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   const { error, setError, isPending, handleSubmit } = useAuthForm(
     registerMerchantAction
@@ -104,56 +102,26 @@ export default function RegisterPage() {
           required
         />
 
-        <div className="relative">
-          <Input
-            label="Crea una contraseña"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="new-password"
-            placeholder="Mínimo 6 caracteres"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength={6}
-            required
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute right-3 top-[38px] text-gray-500 hover:text-gray-800 focus:outline-none"
-            aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-          >
-            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-          </button>
-        </div>
+        <PasswordInput
+          label="Crea una contraseña"
+          autoComplete="new-password"
+          placeholder="Mínimo 6 caracteres"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          minLength={6}
+          required
+        />
 
-        <div className="relative">
-          <Input
-            label="Repite tu contraseña"
-            type={showConfirmPassword ? 'text' : 'password'}
-            autoComplete="new-password"
-            placeholder="Vuelve a escribir tu contraseña"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            error={passwordsMismatch ? 'Las contraseñas no coinciden' : undefined}
-            minLength={6}
-            required
-          />
-          <button
-            type="button"
-            onClick={() => setShowConfirmPassword((prev) => !prev)}
-            className="absolute right-3 top-[38px] text-gray-500 hover:text-gray-800 focus:outline-none"
-            aria-label={
-              showConfirmPassword
-                ? 'Ocultar confirmación de contraseña'
-                : 'Ver confirmación de contraseña'
-            }
-          >
-            {showConfirmPassword ? (
-              <EyeOff className="h-5 w-5" />
-            ) : (
-              <Eye className="h-5 w-5" />
-            )}
-          </button>
-        </div>
+        <PasswordInput
+          label="Repite tu contraseña"
+          autoComplete="new-password"
+          placeholder="Vuelve a escribir tu contraseña"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          error={passwordsMismatch ? 'Las contraseñas no coinciden' : undefined}
+          minLength={6}
+          required
+        />
 
         <Button
           type="submit"

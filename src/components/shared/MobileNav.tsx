@@ -22,10 +22,10 @@ export function MobileNav({ storeSlug , pendingOrdersCount }: MobileNavProps) {
 
   return (
     <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 bg-white/95 backdrop-blur-md pb-safe">
-      <div className="mx-auto flex h-16 max-w-lg items-center justify-around px-2">
+      <div className="mx-auto flex h-16 max-w-lg items-center justify-around gap-0.5 overflow-x-auto px-1 no-scrollbar">
         <Link
           href="/inventario"
-          className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 text-xs font-medium transition-colors ${
+          className={`flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
             pathname === '/inventario' ? 'text-gray-900 font-semibold' : 'text-gray-500'
           }`}
         >
@@ -35,16 +35,26 @@ export function MobileNav({ storeSlug , pendingOrdersCount }: MobileNavProps) {
 
         <Link
           href="/nuevo"
-          className="-mt-5 flex h-14 items-center gap-1.5 rounded-full bg-gray-900 px-5 text-sm font-semibold text-white shadow-lg active:scale-95 transition-transform"
+          className="-mt-5 flex h-14 shrink-0 items-center gap-1.5 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white shadow-lg active:scale-95 transition-transform"
         >
           <span className="text-lg leading-none">+</span>
           <span>Subir IA</span>
         </Link>
 
+        <Link
+          href="/vender"
+          className={`flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
+            pathname === '/vender' ? 'text-gray-900 font-semibold' : 'text-gray-500'
+          }`}
+        >
+          <span className="text-lg leading-none">🛒</span>
+          <span>Vender</span>
+        </Link>
+
         <button
           type="button"
           onClick={handleCopyLink}
-          className="flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 cursor-pointer"
+          className="flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium text-gray-600 hover:text-gray-900 cursor-pointer"
         >
           <span className="text-lg leading-none">{copied ? '✅' : '🔗'}</span>
           <span>{copied ? '¡Copiado!' : 'Mi Link'}</span>
@@ -52,7 +62,7 @@ export function MobileNav({ storeSlug , pendingOrdersCount }: MobileNavProps) {
 
         <Link
           href="/configuracion"
-          className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 text-xs font-medium transition-colors ${
+          className={`flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
             pathname === '/configuracion' ? 'text-gray-900 font-semibold' : 'text-gray-500'
           }`}
         >
@@ -62,7 +72,7 @@ export function MobileNav({ storeSlug , pendingOrdersCount }: MobileNavProps) {
 
          <Link
           href="/ventas"
-          className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 text-xs font-medium transition-colors ${
+          className={`flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
             pathname === '/ventas' ? 'text-gray-900 font-semibold' : 'text-gray-500'
           }`}
         >

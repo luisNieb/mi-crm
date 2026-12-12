@@ -32,6 +32,64 @@ export const UpdateOrderDetailsSchema = z.object({
   items: z.array(OrderItemInputSchema).min(1, 'El pedido debe tener al menos 1 artículo'),
 })
 
+/**
+ * Contrato de ventas en mostrador.
+ * Los campos de pago y descuentos quedan opcionales para que la UI y la
+ * persistencia puedan crecer sin romper a los consumidores actuales.
+ */
+export const ManualOrderPaymentMethodSchema = z.enum([
+  'CASH',
+  'TRANSFER',
+  'CARD',
+])
+
+export const CreateManualOrderSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1, 'El producto es obligatorio'),
+        color: z.string().trim().min(1, 'Selecciona la primera opción'),
+        size: z.string().trim().min(1, 'Selecciona la segunda opción'),
+        quantity: z.number().int().min(1, 'La cantidad mínima es 1'),
+      })
+    )
+    .min(1, 'El carrito está vacío'),
+  customerName: z.string().trim().max(80).optional(),
+  notes: z.string().trim().max(300).optional(),
+  /** Preparado para el corte de caja; aún no se muestra en la UI. */
+  paymentMethod: ManualOrderPaymentMethodSchema.optional(),
+})
+
+export type ManualOrderPaymentMethod = z.infer<
+  typeof ManualOrderPaymentMethodSchema
+>
+export type CreateManualOrderInput = z.infer<typeof CreateManualOrderSchema>
+
+/** Orden serializada lista para `ReceiptPreviewModal` sin segunda consulta. */
+export interface ManualOrderReceipt {
+  id: string
+  folio: number
+  customerName: string
+  customerPhone: string | null
+  isWholesale: boolean
+  totalAmount: number
+  notes: string | null
+  confirmedAt: string | null
+  createdAt: string
+  paymentMethod: ManualOrderPaymentMethod | null
+  items: {
+    productName: string
+    color: string
+    size: string
+    quantity: number
+    unitPrice: number
+  }[]
+}
+
+export type CreateManualOrderResult =
+  | { success: true; order: ManualOrderReceipt }
+  | { success: false; error: string }
+
 export type OrderItemInput = z.infer<typeof OrderItemInputSchema>
 export type CreatePendingOrderInput = z.infer<typeof CreatePendingOrderSchema>
 export type UpdateOrderDetailsInput = z.infer<typeof UpdateOrderDetailsSchema>

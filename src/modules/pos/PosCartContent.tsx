@@ -1,0 +1,305 @@
+'use client'
+
+import { Button } from '@/src/components/ui/Button'
+import type { OrderPricingResult } from '@/src/modules/orders/order-pricing'
+import type { ManualOrderReceipt } from '@/src/modules/orders/order.schema'
+
+export interface PosCartLine {
+  key: string
+  productId: string
+  productName: string
+  color: string
+  size: string
+  quantity: number
+  retailPrice: number
+  wholesalePrice: number
+  maxStock?: number
+}
+
+export type PosCartLayout = 'drawer' | 'panel'
+
+interface PosCartContentProps {
+  layout: PosCartLayout
+  items: PosCartLine[]
+  pricing: OrderPricingResult
+  option1Label: string
+  option2Label: string
+  wholesaleLabel: string
+  primaryColor: string
+  enableOrderNotes: boolean
+  customerName: string
+  notes: string
+  error: string | null
+  isSubmitting: boolean
+  successOrder: ManualOrderReceipt | null
+  onUpdateQuantity: (key: string, delta: number) => void
+  onRemoveItem: (key: string) => void
+  onCustomerNameChange: (value: string) => void
+  onNotesChange: (value: string) => void
+  onClear: () => void
+  onRegister: () => void
+  onOpenReceipt: () => void
+  onNewSale: () => void
+}
+
+function buildLineKey(productId: string, color: string, size: string) {
+  return `${productId}::${color.trim().toLowerCase()}::${size.trim().toLowerCase()}`
+}
+
+/**
+ * Cuerpo del ticket de venta compartido por el panel lateral de escritorio y el
+ * drawer móvil. No incluye cabecera ni el contenedor: cada vista lo monta dentro
+ * de su propio layout (fijo o deslizable).
+ */
+export function PosCartContent({
+  layout,
+  items,
+  pricing,
+  option1Label,
+  option2Label,
+  wholesaleLabel,
+  primaryColor,
+  enableOrderNotes,
+  customerName,
+  notes,
+  error,
+  isSubmitting,
+  successOrder,
+  onUpdateQuantity,
+  onRemoveItem,
+  onCustomerNameChange,
+  onNotesChange,
+  onClear,
+  onRegister,
+  onOpenReceipt,
+  onNewSale,
+}: PosCartContentProps) {
+  const pricedByKey = new Map(
+    pricing.items.map((item) => [
+      buildLineKey(item.productId, item.color, item.size),
+      item,
+    ])
+  )
+
+  if (successOrder) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 overflow-y-auto px-5 py-6">
+          <div className="flex flex-col gap-4">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
+              <p className="text-3xl">✅</p>
+              <p className="mt-2 text-sm font-extrabold text-emerald-900">
+                Venta #{successOrder.folio} registrada
+              </p>
+              <p className="mt-1 text-xs text-emerald-700">
+                {successOrder.customerName} · $
+                {successOrder.totalAmount.toLocaleString('es-MX')} MXN
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              size="lg"
+              fullWidth
+              className="bg-emerald-600 hover:bg-emerald-700"
+              onClick={onOpenReceipt}
+            >
+              🧾 Ver / Compartir Nota PNG
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              fullWidth
+              onClick={onNewSale}
+            >
+              + Nueva venta
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex-1 overflow-y-auto px-5 py-4">
+        {items.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center lg:p-8">
+            <p className="text-2xl">🛒</p>
+            <p className="mt-2 text-sm font-bold text-gray-800">
+              {layout === 'panel' ? 'Tu ticket está vacío' : 'Tu carrito está vacío'}
+            </p>
+            <p className="mt-1 text-xs text-gray-500">
+              {layout === 'panel'
+                ? 'Toca un producto de la izquierda para iniciar la venta.'
+                : 'Toca un producto para agregarlo a la venta.'}
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {items.map((item) => {
+              const priced = pricedByKey.get(item.key)
+              const isAtMax =
+                typeof item.maxStock === 'number' &&
+                item.quantity >= item.maxStock
+
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-sm font-bold text-gray-900">
+                      {item.productName}
+                    </h3>
+                    <p className="text-[11px] text-gray-500">
+                      {option1Label}: {item.color} · {option2Label}: {item.size}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-bold text-gray-900">
+                        $
+                        {(
+                          priced?.appliedUnitPrice ?? item.retailPrice
+                        ).toLocaleString('es-MX')}{' '}
+                        c/u
+                      </span>
+                      {priced?.isWholesaleItem && (
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                          {wholesaleLabel}
+                        </span>
+                      )}
+                      <span className="font-extrabold text-gray-900">
+                        = $
+                        {(
+                          priced?.subtotal ??
+                          item.retailPrice * item.quantity
+                        ).toLocaleString('es-MX')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-1">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateQuantity(item.key, -1)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 cursor-pointer"
+                        aria-label="Quitar una pieza"
+                      >
+                        −
+                      </button>
+                      <span className="w-6 text-center text-sm font-extrabold text-gray-900">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isAtMax}
+                        onClick={() => onUpdateQuantity(item.key, 1)}
+                        className={`flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 ${
+                          isAtMax
+                            ? 'cursor-not-allowed opacity-40'
+                            : 'cursor-pointer'
+                        }`}
+                        aria-label="Agregar una pieza"
+                      >
+                        +
+                      </button>
+                    </div>
+                    {typeof item.maxStock === 'number' && (
+                      <span className="text-[10px] text-gray-400">
+                        Máx. {item.maxStock}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onRemoveItem(item.key)}
+                      className="text-[10px] font-semibold text-red-500 hover:underline cursor-pointer"
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-3">
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+              Nombre del cliente (opcional)
+            </label>
+            <input
+              type="text"
+              value={customerName}
+              onChange={(event) => onCustomerNameChange(event.target.value)}
+              placeholder="Venta en mostrador"
+              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400"
+            />
+          </div>
+
+          {enableOrderNotes && (
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                Notas (opcional)
+              </label>
+              <input
+                type="text"
+                value={notes}
+                onChange={(event) => onNotesChange(event.target.value)}
+                placeholder="Ej. Entrega inmediata, sin bolsa..."
+                className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400"
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="border-t border-gray-200 bg-gray-50 px-5 py-4">
+        {pricing.totalSavings > 0 && (
+          <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-emerald-700">
+            <span>Ahorro ({wholesaleLabel.toLowerCase()}):</span>
+            <span>-${pricing.totalSavings.toLocaleString('es-MX')} MXN</span>
+          </div>
+        )}
+
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-sm font-semibold text-gray-700">Total:</span>
+          <span className="text-2xl font-extrabold text-gray-900">
+            ${pricing.totalAmount.toLocaleString('es-MX')} MXN
+          </span>
+        </div>
+
+        {error && (
+          <p className="mb-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-600">
+            {error}
+          </p>
+        )}
+
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClear}
+            disabled={isSubmitting || items.length === 0}
+          >
+            Vaciar
+          </Button>
+          <Button
+            type="button"
+            size="lg"
+            fullWidth
+            isLoading={isSubmitting}
+            disabled={items.length === 0}
+            style={{ backgroundColor: primaryColor }}
+            onClick={onRegister}
+          >
+            {isSubmitting ? 'Registrando...' : 'Registrar venta'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}

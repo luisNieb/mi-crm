@@ -114,6 +114,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
     retailPrice: Number(p.retailPrice),
     wholesalePrice: Number(p.wholesalePrice),
     processedImage: p.processedImage,
+    originalImage: p.originalImage,
     variants: normalizeStoredVariants(p.variants),
   }))
 

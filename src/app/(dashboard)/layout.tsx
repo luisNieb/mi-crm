@@ -7,6 +7,7 @@ import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
 import { logoutAction } from '../actions/auth.actions'
 import { MobileNav } from '@/src/components/shared/MobileNav'
 import { TrialBanner } from '@/src/components/shared/TrialBanner'
+import { DashboardMain } from '@/src/components/shared/DashboardMain'
 
 // El panel depende de la sesión y del estado de suscripción de la tienda
 export const instant = false
@@ -74,7 +75,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <main className="mx-auto max-w-lg px-4 pt-4">{children}</main>
+      <DashboardMain>{children}</DashboardMain>
       <MobileNav  storeSlug={user.store.slug} pendingOrdersCount={pendingOrdersCount} />
     </div>
   )

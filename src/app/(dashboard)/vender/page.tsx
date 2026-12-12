@@ -1,0 +1,106 @@
+import { redirect } from 'next/navigation'
+
+import { getCurrentUser } from '@/src/lib/auth'
+import { prisma } from '@/src/lib/prisma'
+import { normalizeStoredVariants } from '@/src/lib/color-hex'
+import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
+import { PosClient } from '@/src/modules/pos/PosClient'
+
+// Depende de la sesión y del catálogo interno de la tienda.
+export const instant = false
+
+export default async function VenderPage() {
+  const user = await getCurrentUser()
+  if (!user || !user.store) {
+    redirect('/login')
+  }
+
+  const [store, products] = await Promise.all([
+    prisma.store.findUniqueOrThrow({
+      where: { id: user.store.id },
+      select: {
+        name: true,
+        slug: true,
+        businessType: true,
+        whatsappNumber: true,
+        primaryColor: true,
+        option1Label: true,
+        option2Label: true,
+        retailPriceLabel: true,
+        wholesalePriceLabel: true,
+        wholesaleRuleType: true,
+        wholesaleMinPieces: true,
+        wholesaleMinAmount: true,
+        enableOrderNotes: true,
+        trackStock: true,
+      },
+    }),
+    prisma.product.findMany({
+      where: { storeId: user.store.id, isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        retailPrice: true,
+        wholesalePrice: true,
+        processedImage: true,
+        variants: true,
+      },
+    }),
+  ])
+
+  const labels = getStoreLabels(store)
+  const priceLabels = resolvePriceLabels(store)
+
+  const posProducts = products.map((product) => ({
+    id: product.id,
+    name: product.name,
+    category: product.category,
+    retailPrice: Number(product.retailPrice),
+    wholesalePrice: Number(product.wholesalePrice),
+    processedImage: product.processedImage,
+    variants: normalizeStoredVariants(product.variants),
+  }))
+
+  return (
+    <div className="pt-1">
+      <PosClient
+        products={posProducts}
+        labels={{
+          opt1: labels.opt1,
+          opt2: labels.opt2,
+          retailLabel: priceLabels.retailPriceLabel,
+          wholesaleLabel: priceLabels.wholesalePriceLabel,
+        }}
+        trackStock={store.trackStock}
+        enableOrderNotes={store.enableOrderNotes}
+        primaryColor={store.primaryColor}
+        pricingStore={{
+          businessType: store.businessType,
+          wholesaleRuleType: store.wholesaleRuleType,
+          wholesaleMinPieces: store.wholesaleMinPieces,
+          wholesaleMinAmount: store.wholesaleMinAmount
+            ? Number(store.wholesaleMinAmount)
+            : null,
+          wholesaleMinQty: store.wholesaleMinPieces,
+          retailPriceLabel: priceLabels.retailPriceLabel,
+          wholesalePriceLabel: priceLabels.wholesalePriceLabel,
+          option1Label: labels.opt1,
+          option2Label: labels.opt2,
+          trackStock: store.trackStock,
+        }}
+        storeInfo={{
+          name: store.name,
+          businessType: store.businessType,
+          whatsappNumber: store.whatsappNumber,
+          brandColor: store.primaryColor,
+          option1Label: labels.opt1,
+          option2Label: labels.opt2,
+          retailPriceLabel: priceLabels.retailPriceLabel,
+          wholesalePriceLabel: priceLabels.wholesalePriceLabel,
+        }}
+      />
+    </div>
+  )
+}

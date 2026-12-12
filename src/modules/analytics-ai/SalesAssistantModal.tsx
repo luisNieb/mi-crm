@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useVoiceRecorder } from '@/src/hooks/useVoiceRecorder'
 import { Button } from '@/src/components/ui/Button'
+import { formatAiErrorMessage } from '@/src/lib/ai-errors'
 
 const QUICK_PROMPTS = [
   '¿Cómo me fue en ventas los últimos 5 días?',
@@ -48,14 +49,22 @@ export function SalesAssistantModal({ onClose }: SalesAssistantModalProps) {
       const data = await res.json()
 
       if (!res.ok) {
-        setError(data.error || 'No se pudo obtener el resumen.')
+        const rawError =
+          typeof data?.error === 'string' ? data.error.trim() : ''
+        const shouldFormat =
+          !rawError ||
+          res.status >= 500 ||
+          rawError.startsWith('{') ||
+          rawError.startsWith('[')
+
+        setError(shouldFormat ? formatAiErrorMessage(rawError) : rawError)
         return
       }
 
       setAnswer(data.answer)
       if (hasAudio) voice.resetAudio()
-    } catch {
-      setError('Error de conexión al consultar el asistente.')
+    } catch (err) {
+      setError(formatAiErrorMessage(err))
     } finally {
       setIsLoading(false)
     }

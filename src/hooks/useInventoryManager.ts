@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 
 import { ColorVariant } from '@/src/types/catalog'
 import { bulkUpdateProductsAction, toggleProductActiveAction, toggleVariantSizeAction, updateProductPricesAction } from '../app/actions/product.actions'
@@ -29,6 +29,17 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
   const [busyProductId, setBusyProductId] = useState<string | null>(null)
   const [isBulkPending, startBulkTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+
+  // Sincroniza el estado local cada vez que el Server Component entrega una lista
+  // nueva (router.refresh() o revalidatePath tras crear/editar productos), porque
+  // useState solo usa el valor inicial al montar. El disable es intencional: el
+  // lint de React 19 prefiere derivar en render, pero aquí el estado también se
+  // actualiza de forma optimista y debe reemplazarse con la verdad del servidor.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setProducts(initialProducts)
+  }, [initialProducts])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const clearError = () => setError(null)
 
@@ -151,7 +162,19 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     }
   }
 
-  // 4. Selección múltiple y acciones masivas
+  // 4. Actualización instantánea de la foto tras guardarla en el modal
+  const handleImageUpdated = (productId: string, imageUrl: string) => {
+    setError(null)
+    setProducts((prev) =>
+      prev.map((product) =>
+        product.id === productId
+          ? { ...product, processedImage: imageUrl }
+          : product
+      )
+    )
+  }
+
+  // 5. Selección múltiple y acciones masivas
   const toggleSelect = (productId: string) => {
     setSelectedIds((prev) =>
       prev.includes(productId)
@@ -226,6 +249,7 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     handleToggleActive,
     handleToggleSize,
     handleUpdatePrices,
+    handleImageUpdated,
     executeBulkAction,
   }
 }

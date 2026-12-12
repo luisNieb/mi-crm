@@ -3,8 +3,12 @@
 
 import { Input } from '@/src/components/ui/Input'
 import { WholesaleRuleType } from '@/src/generated/prisma'
+import { getStoreLabels } from '@/src/lib/store-labels'
+
+type StoreLabels = ReturnType<typeof getStoreLabels>
 
 interface WholesaleRuleConfiguratorProps {
+  labels: StoreLabels
   ruleType: WholesaleRuleType
   minPieces: number
   minAmount: number
@@ -13,29 +17,8 @@ interface WholesaleRuleConfiguratorProps {
   onChangeMinAmount: (val: number) => void
 }
 
-const RULE_OPTIONS: {
-  value: WholesaleRuleType
-  title: string
-  description: string
-}[] = [
-  {
-    value: 'MIN_PIECES',
-    title: 'Piezas surtidas en todo el pedido',
-    description: 'Ej. Llevando 6 piezas combinadas aplica mayoreo.',
-  },
-  {
-    value: 'PER_MODEL',
-    title: 'Piezas mínimas por mismo modelo',
-    description: 'Ej. 3 piezas del mismo modelo desbloquean mayoreo.',
-  },
-  {
-    value: 'MIN_AMOUNT',
-    title: 'Monto mínimo de compra ($ MXN)',
-    description: 'Ej. Compras desde $1,500 MXN aplican mayoreo.',
-  },
-]
-
 export function WholesaleRuleConfigurator({
+  labels,
   ruleType,
   minPieces,
   minAmount,
@@ -43,24 +26,55 @@ export function WholesaleRuleConfigurator({
   onChangeMinPieces,
   onChangeMinAmount,
 }: WholesaleRuleConfiguratorProps) {
+  const { wholesaleLabel, isFood, itemSingular } = labels
+  const wholesale = wholesaleLabel.toLowerCase()
+  const unitPlural = isFood ? 'productos' : 'piezas'
+  // Concordancia del adjetivo: "productos surtidos" / "piezas surtidas".
+  const pluralSuffix = isFood ? 'os' : 'as'
+
+  const ruleOptions: {
+    value: WholesaleRuleType
+    title: string
+    description: string
+  }[] = [
+    {
+      value: 'MIN_PIECES',
+      title: `${isFood ? 'Productos' : 'Piezas'} surtid${pluralSuffix} en todo el pedido`,
+      description: `Ej. Llevando 6 ${unitPlural} combinad${pluralSuffix} aplica ${wholesale}.`,
+    },
+    {
+      value: 'PER_MODEL',
+      title: `${isFood ? 'Productos mínimos' : 'Piezas mínimas'} por mismo ${itemSingular}`,
+      description: `Ej. 3 ${unitPlural} del mismo ${itemSingular} desbloquean ${wholesale}.`,
+    },
+    {
+      value: 'MIN_AMOUNT',
+      title: 'Monto mínimo de compra ($ MXN)',
+      description: `Ej. Compras desde $1,500 MXN aplican ${wholesale}.`,
+    },
+  ]
+
   const previewText =
     ruleType === 'MIN_PIECES'
-      ? `Mayoreo desde ${minPieces} piezas surtidas`
+      ? `${wholesaleLabel} desde ${minPieces} ${unitPlural} surtid${pluralSuffix}`
       : ruleType === 'PER_MODEL'
-      ? `Mayoreo llevando ${minPieces}+ piezas del mismo modelo`
-      : `Mayoreo en compras desde $${minAmount.toLocaleString('es-MX')} MXN`
+      ? `${wholesaleLabel} llevando ${minPieces}+ ${unitPlural} del mismo ${itemSingular}`
+      : `${wholesaleLabel} en compras desde $${minAmount.toLocaleString('es-MX')} MXN`
 
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs flex flex-col gap-3.5">
       <div>
-        <h2 className="text-sm font-bold text-gray-900">Reglas de Mayoreo</h2>
+        <h2 className="text-sm font-bold text-gray-900">
+          Reglas de {wholesaleLabel}
+        </h2>
         <p className="text-xs text-gray-500 mt-0.5">
-          El carrito calculará automáticamente cuándo aplicar el precio de mayoreo.
+          El carrito calculará automáticamente cuándo aplicar el precio de{' '}
+          {wholesale}.
         </p>
       </div>
 
       <div className="flex flex-col gap-2">
-        {RULE_OPTIONS.map((opt) => {
+        {ruleOptions.map((opt) => {
           const active = ruleType === opt.value
           return (
             <button
@@ -90,8 +104,8 @@ export function WholesaleRuleConfigurator({
         <Input
           label={
             ruleType === 'MIN_PIECES'
-              ? 'Cantidad mínima de piezas surtidas'
-              : 'Cantidad mínima por modelo'
+              ? 'Cantidad mínima en el pedido'
+              : `Cantidad mínima por ${itemSingular}`
           }
           type="number"
           inputMode="numeric"
@@ -103,7 +117,7 @@ export function WholesaleRuleConfigurator({
 
       {ruleType === 'MIN_AMOUNT' && (
         <Input
-          label="Compra mínima para mayoreo ($ MXN)"
+          label="Monto mínimo ($ MXN)"
           type="number"
           inputMode="numeric"
           min={1}

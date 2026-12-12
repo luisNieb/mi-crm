@@ -9,6 +9,7 @@ import { CloudBannerOption, StoreBrandingCard } from './StoreBrandingCard'
 import { Button } from '../ui/Button'
 import { StoreQrCard } from './StoreQrCard'
 import { SocialLinksCard } from './SocialLinksCard'
+import { getStoreLabels } from '@/src/lib/store-labels'
 
 
 interface StoreSettingsFormProps {
@@ -22,6 +23,15 @@ export function StoreSettingsForm({
   cloudBanners,
 }: StoreSettingsFormProps) {
   const s = useStoreSettings(initialData)
+
+  // Etiquetas dinámicas según el giro y las etiquetas que el usuario edita aquí mismo.
+  const labels = getStoreLabels({
+    businessType: s.businessType,
+    option1Label: s.option1Label,
+    option2Label: s.option2Label,
+    retailPriceLabel: s.retailPriceLabel,
+    wholesalePriceLabel: s.wholesalePriceLabel,
+  })
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -153,6 +163,7 @@ export function StoreSettingsForm({
       />
 
       <WholesaleRuleConfigurator
+        labels={labels}
         ruleType={s.wholesaleRuleType}
         minPieces={s.wholesaleMinPieces}
         minAmount={s.wholesaleMinAmount}
@@ -167,8 +178,9 @@ export function StoreSettingsForm({
             Control de existencias (Stock)
           </h2>
           <p className="mt-0.5 text-xs text-gray-500">
-            Lleva conteo exacto por color y talla. Se descuenta automáticamente al
-            confirmar una venta y oculta tallas en 0.
+            Lleva conteo exacto por {labels.opt1.toLowerCase()} y{' '}
+            {labels.opt2.toLowerCase()}. Se descuenta automáticamente al confirmar
+            una venta y oculta opciones en 0.
           </p>
         </div>
 

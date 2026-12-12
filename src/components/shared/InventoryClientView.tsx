@@ -13,6 +13,7 @@ import { InventoryProductCard } from './InventoryProductCard';
 import { BulkActionBar } from './BulkActionBar';
 import { useMemo, useState } from 'react';
 import { QuickStockModal } from '@/src/modules/inventory/QuickStockModal';
+import { UpdateProductImageModal } from './UpdateProductImageModal';
 
 
 const FILTER_TABS: { value: StatusFilter; label: string }[] = [
@@ -36,6 +37,7 @@ export function InventoryClientView({
 }: InventoryClientViewProps) {
   const { itemSingular, itemPlural } = getStoreLabels(storeInfo)
   const [stockTarget, setStockTarget] = useState<InventoryProduct | null>(null)
+  const [imageTarget, setImageTarget] = useState<InventoryProduct | null>(null)
 
   const [isFlyerModalOpen, setIsFlyerModalOpen] = useState(false)
 
@@ -56,6 +58,7 @@ export function InventoryClientView({
     handleToggleActive,
     handleToggleSize,
     handleUpdatePrices,
+    handleImageUpdated,
     executeBulkAction,
   } = useInventoryManager(initialProducts)
 
@@ -151,6 +154,7 @@ export function InventoryClientView({
               onSavePrices={handleUpdatePrices}
               onOpenStockModal={setStockTarget}
               onOpenCopyModal={setCopyTarget}
+              onOpenImageModal={setImageTarget}
             />
           ))}
         </div>
@@ -167,6 +171,22 @@ export function InventoryClientView({
           storeInfo ? () => setIsFlyerModalOpen(true) : undefined
         }
       />
+
+      {/* Modal para cambiar la foto del producto */}
+      {imageTarget && (
+        <UpdateProductImageModal
+          productId={imageTarget.id}
+          productName={imageTarget.name}
+          currentImageUrl={imageTarget.processedImage}
+          onClose={() => setImageTarget(null)}
+          onSaved={(imageUrl) => {
+            handleImageUpdated(imageTarget.id, imageUrl)
+            setImageTarget((prev) =>
+              prev ? { ...prev, processedImage: imageUrl } : prev
+            )
+          }}
+        />
+      )}
 
       {/* Modal copyTarget */}
       {copyTarget && (
