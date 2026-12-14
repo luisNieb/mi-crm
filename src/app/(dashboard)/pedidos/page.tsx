@@ -102,6 +102,7 @@ export default async function PedidosPage() {
     customerPhone: order.customerPhone,
     status: order.status,
     source: order.source,
+    paymentMethod: order.paymentMethod,
     isWholesale: order.isWholesale,
     totalAmount: Number(order.totalAmount),
     notes: order.notes,

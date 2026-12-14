@@ -1,9 +1,10 @@
 'use client'
 
 import { SalesAssistantModal } from '@/src/modules/analytics-ai/SalesAssistantModal'
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useOrdersSync } from '@/src/hooks/useOrdersSync'
 import { confirmOrderAction, cancelOrderAction } from '../order.actions'
 import { MEXICO_TIME_ZONE } from '@/src/lib/date-mx'
 import {
@@ -15,14 +16,15 @@ import { Button } from '@/src/components/ui/Button'
 import { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
 import { ReceiptPreviewModal } from '../../receipt/ReceiptPreviewModal'
 import type { SerializedOrder } from '../order.types'
+import {
+  getPaymentMethodIcon,
+  getPaymentMethodLabel,
+  type PaymentMethod,
+} from '../payment-method'
+import { PaymentMethodSelector } from '../PaymentMethodSelector'
 
 export type { SerializedOrder } from '../order.types'
 
-// Sincronización dirigida por cambios reales en Neon: sonda cada 10s mientras la
-// pestaña está visible, más una comprobación inmediata al recuperar el foco.
-const SYNC_INTERVAL_MS = 10_000
-// Evita sondas duplicadas cuando `focus` y `visibilitychange` llegan juntos.
-const MIN_SYNC_GAP_MS = 2_000
 // El aviso de pedido nuevo se oculta solo para no estorbar.
 const NOTICE_TIMEOUT_MS = 6_000
 
@@ -70,7 +72,13 @@ export function OrdersDashboard({
   )
   const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [paymentMethods, setPaymentMethods] = useState<
+    Record<string, PaymentMethod>
+  >({})
   const [isPending, startTransition] = useTransition()
+
+  const getOrderPaymentMethod = (order: SerializedOrder): PaymentMethod =>
+    paymentMethods[order.id] ?? order.paymentMethod ?? 'CASH'
   //analitics
   const [isAiModalOpen, setIsAiModalOpen] = useState(false)
 
@@ -80,74 +88,15 @@ export function OrdersDashboard({
   // Aviso discreto cuando aparece un pedido nuevo en Neon.
   const [notice, setNotice] = useState<string | null>(null)
 
-  // Última huella de cambios conocida + conteo previo de pendientes. Solo cuando
-  // la huella cambia pedimos el RSC fresco; así no gastamos consultas en balde.
-  const fingerprintRef = useRef<string | null>(null)
-  const actionableCountRef = useRef(0)
-  const lastSyncAtRef = useRef(0)
+  // /ventas no mantiene polling continuo: solo sincroniza al enfocar la
+  // ventana o volver visible la pestaña.
+  useOrdersSync({
+    continuousPolling: false,
+    onNewActionableOrder: () => setNotice('¡Nuevo pedido recibido!'),
+  })
 
   // Nota: `orders` se renderiza directo desde props. `router.refresh()` entrega
   // el payload fresco del Server Component, así que no se copia a useState.
-  useEffect(() => {
-    let cancelled = false
-
-    const syncOrders = async () => {
-      // Si el dueño cambió de pestaña o bloqueó el celular, no consultamos Neon.
-      if (document.visibilityState !== 'visible') return
-
-      const now = Date.now()
-      if (now - lastSyncAtRef.current < MIN_SYNC_GAP_MS) return
-      lastSyncAtRef.current = now
-
-      try {
-        const res = await fetch('/api/orders/sync', { cache: 'no-store' })
-        if (!res.ok) return
-
-        const data = (await res.json()) as {
-          fingerprint: string
-          pendingCount: number
-          preparingCount?: number
-          actionableCount?: number
-        }
-        if (cancelled) return
-
-        const previousFingerprint = fingerprintRef.current
-        const previousActionableCount = actionableCountRef.current
-        const actionableCount =
-          data.actionableCount ?? data.pendingCount + (data.preparingCount ?? 0)
-
-        fingerprintRef.current = data.fingerprint
-        actionableCountRef.current = actionableCount
-
-        // Primera lectura: solo tomamos la línea base (el SSR ya viene fresco).
-        if (previousFingerprint === null) return
-        if (data.fingerprint === previousFingerprint) return
-
-        // Hubo un pedido nuevo o una actualización real en la base de datos.
-        router.refresh()
-
-        if (actionableCount > previousActionableCount) {
-          setNotice('¡Nuevo pedido recibido!')
-        }
-      } catch {
-        // Sonda de fondo: si falla la red, reintentamos en el siguiente ciclo.
-      }
-    }
-
-    void syncOrders()
-    const intervalId = window.setInterval(syncOrders, SYNC_INTERVAL_MS)
-
-    document.addEventListener('visibilitychange', syncOrders)
-    window.addEventListener('focus', syncOrders)
-
-    return () => {
-      cancelled = true
-      window.clearInterval(intervalId)
-      document.removeEventListener('visibilitychange', syncOrders)
-      window.removeEventListener('focus', syncOrders)
-    }
-  }, [router])
-
   // Ocultar el aviso automáticamente pasados unos segundos.
   useEffect(() => {
     if (!notice) return
@@ -187,10 +136,13 @@ export function OrdersDashboard({
     })
   }
 
-  const handleConfirm = (orderId: string) => {
+  const handleConfirm = (order: SerializedOrder) => {
     setError(null)
     startTransition(async () => {
-      const res = await confirmOrderAction(orderId)
+      const res = await confirmOrderAction(
+        order.id,
+        getOrderPaymentMethod(order)
+      )
       if ('error' in res) setError(res.error)
       else router.refresh()
     })
@@ -481,33 +433,45 @@ export function OrdersDashboard({
 
                 {/* Acciones según estado */}
                 {order.status === 'PENDING' ? (
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                  <div className="flex flex-col gap-2.5 pt-1">
+                    <PaymentMethodSelector
+                      value={getOrderPaymentMethod(order)}
+                      onChange={(method) =>
+                        setPaymentMethods((previous) => ({
+                          ...previous,
+                          [order.id]: method,
+                        }))
+                      }
                       disabled={isPending}
-                      onClick={() => handleConfirm(order.id)}
-                    >
-                      ✓ Confirmar venta
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={isPending}
-                      onClick={() => setEditingOrder(order)}
-                    >
-                      Editar
-                    </Button>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleCancel(order.id)}
-                      className="rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer"
-                    >
-                      Descartar
-                    </button>
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                        disabled={isPending}
+                        onClick={() => handleConfirm(order)}
+                      >
+                        ✓ Confirmar venta
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isPending}
+                        onClick={() => setEditingOrder(order)}
+                      >
+                        Editar
+                      </Button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleCancel(order.id)}
+                        className="rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50"
+                      >
+                        Descartar
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2 text-[11px] text-gray-500">
@@ -517,7 +481,9 @@ export function OrdersDashboard({
                         order.confirmedAt ?? order.createdAt
                       ).toLocaleDateString('es-MX', {
                         timeZone: MEXICO_TIME_ZONE,
-                      })}
+                      })}{' '}
+                      · {getPaymentMethodIcon(order.paymentMethod)}{' '}
+                      {getPaymentMethodLabel(order.paymentMethod)}
                     </span>
 
                     <div className="flex items-center gap-2">

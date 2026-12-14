@@ -16,7 +16,9 @@ export function DashboardMain({ children }: { children: ReactNode }) {
     pathname === '/inventario' ||
     pathname.startsWith('/inventario/') ||
     pathname === '/configuracion' ||
-    pathname.startsWith('/configuracion/')
+    pathname.startsWith('/configuracion/') ||
+    pathname === '/caja' ||
+    pathname.startsWith('/caja/')
 
   return (
     <main

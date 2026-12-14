@@ -52,6 +52,22 @@ enum OrderSource {
   POS         // Venta/comanda registrada desde el punto de venta /vender
 }
 
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  IN
+  OUT
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -127,6 +143,7 @@ model Store {
   orders             Order[]
   customers          Customer[]
   pushSubscriptions  PushSubscription[]
+  cashShifts         CashShift[]
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -159,10 +176,11 @@ model Order {
   customer      Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
   customerName  String
   customerPhone String?
-  status        OrderStatus @default(PENDING)
-  source        OrderSource @default(CATALOG)
-  isWholesale   Boolean     @default(false)
-  totalAmount   Decimal     @db.Decimal(10, 2)
+  status        OrderStatus   @default(PENDING)
+  source        OrderSource   @default(CATALOG)
+  paymentMethod PaymentMethod @default(CASH)
+  isWholesale   Boolean       @default(false)
+  totalAmount   Decimal       @db.Decimal(10, 2)
   notes         String?
   items         OrderItem[]
   // Fecha/hora en que la orden pasa a COMPLETED (venta realizada).
@@ -185,6 +203,35 @@ model OrderItem {
   size        String
   quantity    Int
   unitPrice   Decimal  @db.Decimal(10, 2)
+}
+
+model CashShift {
+  id            String         @id @default(cuid())
+  storeId       String
+  store         Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  status        ShiftStatus    @default(OPEN)
+  openingAmount Float
+  expectedCash  Float?
+  countedCash   Float?
+  difference    Float?
+  openedAt      DateTime       @default(now())
+  closedAt      DateTime?
+  notes         String?
+  movements     CashMovement[]
+
+  @@index([storeId, status])
+}
+
+model CashMovement {
+  id        String           @id @default(cuid())
+  shiftId   String
+  shift     CashShift        @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  type      CashMovementType
+  amount    Float
+  reason    String
+  createdAt DateTime         @default(now())
+
+  @@index([shiftId])
 }
 
 model PushSubscription {

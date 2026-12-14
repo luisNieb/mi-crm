@@ -1,9 +1,11 @@
 import type { EditableOrder } from './conponents/OrderEditModal'
+import type { PaymentMethod } from './payment-method'
 
 /** Contrato serializado que comparten /ventas y /pedidos. */
 export interface SerializedOrder extends EditableOrder {
   status: 'PENDING' | 'PREPARING' | 'COMPLETED' | 'CANCELLED'
   source?: 'CATALOG' | 'POS'
+  paymentMethod?: PaymentMethod
   createdAt: string
   confirmedAt: string | null
   /** Momento del último cambio (incluye la cancelación). */

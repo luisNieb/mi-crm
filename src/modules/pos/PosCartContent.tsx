@@ -3,6 +3,8 @@
 import { Button } from '@/src/components/ui/Button'
 import type { OrderPricingResult } from '@/src/modules/orders/order-pricing'
 import type { ManualOrderReceipt } from '@/src/modules/orders/order.schema'
+import type { PaymentMethod } from '@/src/modules/orders/payment-method'
+import { PaymentMethodSelector } from '@/src/modules/orders/PaymentMethodSelector'
 
 export interface PosCartLine {
   key: string
@@ -29,9 +31,11 @@ interface PosCartContentProps {
   enableOrderNotes: boolean
   customerName: string
   notes: string
+  paymentMethod: PaymentMethod
   error: string | null
   isSubmitting: boolean
   successOrder: ManualOrderReceipt | null
+  onPaymentMethodChange: (method: PaymentMethod) => void
   onUpdateQuantity: (key: string, delta: number) => void
   onRemoveItem: (key: string) => void
   onCustomerNameChange: (value: string) => void
@@ -62,9 +66,11 @@ export function PosCartContent({
   enableOrderNotes,
   customerName,
   notes,
+  paymentMethod,
   error,
   isSubmitting,
   successOrder,
+  onPaymentMethodChange,
   onUpdateQuantity,
   onRemoveItem,
   onCustomerNameChange,
@@ -281,6 +287,14 @@ export function PosCartContent({
       </div>
 
       <div className="border-t border-gray-200 bg-gray-50 px-5 py-4">
+        <div className="mb-3">
+          <PaymentMethodSelector
+            value={paymentMethod}
+            onChange={onPaymentMethodChange}
+            disabled={isSubmitting || items.length === 0}
+          />
+        </div>
+
         {pricing.totalSavings > 0 && (
           <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-emerald-700">
             <span>Ahorro ({wholesaleLabel.toLowerCase()}):</span>

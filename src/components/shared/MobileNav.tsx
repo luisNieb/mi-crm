@@ -52,6 +52,16 @@ export function MobileNav({ storeSlug, ordersBadgeCount }: MobileNavProps) {
         </Link>
 
         <Link
+          href="/caja"
+          className={`flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
+            pathname === '/caja' ? 'text-gray-900 font-semibold' : 'text-gray-500'
+          }`}
+        >
+          <span className="text-lg leading-none">💰</span>
+          <span>Caja</span>
+        </Link>
+
+        <Link
           href="/pedidos"
           className={`relative flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
             pathname === '/pedidos' ? 'text-gray-900 font-semibold' : 'text-gray-500'

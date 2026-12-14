@@ -2,6 +2,7 @@
 
 import type { OrderPricingResult } from '@/src/modules/orders/order-pricing'
 import type { ManualOrderReceipt } from '@/src/modules/orders/order.schema'
+import type { PaymentMethod } from '@/src/modules/orders/payment-method'
 import { PosCartContent, type PosCartLine } from './PosCartContent'
 
 export type { PosCartLine } from './PosCartContent'
@@ -17,10 +18,12 @@ interface PosCartDrawerProps {
   enableOrderNotes: boolean
   customerName: string
   notes: string
+  paymentMethod: PaymentMethod
   error: string | null
   isSubmitting: boolean
   successOrder: ManualOrderReceipt | null
   onClose: () => void
+  onPaymentMethodChange: (method: PaymentMethod) => void
   onUpdateQuantity: (key: string, delta: number) => void
   onRemoveItem: (key: string) => void
   onCustomerNameChange: (value: string) => void
@@ -42,10 +45,12 @@ export function PosCartDrawer({
   enableOrderNotes,
   customerName,
   notes,
+  paymentMethod,
   error,
   isSubmitting,
   successOrder,
   onClose,
+  onPaymentMethodChange,
   onUpdateQuantity,
   onRemoveItem,
   onCustomerNameChange,
@@ -95,9 +100,11 @@ export function PosCartDrawer({
           enableOrderNotes={enableOrderNotes}
           customerName={customerName}
           notes={notes}
+          paymentMethod={paymentMethod}
           error={error}
           isSubmitting={isSubmitting}
           successOrder={successOrder}
+          onPaymentMethodChange={onPaymentMethodChange}
           onUpdateQuantity={onUpdateQuantity}
           onRemoveItem={onRemoveItem}
           onCustomerNameChange={onCustomerNameChange}

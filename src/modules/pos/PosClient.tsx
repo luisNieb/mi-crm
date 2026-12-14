@@ -9,6 +9,7 @@ import {
   type OrderPricingStoreConfig,
 } from '@/src/modules/orders/order-pricing'
 import type { ManualOrderReceipt } from '@/src/modules/orders/order.schema'
+import type { PaymentMethod } from '@/src/modules/orders/payment-method'
 import { PosCartDrawer, type PosCartLine } from './PosCartDrawer'
 import { PosCartContent } from './PosCartContent'
 import type { ColorVariant } from '@/src/types/catalog'
@@ -227,6 +228,7 @@ export function PosClient({
   )
   const [customerName, setCustomerName] = useState('')
   const [notes, setNotes] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH')
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -405,6 +407,7 @@ export function PosClient({
         })),
         customerName: customerName.trim() || undefined,
         notes: enableOrderNotes ? notes.trim() || undefined : undefined,
+        paymentMethod,
       })
 
       if (!result.success) {
@@ -416,6 +419,7 @@ export function PosClient({
       setCart([])
       setCustomerName('')
       setNotes('')
+      setPaymentMethod('CASH')
       setIsCartOpen(true)
       flash(
         result.order.status === 'PREPARING'
@@ -439,6 +443,7 @@ export function PosClient({
     setError(null)
     setSearch('')
     setSelectedCategory('ALL')
+    setPaymentMethod('CASH')
   }
 
   return (
@@ -692,9 +697,11 @@ export function PosClient({
             enableOrderNotes={enableOrderNotes}
             customerName={customerName}
             notes={notes}
+            paymentMethod={paymentMethod}
             error={error}
             isSubmitting={isSubmitting}
             successOrder={successOrder}
+            onPaymentMethodChange={setPaymentMethod}
             onUpdateQuantity={handleUpdateQuantity}
             onRemoveItem={handleRemoveItem}
             onCustomerNameChange={setCustomerName}
@@ -762,9 +769,11 @@ export function PosClient({
         enableOrderNotes={enableOrderNotes}
         customerName={customerName}
         notes={notes}
+        paymentMethod={paymentMethod}
         error={error}
         isSubmitting={isSubmitting}
         successOrder={successOrder}
+        onPaymentMethodChange={setPaymentMethod}
         onClose={() => {
           setIsCartOpen(false)
           setError(null)

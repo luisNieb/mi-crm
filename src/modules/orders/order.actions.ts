@@ -11,6 +11,8 @@ import {
   CreateManualOrderSchema,
   CreateManualOrderInput,
   CreateManualOrderResult,
+  ManualOrderPaymentMethodSchema,
+  type ManualOrderPaymentMethod,
 } from './order.schema'
 import {
   buildStorePricingConfig,
@@ -253,6 +255,7 @@ export async function createManualOrderAction(
     const customerName =
       parsed.data.customerName?.trim() || 'Venta en mostrador'
     const notes = parsed.data.notes?.trim() || null
+    const paymentMethod = parsed.data.paymentMethod ?? 'CASH'
 
     const result = await prisma.$transaction(async (tx) => {
       // 1. Leer productos reales de la tienda y recalcular con la lógica pura.
@@ -302,6 +305,7 @@ export async function createManualOrderAction(
           customerPhone: null,
           status: initialStatus,
           source: 'POS',
+          paymentMethod,
           isWholesale: quoted.pricing.isWholesale,
           totalAmount: quoted.pricing.totalAmount,
           notes,
@@ -369,7 +373,7 @@ export async function createManualOrderAction(
         confirmedAt:
           initialStatus === 'COMPLETED' ? result.now.toISOString() : null,
         createdAt: result.created.createdAt.toISOString(),
-        paymentMethod: parsed.data.paymentMethod ?? null,
+        paymentMethod,
         items: result.pricing.items.map((item) => ({
           productName: item.productName,
           color: item.color,
@@ -472,7 +476,8 @@ type FinalizeOrderResult =
  */
 async function finalizeOrder(
   orderId: string,
-  allowedStatuses: Array<'PENDING' | 'PREPARING'>
+  allowedStatuses: Array<'PENDING' | 'PREPARING'>,
+  paymentMethod: ManualOrderPaymentMethod
 ): Promise<FinalizeOrderResult> {
   try {
     const store = await getAuthorizedStore()
@@ -511,6 +516,7 @@ async function finalizeOrder(
         data: {
           status: 'COMPLETED',
           confirmedAt: now,
+          paymentMethod,
         },
       })
 
@@ -560,16 +566,30 @@ async function finalizeOrder(
  * Confirma una orden PENDING (flujo retail del catálogo) como venta realizada.
  * También acepta PREPARING para no romper integraciones previas.
  */
-export async function confirmOrderAction(orderId: string) {
-  return finalizeOrder(orderId, ['PENDING', 'PREPARING'])
+export async function confirmOrderAction(
+  orderId: string,
+  paymentMethod: ManualOrderPaymentMethod = 'CASH'
+) {
+  const parsedMethod = ManualOrderPaymentMethodSchema.safeParse(paymentMethod)
+  if (!parsedMethod.success) {
+    return { error: 'Método de pago inválido.' }
+  }
+  return finalizeOrder(orderId, ['PENDING', 'PREPARING'], parsedMethod.data)
 }
 
 /**
  * Pasa una comanda de PREPARING ("Por preparar") a COMPLETED ("Venta
  * realizada"), registrando la fecha/hora de finalización en `confirmedAt`.
  */
-export async function completeOrderAction(orderId: string) {
-  return finalizeOrder(orderId, ['PREPARING', 'PENDING'])
+export async function completeOrderAction(
+  orderId: string,
+  paymentMethod: ManualOrderPaymentMethod = 'CASH'
+) {
+  const parsedMethod = ManualOrderPaymentMethodSchema.safeParse(paymentMethod)
+  if (!parsedMethod.success) {
+    return { error: 'Método de pago inválido.' }
+  }
+  return finalizeOrder(orderId, ['PREPARING', 'PENDING'], parsedMethod.data)
 }
 
 /**
