@@ -25,6 +25,7 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
   const [products, setProducts] = useState<InventoryProduct[]>(initialProducts)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [busyProductId, setBusyProductId] = useState<string | null>(null)
   const [isBulkPending, startBulkTransition] = useTransition()
@@ -43,6 +44,16 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
 
   const clearError = () => setError(null)
 
+  // Categorías reales de la tienda para el filtro rápido (sin duplicados).
+  const categories = useMemo(() => {
+    const unique = new Set<string>()
+    for (const product of products) {
+      const category = product.category?.trim()
+      if (category) unique.add(category)
+    }
+    return Array.from(unique).sort((a, b) => a.localeCompare(b, 'es'))
+  }, [products])
+
   // Filtrado instantáneo en cliente (búsqueda por nombre/categoría + estado)
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -53,6 +64,11 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
         (statusFilter === 'INACTIVE' && !p.isActive)
 
       if (!matchesStatus) return false
+
+      const matchesCategory =
+        categoryFilter === 'ALL' || p.category === categoryFilter
+      if (!matchesCategory) return false
+
       if (!query) return true
 
       return (
@@ -60,7 +76,7 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
         (p.category && p.category.toLowerCase().includes(query))
       )
     })
-  }, [products, searchQuery, statusFilter])
+  }, [products, searchQuery, statusFilter, categoryFilter])
 
   // 1. Toggle optimista de modelo completo (Encender / Apagar)
   const handleToggleActive = async (productId: string, nextActive: boolean) => {
@@ -239,6 +255,9 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     setSearchQuery,
     statusFilter,
     setStatusFilter,
+    categoryFilter,
+    setCategoryFilter,
+    categories,
     selectedIds,
     toggleSelect,
     clearSelection,

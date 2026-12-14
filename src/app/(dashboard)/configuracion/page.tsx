@@ -1,5 +1,4 @@
 import { StoreSettingsForm } from '@/src/components/shared/StoreSettingsForm'
-import { PushNotificationToggle } from '@/src/components/shared/PushNotificationToggle'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { redirect } from 'next/navigation'
@@ -27,8 +26,8 @@ export default async function ConfiguracionPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div>
+    <div className="mx-auto w-full max-w-6xl px-4 pb-24 sm:px-6 lg:px-8">
+      <div className="mb-6 flex flex-col gap-1">
         <h1 className="text-lg font-bold text-gray-900">Ajustes de mi tienda</h1>
         <p className="text-xs text-gray-500">
           Configura tu giro, etiquetas de precios, WhatsApp y apariencia pública.
@@ -65,8 +64,6 @@ export default async function ConfiguracionPage() {
         }}
         cloudBanners={cloudBanners}
       />
-
-      <PushNotificationToggle />
     </div>
   )
 }

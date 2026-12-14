@@ -1,6 +1,4 @@
-import { Button } from '@/src/components/ui/Button'
 import { redirect } from 'next/navigation'
-import { logoutAction } from '../../actions/auth.actions'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
@@ -62,25 +60,27 @@ export default async function InventarioPage() {
   }))
 
   return (
-    <InventoryClientView
-      initialProducts={initialProducts}
-      trackStock={store?.trackStock ?? false}
-      storeInfo={
-      store
-        ? {
-            name: store.name,
-            slug: store.slug,
-            businessType: store.businessType,
-            whatsappNumber: store.whatsappNumber,
-            primaryColor: store.primaryColor,
-            logoUrl: store.logoUrl,
-            option1Label: store.option1Label,
-            option2Label: store.option2Label,
-            retailPriceLabel: store.retailPriceLabel,
-            wholesalePriceLabel: store.wholesalePriceLabel,
-          }
-        : null
-    }
-    />
+    <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <InventoryClientView
+        initialProducts={initialProducts}
+        trackStock={store?.trackStock ?? false}
+        storeInfo={
+        store
+          ? {
+              name: store.name,
+              slug: store.slug,
+              businessType: store.businessType,
+              whatsappNumber: store.whatsappNumber,
+              primaryColor: store.primaryColor,
+              logoUrl: store.logoUrl,
+              option1Label: store.option1Label,
+              option2Label: store.option2Label,
+              retailPriceLabel: store.retailPriceLabel,
+              wholesalePriceLabel: store.wholesalePriceLabel,
+            }
+          : null
+      }
+      />
+    </div>
   )
 }

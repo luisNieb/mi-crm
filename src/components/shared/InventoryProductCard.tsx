@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { Camera } from 'lucide-react'
 import { Switch } from '../ui/Switch'
 import { Button } from '../ui/Button'
-import { Chip } from '../ui/Chip'
 import { getTotalProductStock } from '@/src/modules/inventory/stock.service'
 import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
 
@@ -71,7 +70,7 @@ export function InventoryProductCard({
 
   return (
     <article
-      className={`rounded-2xl border bg-white p-3.5 shadow-2xs transition-all ${isSelected
+      className={`flex h-full flex-col justify-between rounded-2xl border bg-white p-3.5 shadow-2xs transition-all ${isSelected
           ? 'border-gray-900 ring-1 ring-gray-900'
           : product.isActive
             ? 'border-gray-200'
@@ -226,45 +225,48 @@ export function InventoryProductCard({
         </div>
       </div>
 
-      {/* Matriz rápida de variantes */}
+      {/* Variantes compactas: color · talla (stock) */}
       {product.variants.length > 0 && (
-        <div className="mt-3 border-t border-gray-100 pt-2.5 flex flex-col gap-2">
-          {product.variants.map((variant) => (
-            <div
-              key={variant.color}
-              className="flex items-center gap-2 flex-wrap"
-            >
-              <span className="min-w-[68px] text-xs font-medium text-gray-600">
-                {variant.color}:
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {variant.sizes.map((s) => {
-                  const stockCount =
-                    typeof s.stock === 'number' ? s.stock : 0
-                  const chipLabel = trackStock
-                    ? `${s.size} (${stockCount})`
-                    : s.size
+        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
+          {product.variants.map((variant) =>
+            variant.sizes.map((s) => {
+              const stockCount = typeof s.stock === 'number' ? s.stock : 0
+              const stockLabel = trackStock ? ` (${stockCount})` : ''
 
-                  return (
-                    <Chip
-                      key={`${variant.color}-${s.size}`}
-                      size="sm"
-                      label={chipLabel}
-                      active={s.available}
-                      strikethrough={!s.available}
-                      onClick={() => {
-                        if (trackStock && onOpenStockModal) {
-                          onOpenStockModal(product)
-                        } else {
-                          onToggleSize(product.id, variant.color, s.size)
-                        }
-                      }}
-                    />
-                  )
-                })}
-              </div>
-            </div>
-          ))}
+              return (
+                <button
+                  key={`${variant.color}-${s.size}`}
+                  type="button"
+                  onClick={() => {
+                    if (trackStock && onOpenStockModal) {
+                      onOpenStockModal(product)
+                    } else {
+                      onToggleSize(product.id, variant.color, s.size)
+                    }
+                  }}
+                  title={
+                    trackStock
+                      ? `${variant.color} · ${s.size} · ${stockCount} pzas`
+                      : `${variant.color} · ${s.size}`
+                  }
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    s.available
+                      ? 'border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      : 'border-slate-200 bg-white text-slate-400 line-through'
+                  }`}
+                >
+                  <span className="font-semibold">{variant.color}</span>
+                  <span aria-hidden className="text-slate-400">
+                    ·
+                  </span>
+                  <span>
+                    {s.size}
+                    {stockLabel}
+                  </span>
+                </button>
+              )
+            })
+          )}
         </div>
       )}
     </article>

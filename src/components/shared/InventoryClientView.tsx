@@ -48,6 +48,9 @@ export function InventoryClientView({
     setSearchQuery,
     statusFilter,
     setStatusFilter,
+    categoryFilter,
+    setCategoryFilter,
+    categories,
     selectedIds,
     toggleSelect,
     clearSelection,
@@ -92,16 +95,16 @@ export function InventoryClientView({
       )}
 
       {/* Buscador y Filtros */}
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <input
           type="search"
           placeholder={`Buscar ${itemSingular} o categoría...`}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+          className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none lg:max-w-md lg:flex-1"
         />
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1.5">
             {FILTER_TABS.map((tab) => (
               <button
@@ -117,6 +120,22 @@ export function InventoryClientView({
               </button>
             ))}
           </div>
+
+          {categories.length > 0 && (
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="Filtrar por categoría"
+              className="h-[34px] max-w-[180px] cursor-pointer truncate rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-semibold text-gray-700 focus:border-gray-900 focus:outline-none"
+            >
+              <option value="ALL">Todas las categorías</option>
+              {categories.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+          )}
 
           <span className="text-xs text-gray-500">
             {filteredProducts.length} de {products.length}
@@ -139,7 +158,7 @@ export function InventoryClientView({
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredProducts.map((product) => (
             <InventoryProductCard
               key={product.id}
