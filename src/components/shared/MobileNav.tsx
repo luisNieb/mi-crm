@@ -90,14 +90,14 @@ export function MobileNav({
           )}
         </Link>
 
-        <button
+        {/* <button
           type="button"
           onClick={handleCopyLink}
           className="flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium text-gray-600 hover:text-gray-900 cursor-pointer"
         >
           <span className="text-lg leading-none">{copied ? '✅' : '🔗'}</span>
           <span>{copied ? '¡Copiado!' : 'Mi Link'}</span>
-        </button>
+        </button> */}
 
         {canSettings && (
           <Link
