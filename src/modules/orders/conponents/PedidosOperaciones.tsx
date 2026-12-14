@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { Bell, BellOff, Volume2 } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
+import { useOrderBellAlert } from '@/src/hooks/useOrderBellAlert'
 import {
   cancelOrderAction,
   completeOrderAction,
@@ -413,6 +415,20 @@ export function PedidosOperaciones({
     [orders, optimisticCompleted]
   )
 
+  // Solo los pedidos activos (PREPARING/PENDING) participan en la alerta
+  // sonora de pedidos entrantes.
+  const activeOrderIds = useMemo(
+    () =>
+      effectiveOrders
+        .filter(
+          (order) => order.status === 'PREPARING' || order.status === 'PENDING'
+        )
+        .map((order) => order.id),
+    [effectiveOrders]
+  )
+  const { isEnabled, toggleSound, playTestBell, needsAudioUnlock } =
+    useOrderBellAlert(activeOrderIds)
+
   const preparingOrders = useMemo(
     () =>
       effectiveOrders
@@ -644,12 +660,62 @@ export function PedidosOperaciones({
               : 'Pedidos del catálogo, ventas del POS y su historial.'}
           </p>
         </div>
-        <Link
-          href="/vender"
-          className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-gray-900 px-3 text-xs font-bold text-white transition-colors hover:bg-gray-800"
-        >
-          + Nueva venta
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-1 shadow-2xs">
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-pressed={isEnabled}
+              aria-label={
+                isEnabled
+                  ? 'Silenciar alerta de pedidos'
+                  : 'Activar alerta de pedidos'
+              }
+              title={
+                isEnabled
+                  ? needsAudioUnlock
+                    ? 'Sonido activado · toca la página o este botón para habilitar el audio'
+                    : 'Silenciar alerta de pedidos'
+                  : 'Activar alerta de pedidos'
+              }
+              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition-colors cursor-pointer ${
+                isEnabled
+                  ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                  : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+              }`}
+            >
+              {isEnabled ? (
+                <Bell className="h-3.5 w-3.5" />
+              ) : (
+                <BellOff className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {isEnabled ? 'Sonido' : 'Silencio'}
+              </span>
+              {isEnabled && needsAudioUnlock && (
+                <span
+                  aria-hidden
+                  className="ml-0.5 h-1.5 w-1.5 rounded-full bg-amber-500"
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void playTestBell()}
+              aria-label="Probar timbre"
+              title="Probar timbre"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 cursor-pointer"
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <Link
+            href="/vender"
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-gray-900 px-3 text-xs font-bold text-white transition-colors hover:bg-gray-800"
+          >
+            + Nueva venta
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">

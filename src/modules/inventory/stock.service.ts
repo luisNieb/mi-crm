@@ -9,6 +9,17 @@ export interface StockAdjustmentItem {
   quantity: number
 }
 
+export interface StockDeductionItem {
+  variantId: string
+  productId: string
+  color: string
+  size: string
+  previousStock: number
+  newStock: number
+  productName: string
+  variantLabel: string
+}
+
 /**
  * Calcula las piezas disponibles de una variante específica.
  */
@@ -51,9 +62,11 @@ export async function applyStockDeltaInTx(
   tx: Prisma.TransactionClient,
   items: StockAdjustmentItem[],
   direction: 'DECREMENT' | 'INCREMENT'
-) {
+): Promise<StockDeductionItem[]> {
   const validItems = items.filter((item) => Boolean(item.productId))
-  if (validItems.length === 0) return
+  if (validItems.length === 0) return []
+
+  const changedItems: StockDeductionItem[] = []
 
   // Agrupar por productId para hacer una sola lectura/escritura por producto
   const byProduct = new Map<string, StockAdjustmentItem[]>()
@@ -67,7 +80,7 @@ export async function applyStockDeltaInTx(
   for (const [productId, productItems] of byProduct.entries()) {
     const product = await tx.product.findUnique({
       where: { id: productId },
-      select: { id: true, variants: true },
+      select: { id: true, name: true, variants: true },
     })
 
     if (!product || !Array.isArray(product.variants)) continue
@@ -96,6 +109,19 @@ export async function applyStockDeltaInTx(
 
       sizeObj.stock = nextStock
       sizeObj.available = nextStock > 0
+
+      if (direction === 'DECREMENT') {
+        changedItems.push({
+          variantId: `${product.id}:${variant.color}:${sizeObj.size}`,
+          productId: product.id,
+          color: variant.color,
+          size: sizeObj.size,
+          previousStock: currentStock,
+          newStock: nextStock,
+          productName: product.name,
+          variantLabel: `${variant.color} · ${sizeObj.size}`,
+        })
+      }
     }
 
     await tx.product.update({
@@ -105,4 +131,6 @@ export async function applyStockDeltaInTx(
       },
     })
   }
+
+  return changedItems
 }

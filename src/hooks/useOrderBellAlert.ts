@@ -1,0 +1,215 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+const BELL_STORAGE_KEY = 'catalog-expres-bell-enabled'
+
+// Dos notas ascendentes y suaves (La5 -> Re6) forman un timbre agradable
+// sin depender de archivos de audio externos.
+const BELL_TONES = [
+  { frequency: 880, delay: 0, duration: 0.55, peak: 0.22 },
+  { frequency: 1174.66, delay: 0.14, duration: 0.7, peak: 0.18 },
+] as const
+
+type WindowWithWebkitAudio = Window &
+  typeof globalThis & {
+    webkitAudioContext?: typeof AudioContext
+  }
+
+function getAudioContextConstructor(): typeof AudioContext | null {
+  if (typeof window === 'undefined') return null
+
+  const audioWindow = window as WindowWithWebkitAudio
+  return audioWindow.AudioContext ?? audioWindow.webkitAudioContext ?? null
+}
+
+export function useOrderBellAlert(activeOrderIds: string[]) {
+  const [isEnabled, setIsEnabled] = useState(true)
+  const [needsAudioUnlock, setNeedsAudioUnlock] = useState(true)
+
+  const audioContextRef = useRef<AudioContext | null>(null)
+  const previousIdsRef = useRef<Set<string> | null>(null)
+  const idsKey = activeOrderIds.join('\u0000')
+
+  const ensureAudioContext = useCallback(() => {
+    if (audioContextRef.current) return audioContextRef.current
+
+    const AudioContextClass = getAudioContextConstructor()
+    if (!AudioContextClass) return null
+
+    try {
+      audioContextRef.current = new AudioContextClass()
+    } catch {
+      return null
+    }
+
+    return audioContextRef.current
+  }, [])
+
+  const unlockAudio = useCallback(async () => {
+    const context = ensureAudioContext()
+    if (!context) return null
+
+    try {
+      if (context.state === 'suspended') {
+        await context.resume()
+      }
+    } catch {
+      // El navegador aún no permite audio; se reintentará con otra interacción.
+    }
+
+    const running = context.state === 'running'
+    setNeedsAudioUnlock(!running)
+    return running ? context : null
+  }, [ensureAudioContext])
+
+  const scheduleBell = useCallback((context: AudioContext) => {
+    const now = context.currentTime
+
+    for (const tone of BELL_TONES) {
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      const startAt = now + tone.delay
+      const endAt = startAt + tone.duration
+
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(tone.frequency, startAt)
+
+      gain.gain.setValueAtTime(0.0001, startAt)
+      gain.gain.exponentialRampToValueAtTime(tone.peak, startAt + 0.025)
+      gain.gain.exponentialRampToValueAtTime(0.0001, endAt)
+
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.start(startAt)
+      oscillator.stop(endAt + 0.05)
+    }
+  }, [])
+
+  const playBell = useCallback(async () => {
+    const context = ensureAudioContext()
+    if (!context) return
+
+    try {
+      if (context.state === 'suspended') {
+        await context.resume()
+      }
+    } catch {
+      return
+    }
+
+    if (context.state !== 'running') return
+
+    setNeedsAudioUnlock(false)
+    scheduleBell(context)
+  }, [ensureAudioContext, scheduleBell])
+
+  // Lee la preferencia guardada después de hidratar para evitar diferencias
+  // entre el HTML del servidor y el primer render del cliente.
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      try {
+        const stored = window.localStorage.getItem(BELL_STORAGE_KEY)
+        if (stored === 'true' || stored === 'false') {
+          setIsEnabled(stored === 'true')
+        }
+      } catch {
+        // localStorage puede estar bloqueado (modo privado); usamos el default.
+      }
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [])
+
+  // El AudioContext se desbloquea con la primera interacción del usuario.
+  useEffect(() => {
+    const handleInteraction = () => {
+      void unlockAudio()
+    }
+
+    const events: Array<keyof DocumentEventMap> = [
+      'pointerdown',
+      'touchstart',
+      'keydown',
+    ]
+
+    for (const eventName of events) {
+      document.addEventListener(eventName, handleInteraction, {
+        passive: true,
+        once: true,
+      })
+    }
+
+    return () => {
+      for (const eventName of events) {
+        document.removeEventListener(eventName, handleInteraction)
+      }
+    }
+  }, [unlockAudio])
+
+  // Libera el contexto de audio al salir de la vista de pedidos.
+  useEffect(() => {
+    return () => {
+      const context = audioContextRef.current
+      audioContextRef.current = null
+      if (context && context.state !== 'closed') {
+        void context.close().catch(() => {
+          // Ignoramos errores al cerrar un contexto ya inactivo.
+        })
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    const nextIds = new Set(idsKey ? idsKey.split('\u0000') : [])
+    const previousIds = previousIdsRef.current
+
+    // En el montaje inicial solo guardamos la línea base: abrir la página con
+    // pedidos ya activos no debe hacer sonar la campana.
+    if (previousIds === null) {
+      previousIdsRef.current = nextIds
+      return
+    }
+
+    let hasNewOrder = false
+    for (const id of nextIds) {
+      if (!previousIds.has(id)) {
+        hasNewOrder = true
+        break
+      }
+    }
+
+    previousIdsRef.current = nextIds
+
+    if (hasNewOrder && isEnabled) {
+      void playBell()
+    }
+  }, [idsKey, isEnabled, playBell])
+
+  const toggleSound = useCallback(() => {
+    const next = !isEnabled
+    setIsEnabled(next)
+
+    try {
+      window.localStorage.setItem(BELL_STORAGE_KEY, String(next))
+    } catch {
+      // Sin persistencia: la preferencia vive solo en esta sesión.
+    }
+
+    if (next) {
+      void unlockAudio()
+    }
+  }, [isEnabled, unlockAudio])
+
+  const playTestBell = useCallback(async () => {
+    await unlockAudio()
+    await playBell()
+  }, [playBell, unlockAudio])
+
+  return {
+    isEnabled,
+    toggleSound,
+    playTestBell,
+    needsAudioUnlock,
+  }
+}

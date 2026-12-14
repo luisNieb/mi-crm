@@ -26,7 +26,11 @@ import { assertStoreOperational } from '../subsbriptions/subscription'
 import { prisma } from '@/src/lib/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
-import { applyStockDeltaInTx } from '../inventory/stock.service'
+import {
+  applyStockDeltaInTx,
+  type StockDeductionItem,
+} from '../inventory/stock.service'
+import { notifyLowStockIfNeeded } from '../notifications/low-stock.service'
 import { sendPushToStore } from '../notifications/push.service'
 
 // Helper exclusivo de acciones de venta: dueño autenticado + tienda operativa.
@@ -77,7 +81,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
     const { store } = await assertStoreOperational(parsed.data.storeId)
     const initialStatus = getInitialOrderStatus(store, 'CATALOG')
 
-    const created = await prisma.$transaction(async (tx) => {
+    const { order: created, deductedItems } = await prisma.$transaction(async (tx) => {
       // 1. Recalcular precios y disponibilidad desde la base de datos.
       //    Nunca confiamos en precios ni totales enviados por el navegador.
       const productIds = Array.from(
@@ -166,8 +170,9 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
 
       // 5. En alimentos la comanda entra directo a cocina: reservamos los
       //    insumos desde este momento para no sobrevender.
+      let deductedItems: StockDeductionItem[] = []
       if (reservesStockOnCreate(store, 'CATALOG') && store.trackStock) {
-        await applyStockDeltaInTx(
+        deductedItems = await applyStockDeltaInTx(
           tx,
           quoted.items.map((item) => ({
             productId: item.productId,
@@ -179,7 +184,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         )
       }
 
-      return order
+      return { order, deductedItems }
     })
 
     revalidatePath('/pedidos')
@@ -203,6 +208,14 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         })
       } catch {
         // Silencioso a propósito: las notificaciones son best-effort.
+      }
+
+      if (deductedItems.length > 0) {
+        try {
+          await notifyLowStockIfNeeded(store.id, deductedItems)
+        } catch {
+          // Silencioso a propósito: las notificaciones son best-effort.
+        }
       }
     })
 
@@ -307,8 +320,9 @@ export async function createManualOrderAction(
       })
 
       // 4. Descontar existencias de las variantes si la tienda las controla.
+      let deductedItems: StockDeductionItem[] = []
       if (store.trackStock) {
-        await applyStockDeltaInTx(
+        deductedItems = await applyStockDeltaInTx(
           tx,
           quoted.items.map((item) => ({
             productId: item.productId,
@@ -320,7 +334,7 @@ export async function createManualOrderAction(
         )
       }
 
-      return { created, now, pricing: quoted.pricing }
+      return { created, now, pricing: quoted.pricing, deductedItems }
     })
 
     revalidatePath('/pedidos')
@@ -328,6 +342,16 @@ export async function createManualOrderAction(
     revalidatePath('/dashboard')
     revalidatePath('/inventario')
     revalidatePath(`/${store.slug}`)
+
+    if (result.deductedItems.length > 0) {
+      after(async () => {
+        try {
+          await notifyLowStockIfNeeded(store.id, result.deductedItems)
+        } catch {
+          // Silencioso a propósito: las notificaciones son best-effort.
+        }
+      })
+    }
 
     return {
       success: true,
