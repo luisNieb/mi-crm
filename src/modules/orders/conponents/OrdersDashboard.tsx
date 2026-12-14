@@ -381,6 +381,11 @@ export function OrdersDashboard({
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">
                         {order.isWholesale ? 'Mayoreo' : 'Menudeo'}
                       </span>
+                      {order.fulfillmentType === 'DELIVERY' && (
+                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                          🛵 A domicilio
+                        </span>
+                      )}
                     </div>
 
                     {order.customerStats && order.customerStats.totalOrders > 1 && (
@@ -436,6 +441,42 @@ export function OrdersDashboard({
                     🎟️ Cupón {order.couponCode ?? 'aplicado'} · Descuento -$
                     {(order.discountAmount ?? 0).toLocaleString('es-MX')}
                   </p>
+                )}
+
+                {order.fulfillmentType === 'DELIVERY' && (
+                  <div className="rounded-lg border border-indigo-100 bg-indigo-50/70 px-2.5 py-2 text-[11px] text-indigo-900">
+                    <p className="font-bold">
+                      🛵 Datos de entrega a domicilio
+                    </p>
+                    <div className="mt-1 flex flex-col gap-0.5">
+                      <p>
+                        <strong>Recibe:</strong>{' '}
+                        {order.deliveryRecipient || '—'}
+                      </p>
+                      <p>
+                        <strong>Teléfono:</strong>{' '}
+                        {order.deliveryPhone || '—'}
+                      </p>
+                      <p>
+                        <strong>Dirección:</strong>{' '}
+                        {[order.deliveryStreet, order.deliveryCity]
+                          .filter(Boolean)
+                          .join(', ') || '—'}
+                      </p>
+                      {order.deliveryReferences && (
+                        <p>
+                          <strong>Referencias:</strong>{' '}
+                          {order.deliveryReferences}
+                        </p>
+                      )}
+                      {(order.deliveryFee ?? 0) > 0 && (
+                        <p>
+                          <strong>Envío:</strong> $
+                          {(order.deliveryFee ?? 0).toLocaleString('es-MX')}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 )}
 
                 {/* Acciones según estado */}

@@ -79,6 +79,8 @@ export default async function ConfiguracionPage() {
           trackStock: store.trackStock,
           businessHours: store.businessHours,
           acceptOrdersWhenClosed: store.acceptOrdersWhenClosed,
+          hasDelivery: store.hasDelivery,
+          deliveryFee: store.deliveryFee,
         }}
         cloudBanners={cloudBanners}
         initialCoupons={coupons.map((coupon) => ({

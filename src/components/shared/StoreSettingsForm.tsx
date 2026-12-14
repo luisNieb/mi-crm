@@ -166,6 +166,124 @@ export function StoreSettingsForm({
             value={s.shippingInfo}
             onChange={(e) => s.setShippingInfo(e.target.value)}
           />
+
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold text-gray-900">
+                  Servicio a domicilio
+                </p>
+                <p className="mt-0.5 text-[11px] text-gray-500">
+                  Permite que tus clientes elijan envío a domicilio en el
+                  catálogo público.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={s.hasDelivery}
+                aria-label="Servicio a domicilio"
+                onClick={() => s.setHasDelivery(!s.hasDelivery)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  s.hasDelivery ? 'bg-gray-900' : 'bg-gray-200'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    s.hasDelivery ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {s.hasDelivery && (
+              <div className="mt-3">
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="delivery-fee"
+                    className="text-sm font-medium text-gray-700"
+                  >
+                    Costo de envío fijo ($)
+                  </label>
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                      s.isDeliveryDirty
+                        ? 'text-amber-600'
+                        : 'text-emerald-600'
+                    }`}
+                  >
+                    {s.isDeliveryDirty
+                      ? 'Cambios sin guardar'
+                      : '✓ Guardado'}
+                  </span>
+                </div>
+
+                <div className="flex items-start gap-2">
+                  <input
+                    id="delivery-fee"
+                    type="text"
+                    inputMode="decimal"
+                    value={s.deliveryFee}
+                    onChange={(e) => s.setDeliveryFee(e.target.value)}
+                    onBlur={s.handleDeliveryFeeBlur}
+                    placeholder="0"
+                    aria-label="Costo de envío fijo"
+                    className={`h-11 min-w-0 flex-1 rounded-xl border bg-white px-3.5 text-base text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 transition-shadow ${
+                      s.deliverySaveError
+                        ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
+                        : 'border-gray-300 focus:border-gray-900 focus:ring-gray-200'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void s.saveDeliverySettings()}
+                    disabled={!s.isDeliveryDirty || s.isSavingDelivery}
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gray-900 px-4 text-xs font-bold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  >
+                    {s.isSavingDelivery ? (
+                      <>
+                        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/60 border-t-transparent" />
+                        Guardando...
+                      </>
+                    ) : (
+                      'Guardar'
+                    )}
+                  </button>
+                </div>
+
+                {s.deliverySaveError ? (
+                  <p className="mt-1 text-xs font-medium text-red-600">
+                    {s.deliverySaveError}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-gray-500">
+                    $0 = envío gratis o a coordinar
+                  </p>
+                )}
+              </div>
+            )}
+
+            {!s.hasDelivery && s.isDeliveryDirty && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
+                <span>Cambios sin guardar</span>
+                <button
+                  type="button"
+                  onClick={() => void s.saveDeliverySettings()}
+                  disabled={s.isSavingDelivery}
+                  className="rounded-lg bg-gray-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-gray-800 disabled:opacity-50 cursor-pointer"
+                >
+                  {s.isSavingDelivery ? 'Guardando...' : 'Guardar'}
+                </button>
+              </div>
+            )}
+
+            {!s.hasDelivery && s.deliverySaveError && (
+              <p className="mt-1 text-xs font-medium text-red-600">
+                {s.deliverySaveError}
+              </p>
+            )}
+          </div>
         </section>
 
         <SocialLinksCard

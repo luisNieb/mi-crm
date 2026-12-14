@@ -63,6 +63,8 @@ export async function assertStoreOperational(storeId: string) {
       trackStock: true,
       businessHours: true,
       acceptOrdersWhenClosed: true,
+      hasDelivery: true,
+      deliveryFee: true,
       businessType: true,
       wholesaleRuleType: true,
       wholesaleMinPieces: true,

@@ -22,6 +22,8 @@ interface PublicCatalogClientProps {
   trackStock: boolean
   products: PublicProduct[]
   schedule: StoreScheduleStatus
+  hasDelivery: boolean
+  deliveryFee: number
 }
 
 export function PublicCatalogClient({
@@ -32,6 +34,8 @@ export function PublicCatalogClient({
   trackStock,
   products,
   schedule,
+  hasDelivery,
+  deliveryFee,
 }: PublicCatalogClientProps) {
   const [detail, setDetail] = useState<{
     product: PublicProduct
@@ -53,6 +57,8 @@ export function PublicCatalogClient({
     products,
     storeSlug,
     subtotal: cart.summary.finalTotal,
+    hasDelivery,
+    deliveryFee,
   })
 
   const opt1 = resolvedConfig.option1Label || 'Color'
@@ -60,7 +66,7 @@ export function PublicCatalogClient({
 
   const handleClearOrder = () => {
     cart.clearCart()
-    catalog.removeCoupon()
+    catalog.resetCheckout()
   }
 
   return (
@@ -180,6 +186,22 @@ export function PublicCatalogClient({
         isApplyingCoupon={catalog.isApplyingCoupon}
         onApplyCoupon={() => void catalog.applyCoupon()}
         onRemoveCoupon={catalog.removeCoupon}
+        hasDelivery={hasDelivery}
+        fulfillmentType={catalog.fulfillmentType}
+        onFulfillmentTypeChange={catalog.setFulfillmentType}
+        deliveryFeeAmount={catalog.deliveryFeeAmount}
+        deliveryRecipient={catalog.deliveryRecipient}
+        onDeliveryRecipientChange={catalog.setDeliveryRecipient}
+        deliveryPhone={catalog.deliveryPhone}
+        onDeliveryPhoneChange={catalog.setDeliveryPhone}
+        streetName={catalog.streetName}
+        onStreetNameChange={catalog.setStreetName}
+        exteriorNumber={catalog.exteriorNumber}
+        onExteriorNumberChange={catalog.setExteriorNumber}
+        deliveryCity={catalog.deliveryCity}
+        onDeliveryCityChange={catalog.setDeliveryCity}
+        deliveryReferences={catalog.deliveryReferences}
+        onDeliveryReferencesChange={catalog.setDeliveryReferences}
         onOpen={() => cart.setIsOpen(true)}
         onClose={() => cart.setIsOpen(false)}
         onUpdateQuantity={cart.updateQuantity}

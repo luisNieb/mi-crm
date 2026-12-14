@@ -8,6 +8,13 @@ export interface SerializedOrder extends EditableOrder {
   paymentMethod?: PaymentMethod
   couponCode?: string | null
   discountAmount?: number
+  fulfillmentType?: 'PICKUP' | 'DELIVERY'
+  deliveryRecipient?: string | null
+  deliveryPhone?: string | null
+  deliveryStreet?: string | null
+  deliveryCity?: string | null
+  deliveryReferences?: string | null
+  deliveryFee?: number
   createdAt: string
   confirmedAt: string | null
   /** Momento del último cambio (incluye la cancelación). */

@@ -135,6 +135,11 @@ function OrderCard({
             <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">
               {order.isWholesale ? 'Mayoreo' : 'Menudeo'}
             </span>
+            {order.fulfillmentType === 'DELIVERY' && (
+              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                🛵 A domicilio
+              </span>
+            )}
           </div>
 
           <p className="mt-1 text-[11px] text-gray-500">
@@ -202,6 +207,36 @@ function OrderCard({
           🎟️ Cupón {order.couponCode ?? 'aplicado'} · Descuento -$
           {money(order.discountAmount ?? 0)}
         </p>
+      )}
+
+      {order.fulfillmentType === 'DELIVERY' && (
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2.5 text-[11px] text-indigo-900">
+          <p className="font-bold">🛵 Datos de entrega a domicilio</p>
+          <div className="mt-1 flex flex-col gap-0.5">
+            <p>
+              <strong>Recibe:</strong> {order.deliveryRecipient || '—'}
+            </p>
+            <p>
+              <strong>Teléfono:</strong> {order.deliveryPhone || '—'}
+            </p>
+            <p>
+              <strong>Dirección:</strong>{' '}
+              {[order.deliveryStreet, order.deliveryCity]
+                .filter(Boolean)
+                .join(', ') || '—'}
+            </p>
+            {order.deliveryReferences && (
+              <p>
+                <strong>Referencias:</strong> {order.deliveryReferences}
+              </p>
+            )}
+            {(order.deliveryFee ?? 0) > 0 && (
+              <p>
+                <strong>Envío:</strong> ${money(order.deliveryFee ?? 0)}
+              </p>
+            )}
+          </div>
+        </div>
       )}
 
       {mode === 'PREPARING' && (

@@ -284,6 +284,8 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
           trackStock={store.trackStock}
           products={serializedProducts}
           schedule={schedule}
+          hasDelivery={store.hasDelivery}
+          deliveryFee={store.deliveryFee}
         />
       </main>
     </div>

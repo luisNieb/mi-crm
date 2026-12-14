@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DeliveryDetailsSchema } from './delivery.schema'
 
 export const OrderItemInputSchema = z.object({
   productId: z.string().nullable().optional(),
@@ -9,7 +10,7 @@ export const OrderItemInputSchema = z.object({
   unitPrice: z.number().nonnegative('El precio no puede ser negativo'),
 })
 
-export const CreatePendingOrderSchema = z.object({
+const PendingOrderBaseSchema = z.object({
   storeId: z.string().min(1),
   customerName: z
     .string()
@@ -23,6 +24,10 @@ export const CreatePendingOrderSchema = z.object({
   notes: z.string().trim().max(300).nullable().optional(),
   items: z.array(OrderItemInputSchema).min(1, 'El carrito está vacío'),
 })
+
+export const CreatePendingOrderSchema = PendingOrderBaseSchema.and(
+  DeliveryDetailsSchema
+)
 
 export const UpdateOrderDetailsSchema = z.object({
   orderId: z.string().min(1),

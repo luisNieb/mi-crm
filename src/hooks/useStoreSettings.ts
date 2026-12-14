@@ -1,9 +1,12 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { BusinessType, WholesaleRuleType } from '../generated/prisma'
 import { uploadProductPhoto } from '../lib/cloudinary-upload'
-import { updateStoreSettingsAction } from '../app/actions/store.actions'
+import {
+  updateDeliverySettingsAction,
+  updateStoreSettingsAction,
+} from '../app/actions/store.actions'
 import { getBusinessPreset } from '../config/business-presets'
 import {
   normalizeWeeklyBusinessHours,
@@ -12,6 +15,46 @@ import {
   type BusinessHoursDayKey,
   type WeeklyBusinessHours,
 } from '../modules/storefront/business-hours'
+
+/**
+ * Normaliza lo capturado en el costo de envío:
+ * - elimina ceros a la izquierda ("020" -> "20", "00" -> "0"),
+ * - conserva "0" cuando el valor es cero,
+ * - permite decimales con punto y un estado vacío mientras se edita.
+ */
+export function normalizeDeliveryFeeInput(raw: string): string {
+  const negative = raw.trim().startsWith('-')
+  const cleaned = raw.replace(',', '.').replace(/[^\d.]/g, '')
+  if (!cleaned) return negative ? '-' : ''
+
+  const [integerRaw, ...decimalParts] = cleaned.split('.')
+  const hasDecimalPoint = cleaned.includes('.')
+  const integerDigits = (integerRaw ?? '').replace(/\D/g, '')
+  const integerPart = integerDigits.replace(/^0+(?=\d)/, '')
+
+  let normalized: string
+  if (!hasDecimalPoint) {
+    normalized = integerPart
+  } else {
+    const decimalDigits = (decimalParts[0] ?? '').replace(/\D/g, '')
+    normalized = `${integerPart || '0'}.${decimalDigits}`
+  }
+
+  if (!normalized) return negative ? '-' : ''
+  return negative ? `-${normalized}` : normalized
+}
+
+function finalizeDeliveryFeeInput(raw: string): string {
+  const normalized = normalizeDeliveryFeeInput(raw).replace(/\.$/, '')
+  return normalized === '' || normalized === '-' ? '0' : normalized
+}
+
+function parseDeliveryFee(value: string): number | null {
+  const trimmed = value.trim()
+  if (!trimmed || trimmed === '-') return null
+  const parsed = Number(trimmed)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+}
 
 export interface StoreSettingsInitialData {
   name: string
@@ -39,6 +82,8 @@ export interface StoreSettingsInitialData {
   trackStock: boolean
   businessHours?: unknown | null
   acceptOrdersWhenClosed?: boolean
+  hasDelivery?: boolean
+  deliveryFee?: number
 }
 
 export function useStoreSettings(initial: StoreSettingsInitialData) {
@@ -95,11 +140,109 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
   const [acceptOrdersWhenClosed, setAcceptOrdersWhenClosed] = useState(
     initial.acceptOrdersWhenClosed ?? true
   )
+  const initialDeliveryFee =
+    typeof initial.deliveryFee === 'number' &&
+    Number.isFinite(initial.deliveryFee)
+      ? initial.deliveryFee
+      : 0
+  const [hasDelivery, setHasDeliveryState] = useState(
+    initial.hasDelivery ?? false
+  )
+  const [deliveryFee, setDeliveryFeeState] = useState(
+    String(initialDeliveryFee)
+  )
+  const [savedHasDelivery, setSavedHasDelivery] = useState(
+    initial.hasDelivery ?? false
+  )
+  const [savedDeliveryFee, setSavedDeliveryFee] = useState(initialDeliveryFee)
+  const [isSavingDelivery, setIsSavingDelivery] = useState(false)
+  const [deliverySaveError, setDeliverySaveError] = useState<string | null>(
+    null
+  )
+  const deliverySavingRef = useRef(false)
 
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [savedSuccess, setSavedSuccess] = useState(false)
   const [isPending, startTransition] = useTransition()
+
+  const parsedDeliveryFee = parseDeliveryFee(deliveryFee)
+  const effectiveDeliveryFee =
+    deliveryFee.trim() === '' ? 0 : parsedDeliveryFee
+  const isDeliveryFeeValid =
+    effectiveDeliveryFee !== null && effectiveDeliveryFee >= 0
+  const isDeliveryDirty =
+    hasDelivery !== savedHasDelivery ||
+    !isDeliveryFeeValid ||
+    effectiveDeliveryFee !== savedDeliveryFee
+
+  const setHasDelivery = (next: boolean) => {
+    setHasDeliveryState(next)
+    setDeliverySaveError(null)
+  }
+
+  const handleDeliveryFeeChange = (raw: string) => {
+    setDeliveryFeeState(normalizeDeliveryFeeInput(raw))
+    setDeliverySaveError(null)
+  }
+
+  const persistDeliverySettings = async (
+    nextHasDelivery: boolean,
+    nextFee: number
+  ) => {
+    if (deliverySavingRef.current) return
+    deliverySavingRef.current = true
+    setIsSavingDelivery(true)
+    setDeliverySaveError(null)
+
+    try {
+      const result = await updateDeliverySettingsAction({
+        hasDelivery: nextHasDelivery,
+        deliveryFee: nextFee,
+      })
+
+      if (result?.error) {
+        setDeliverySaveError(result.error)
+        return
+      }
+
+      setSavedHasDelivery(nextHasDelivery)
+      setSavedDeliveryFee(nextFee)
+      setDeliveryFeeState(String(nextFee))
+    } catch {
+      setDeliverySaveError(
+        'No se pudo guardar el costo de envío. Revisa tu conexión.'
+      )
+    } finally {
+      deliverySavingRef.current = false
+      setIsSavingDelivery(false)
+    }
+  }
+
+  const saveDeliverySettings = async () => {
+    if (deliverySavingRef.current) return
+
+    const finalized = finalizeDeliveryFeeInput(deliveryFee)
+    setDeliveryFeeState(finalized)
+    const numericFee = parseDeliveryFee(finalized)
+
+    if (numericFee === null || numericFee < 0) {
+      setDeliverySaveError(
+        'Ingresa un costo de envío válido (0 o mayor).'
+      )
+      return
+    }
+
+    if (hasDelivery === savedHasDelivery && numericFee === savedDeliveryFee) {
+      return
+    }
+
+    await persistDeliverySettings(hasDelivery, numericFee)
+  }
+
+  const handleDeliveryFeeBlur = () => {
+    void saveDeliverySettings()
+  }
 
   const handleBusinessTypeChange = (nextType: BusinessType) => {
     setBusinessType(nextType)
@@ -154,6 +297,13 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setError(null)
     setSavedSuccess(false)
 
+    const finalizedDeliveryFee = finalizeDeliveryFeeInput(deliveryFee)
+    const numericDeliveryFee = parseDeliveryFee(finalizedDeliveryFee)
+    if (numericDeliveryFee === null || numericDeliveryFee < 0) {
+      setError('El costo de envío debe ser un número mayor o igual a 0.')
+      return
+    }
+
     startTransition(async () => {
       const result = await updateStoreSettingsAction({
         name,
@@ -179,6 +329,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         trackStock,
         businessHours: businessHoursEnabled ? businessHours : null,
         acceptOrdersWhenClosed,
+        hasDelivery,
+        deliveryFee: numericDeliveryFee,
       })
 
       if (result?.error) {
@@ -186,6 +338,10 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         return
       }
 
+      setSavedHasDelivery(hasDelivery)
+      setSavedDeliveryFee(numericDeliveryFee)
+      setDeliveryFeeState(finalizedDeliveryFee)
+      setDeliverySaveError(null)
       setSavedSuccess(true)
       setTimeout(() => setSavedSuccess(false), 3000)
     })
@@ -245,5 +401,14 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     copyMondayToAllDays,
     acceptOrdersWhenClosed,
     setAcceptOrdersWhenClosed,
+    hasDelivery,
+    setHasDelivery,
+    deliveryFee,
+    setDeliveryFee: handleDeliveryFeeChange,
+    handleDeliveryFeeBlur,
+    saveDeliverySettings,
+    isDeliveryDirty,
+    isSavingDelivery,
+    deliverySaveError,
   }
 }

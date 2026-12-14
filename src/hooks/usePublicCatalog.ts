@@ -6,12 +6,15 @@ import type { PublicProduct } from '@/src/components/shared/PublicProductCard'
 import { validateCouponForCartAction } from '@/src/modules/coupons/coupon.actions'
 import { validateAndCalculateCoupon } from '@/src/modules/coupons/coupon.calculations'
 import type { CouponSnapshot } from '@/src/modules/coupons/coupon.types'
+import type { FulfillmentType } from '@/src/modules/orders/delivery.schema'
 
 interface UsePublicCatalogOptions {
   products: PublicProduct[]
   storeSlug: string
   /** Total del carrito antes de cupón (ya con precios de mayoreo aplicados). */
   subtotal: number
+  hasDelivery: boolean
+  deliveryFee: number
 }
 
 interface AppliedCouponState {
@@ -23,6 +26,8 @@ export function usePublicCatalog({
   products,
   storeSlug,
   subtotal,
+  hasDelivery,
+  deliveryFee,
 }: UsePublicCatalogOptions) {
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL')
@@ -32,6 +37,15 @@ export function usePublicCatalog({
     useState<AppliedCouponState | null>(null)
   const [couponError, setCouponError] = useState<string | null>(null)
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false)
+
+  const [fulfillmentType, setFulfillmentTypeState] =
+    useState<FulfillmentType>('PICKUP')
+  const [deliveryRecipient, setDeliveryRecipient] = useState('')
+  const [deliveryPhone, setDeliveryPhone] = useState('')
+  const [streetName, setStreetName] = useState('')
+  const [exteriorNumber, setExteriorNumber] = useState('')
+  const [deliveryCity, setDeliveryCity] = useState('')
+  const [deliveryReferences, setDeliveryReferences] = useState('')
 
   const categories = useMemo(() => {
     const unique = new Set<string>()
@@ -70,7 +84,17 @@ export function usePublicCatalog({
     couponCalculation && couponCalculation.valid
       ? couponCalculation.discountAmount
       : 0
-  const total = Math.max(0, subtotal - discountAmount)
+  const effectiveFulfillmentType: FulfillmentType = hasDelivery
+    ? fulfillmentType
+    : 'PICKUP'
+  const deliveryFeeAmount =
+    effectiveFulfillmentType === 'DELIVERY'
+      ? Math.max(0, Number.isFinite(deliveryFee) ? deliveryFee : 0)
+      : 0
+  const productsTotal = Math.max(0, subtotal - discountAmount)
+  const total =
+    Math.round((productsTotal + deliveryFeeAmount + Number.EPSILON) * 100) /
+    100
   const appliedCouponCode = appliedCoupon?.code ?? null
   const effectiveCouponError =
     couponError ??
@@ -123,6 +147,27 @@ export function usePublicCatalog({
     setCouponError(null)
   }, [])
 
+  const setFulfillmentType = useCallback(
+    (value: FulfillmentType) => {
+      if (value === 'DELIVERY' && !hasDelivery) return
+      setFulfillmentTypeState(value)
+    },
+    [hasDelivery]
+  )
+
+  const resetCheckout = useCallback(() => {
+    setAppliedCoupon(null)
+    setCouponError(null)
+    setCouponInputState('')
+    setFulfillmentTypeState('PICKUP')
+    setDeliveryRecipient('')
+    setDeliveryPhone('')
+    setStreetName('')
+    setExteriorNumber('')
+    setDeliveryCity('')
+    setDeliveryReferences('')
+  }, [])
+
   return {
     search,
     setSearch,
@@ -139,5 +184,21 @@ export function usePublicCatalog({
     total,
     applyCoupon,
     removeCoupon,
+    fulfillmentType: effectiveFulfillmentType,
+    setFulfillmentType,
+    deliveryRecipient,
+    setDeliveryRecipient,
+    deliveryPhone,
+    setDeliveryPhone,
+    streetName,
+    setStreetName,
+    exteriorNumber,
+    setExteriorNumber,
+    deliveryCity,
+    setDeliveryCity,
+    deliveryReferences,
+    setDeliveryReferences,
+    deliveryFeeAmount,
+    resetCheckout,
   }
 }

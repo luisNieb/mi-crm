@@ -73,6 +73,11 @@ enum DiscountType {
   FIXED
 }
 
+enum FulfillmentType {
+  PICKUP
+  DELIVERY
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -142,6 +147,8 @@ model Store {
   trackStock         Boolean            @default(false)
   businessHours      Json?
   acceptOrdersWhenClosed Boolean        @default(true)
+  hasDelivery        Boolean            @default(false)
+  deliveryFee        Float              @default(0)
   ownerId            String             @unique
   owner              User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   products           Product[]
@@ -191,6 +198,13 @@ model Order {
   totalAmount   Decimal       @db.Decimal(10, 2)
   couponCode    String?
   discountAmount Float        @default(0)
+  fulfillmentType      FulfillmentType @default(PICKUP)
+  deliveryRecipient    String?
+  deliveryPhone        String?
+  deliveryStreet       String?
+  deliveryCity         String?
+  deliveryReferences   String?
+  deliveryFee          Float            @default(0)
   notes         String?
   items         OrderItem[]
   // Fecha/hora en que la orden pasa a COMPLETED (venta realizada).

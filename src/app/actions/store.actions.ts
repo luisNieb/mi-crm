@@ -56,6 +56,12 @@ const UpdateStoreSettingsSchema = z.object({
   trackStock: z.boolean().optional(),
   businessHours: z.unknown().optional().nullable(),
   acceptOrdersWhenClosed: z.boolean().optional(),
+  hasDelivery: z.boolean().optional(),
+  deliveryFee: z
+    .number()
+    .finite('El costo de envío no es válido.')
+    .min(0, 'El costo de envío no puede ser negativo.')
+    .optional(),
 })
 
 export async function updateStoreSettingsAction(
@@ -109,6 +115,8 @@ export async function updateStoreSettingsAction(
         ? (parsedBusinessHours as unknown as Prisma.InputJsonValue)
         : Prisma.DbNull,
       acceptOrdersWhenClosed: data.acceptOrdersWhenClosed ?? true,
+      hasDelivery: data.hasDelivery ?? false,
+      deliveryFee: data.deliveryFee ?? 0,
     },
   })
 
@@ -117,6 +125,56 @@ export async function updateStoreSettingsAction(
   revalidatePath(`/${updated.slug}`)
 
   return { success: true }
+}
+
+const UpdateDeliverySettingsSchema = z.object({
+  hasDelivery: z.boolean(),
+  deliveryFee: z
+    .number()
+    .finite('El costo de envío no es válido.')
+    .min(0, 'El costo de envío no puede ser negativo.'),
+})
+
+/**
+ * Guardado rápido únicamente del bloque de servicio a domicilio, sin tocar
+ * el resto de los ajustes que el usuario tenga en edición.
+ */
+export async function updateDeliverySettingsAction(input: {
+  hasDelivery: boolean
+  deliveryFee: number
+}) {
+  try {
+    const user = await getCurrentUser()
+    if (!user || !user.store) {
+      return { error: 'No autorizado' }
+    }
+
+    const parsed = UpdateDeliverySettingsSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0].message }
+    }
+
+    const updated = await prisma.store.update({
+      where: { id: user.store.id },
+      data: {
+        hasDelivery: parsed.data.hasDelivery,
+        deliveryFee: parsed.data.deliveryFee,
+      },
+      select: { slug: true },
+    })
+
+    revalidatePath('/configuracion')
+    revalidatePath(`/${updated.slug}`)
+
+    return { success: true }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar la configuración de envío.',
+    }
+  }
 }
 
 /**

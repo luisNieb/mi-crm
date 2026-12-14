@@ -36,6 +36,7 @@ import { notifyLowStockIfNeeded } from '../notifications/low-stock.service'
 import { sendPushToStore } from '../notifications/push.service'
 import { evaluateStoreSchedule } from '../storefront/business-hours'
 import { validateAndCalculateCoupon } from '../coupons/coupon.calculations'
+import { formatDeliveryStreet } from './delivery.schema'
 
 // Helper exclusivo de acciones de venta: dueño autenticado + tienda operativa.
 async function getAuthorizedStore() {
@@ -96,6 +97,45 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
     }
 
     const initialStatus = getInitialOrderStatus(store, 'CATALOG')
+    const requestedFulfillment = parsed.data.fulfillmentType ?? 'PICKUP'
+
+    if (requestedFulfillment === 'DELIVERY' && !store.hasDelivery) {
+      return {
+        error:
+          'Esta tienda no tiene servicio a domicilio disponible en este momento.',
+      }
+    }
+
+    const deliveryFeeAmount =
+      requestedFulfillment === 'DELIVERY'
+        ? Math.max(0, Number(store.deliveryFee) || 0)
+        : 0
+    const deliveryRecipient =
+      requestedFulfillment === 'DELIVERY'
+        ? parsed.data.deliveryRecipient?.trim() || null
+        : null
+    const deliveryPhone =
+      requestedFulfillment === 'DELIVERY'
+        ? parsed.data.deliveryPhone?.trim() || null
+        : null
+    const deliveryStreet =
+      requestedFulfillment === 'DELIVERY'
+        ? parsed.data.streetName?.trim() &&
+          parsed.data.exteriorNumber?.trim()
+          ? formatDeliveryStreet(
+              parsed.data.streetName,
+              parsed.data.exteriorNumber
+            )
+          : parsed.data.deliveryStreet?.trim() || null
+        : null
+    const deliveryCity =
+      requestedFulfillment === 'DELIVERY'
+        ? parsed.data.deliveryCity?.trim() || null
+        : null
+    const deliveryReferences =
+      requestedFulfillment === 'DELIVERY'
+        ? parsed.data.deliveryReferences?.trim() || null
+        : null
 
     const { order: created, deductedItems } = await prisma.$transaction(async (tx) => {
       // 1. Recalcular precios y disponibilidad desde la base de datos.
@@ -178,6 +218,11 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         finalTotal = couponValidation.finalTotal
       }
 
+      // El cupón se aplicó solo sobre productos; el envío se suma al final.
+      finalTotal =
+        Math.round((finalTotal + deliveryFeeAmount + Number.EPSILON) * 100) /
+        100
+
       // 2. Calcular folio consecutivo de la tienda
       const lastOrder = await tx.order.findFirst({
         where: { storeId: store.id },
@@ -219,6 +264,13 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           totalAmount: finalTotal,
           couponCode,
           discountAmount,
+          fulfillmentType: requestedFulfillment,
+          deliveryRecipient,
+          deliveryPhone,
+          deliveryStreet,
+          deliveryCity,
+          deliveryReferences,
+          deliveryFee: deliveryFeeAmount,
           notes: parsed.data.notes ?? null,
           items: {
             create: quoted.items,
@@ -231,6 +283,8 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           totalAmount: true,
           couponCode: true,
           discountAmount: true,
+          fulfillmentType: true,
+          deliveryFee: true,
         },
       })
 
@@ -291,6 +345,8 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
       totalAmount: Number(created.totalAmount),
       couponCode: created.couponCode,
       discountAmount: created.discountAmount,
+      fulfillmentType: created.fulfillmentType,
+      deliveryFee: created.deliveryFee,
     }
   } catch (err) {
     return {

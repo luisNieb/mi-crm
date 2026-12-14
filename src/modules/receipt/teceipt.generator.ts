@@ -21,6 +21,13 @@ export interface ReceiptOrderData {
   totalAmount: number
   couponCode?: string | null
   discountAmount?: number
+  fulfillmentType?: 'PICKUP' | 'DELIVERY'
+  deliveryRecipient?: string | null
+  deliveryPhone?: string | null
+  deliveryStreet?: string | null
+  deliveryCity?: string | null
+  deliveryReferences?: string | null
+  deliveryFee?: number
   notes?: string | null
   confirmedAt: string | null
   createdAt: string
@@ -58,6 +65,25 @@ function wrapText(
   return lines
 }
 
+/** Ajuste simple de texto para calcular alturas antes de dibujar en canvas. */
+function wrapPlainText(text: string, maxChars: number): string[] {
+  const words = text.trim().split(/\s+/)
+  const lines: string[] = []
+  let currentLine = ''
+
+  for (const word of words) {
+    const testLine = currentLine ? `${currentLine} ${word}` : word
+    if (testLine.length > maxChars && currentLine) {
+      lines.push(currentLine)
+      currentLine = word
+    } else {
+      currentLine = testLine
+    }
+  }
+  if (currentLine) lines.push(currentLine)
+  return lines.length > 0 ? lines : ['']
+}
+
 /**
  * Genera una Nota de Remisión en PNG de alta nitidez (2x) lista para descargar o compartir por WhatsApp.
  */
@@ -88,14 +114,79 @@ export async function generateReceiptPngBlob(
   const rowHeight = 58
   const itemsBlockHeight = Math.max(1, order.items.length) * rowHeight + 48
   const notesHeight = order.notes ? 72 : 0
+
   const discountAmount = order.discountAmount ?? 0
-  const discountHeight = discountAmount > 0 ? 54 : 0
+  const deliveryFee = order.deliveryFee ?? 0
+  const isDelivery = order.fulfillmentType === 'DELIVERY'
+
+  const deliveryRawLines: string[] = []
+  if (isDelivery) {
+    deliveryRawLines.push(
+      `Recibe: ${order.deliveryRecipient || '—'} · Tel: ${
+        order.deliveryPhone || '—'
+      }`
+    )
+    deliveryRawLines.push(
+      `Dirección: ${
+        [order.deliveryStreet, order.deliveryCity]
+          .filter(Boolean)
+          .join(', ') || '—'
+      }`
+    )
+    if (order.deliveryReferences) {
+      deliveryRawLines.push(`Referencias: ${order.deliveryReferences}`)
+    }
+  }
+  const deliveryLines = deliveryRawLines.flatMap((line) =>
+    wrapPlainText(line, 74)
+  )
+  const deliveryBoxHeight = isDelivery
+    ? 44 + deliveryLines.length * 21
+    : 0
+  const deliveryBlockHeight = isDelivery ? deliveryBoxHeight + 14 : 0
+
+  const breakdownRows: Array<{
+    label: string
+    value: string
+    valueColor: string
+  }> = []
+  if (discountAmount > 0 || deliveryFee > 0) {
+    const productsSubtotal = Math.max(
+      0,
+      order.totalAmount - deliveryFee + discountAmount
+    )
+    breakdownRows.push({
+      label: 'Subtotal productos',
+      value: `$${productsSubtotal.toLocaleString('es-MX')} MXN`,
+      valueColor: '#111827',
+    })
+    if (discountAmount > 0) {
+      breakdownRows.push({
+        label: `Cupón ${order.couponCode ?? 'aplicado'}`,
+        value: `-$${discountAmount.toLocaleString('es-MX')} MXN`,
+        valueColor: '#047857',
+      })
+    }
+    if (deliveryFee > 0) {
+      breakdownRows.push({
+        label: 'Envío a domicilio',
+        value: `+$${deliveryFee.toLocaleString('es-MX')} MXN`,
+        valueColor: '#111827',
+      })
+    }
+  }
+  const breakdownBoxHeight =
+    breakdownRows.length > 0 ? 20 + breakdownRows.length * 26 : 0
+  const breakdownHeight =
+    breakdownRows.length > 0 ? breakdownBoxHeight + 14 : 0
+
   const footerHeight = 165
   const height =
     baseHeaderHeight +
     itemsBlockHeight +
     notesHeight +
-    discountHeight +
+    deliveryBlockHeight +
+    breakdownHeight +
     footerHeight
 
   const scale = 2
@@ -277,32 +368,49 @@ export async function generateReceiptPngBlob(
     y += 68
   }
 
-  // Cupón aplicado
-  if (discountAmount > 0) {
-    const subtotal = order.totalAmount + discountAmount
-    ctx.fillStyle = '#ECFDF5'
+  // Datos de entrega a domicilio
+  if (isDelivery) {
+    ctx.fillStyle = '#EEF2FF'
     ctx.beginPath()
-    ctx.roundRect(padding, y, contentWidth, 42, 10)
+    ctx.roundRect(padding, y, contentWidth, deliveryBoxHeight, 12)
     ctx.fill()
 
-    ctx.fillStyle = '#065F46'
-    ctx.font = '700 13px system-ui, -apple-system, sans-serif'
-    ctx.fillText(
-      `Subtotal: $${subtotal.toLocaleString('es-MX')} MXN`,
-      padding + 14,
-      y + 26
-    )
+    ctx.fillStyle = '#3730A3'
+    ctx.font = '800 12px system-ui, -apple-system, sans-serif'
+    ctx.fillText('ENTREGA A DOMICILIO', padding + 14, y + 24)
 
-    ctx.textAlign = 'right'
-    ctx.fillText(
-      `Cupón ${order.couponCode ?? 'aplicado'}: -$${discountAmount.toLocaleString(
-        'es-MX'
-      )} MXN`,
-      width - padding - 14,
-      y + 26
-    )
+    ctx.fillStyle = '#1E1B4B'
+    ctx.font = '600 13px system-ui, -apple-system, sans-serif'
+    let lineY = y + 46
+    for (const line of deliveryLines) {
+      ctx.fillText(line, padding + 14, lineY)
+      lineY += 21
+    }
+    y += deliveryBlockHeight
+  }
+
+  // Desglose de subtotal, cupón y envío
+  if (breakdownRows.length > 0) {
+    ctx.fillStyle = '#F3F4F6'
+    ctx.beginPath()
+    ctx.roundRect(padding, y, contentWidth, breakdownBoxHeight, 10)
+    ctx.fill()
+
+    let rowY = y + 25
+    for (const row of breakdownRows) {
+      ctx.textAlign = 'left'
+      ctx.fillStyle = '#4B5563'
+      ctx.font = '600 13px system-ui, -apple-system, sans-serif'
+      ctx.fillText(row.label, padding + 14, rowY)
+
+      ctx.textAlign = 'right'
+      ctx.fillStyle = row.valueColor
+      ctx.font = '700 13px system-ui, -apple-system, sans-serif'
+      ctx.fillText(row.value, width - padding - 14, rowY)
+      rowY += 26
+    }
     ctx.textAlign = 'left'
-    y += 54
+    y += breakdownHeight
   }
 
   // Bloque de Total

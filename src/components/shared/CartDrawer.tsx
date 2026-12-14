@@ -4,9 +4,30 @@ import { useState } from 'react'
 
 import { Button } from '@/src/components/ui/Button'
 import { createPendingOrderAction } from '@/src/modules/orders/order.actions'
+import {
+  DeliveryDetailsSchema,
+  formatDeliveryStreet,
+  type FulfillmentType,
+} from '@/src/modules/orders/delivery.schema'
 import { trackStoreEventAction } from '@/src/app/actions/store.actions'
 import { CartSummary, StoreWholesaleConfig } from '@/src/lib/watsapp'
 import { getBusinessPreset } from '@/src/config/business-presets'
+
+const DELIVERY_FIELD_KEYS = [
+  'deliveryRecipient',
+  'deliveryPhone',
+  'streetName',
+  'exteriorNumber',
+  'deliveryCity',
+  'deliveryReferences',
+] as const
+
+type DeliveryFieldKey = (typeof DELIVERY_FIELD_KEYS)[number]
+type DeliveryFieldErrors = Partial<Record<DeliveryFieldKey, string>>
+
+function isDeliveryFieldKey(value: string): value is DeliveryFieldKey {
+  return (DELIVERY_FIELD_KEYS as readonly string[]).includes(value)
+}
 
 interface CartDrawerProps {
   storeId: string
@@ -29,6 +50,22 @@ interface CartDrawerProps {
   isApplyingCoupon: boolean
   onApplyCoupon: () => void
   onRemoveCoupon: () => void
+  hasDelivery: boolean
+  fulfillmentType: FulfillmentType
+  onFulfillmentTypeChange: (value: FulfillmentType) => void
+  deliveryFeeAmount: number
+  deliveryRecipient: string
+  onDeliveryRecipientChange: (value: string) => void
+  deliveryPhone: string
+  onDeliveryPhoneChange: (value: string) => void
+  streetName: string
+  onStreetNameChange: (value: string) => void
+  exteriorNumber: string
+  onExteriorNumberChange: (value: string) => void
+  deliveryCity: string
+  onDeliveryCityChange: (value: string) => void
+  deliveryReferences: string
+  onDeliveryReferencesChange: (value: string) => void
   onOpen: () => void
   onClose: () => void
   onUpdateQuantity: (
@@ -61,6 +98,22 @@ export function CartDrawer({
   isApplyingCoupon,
   onApplyCoupon,
   onRemoveCoupon,
+  hasDelivery,
+  fulfillmentType,
+  onFulfillmentTypeChange,
+  deliveryFeeAmount,
+  deliveryRecipient,
+  onDeliveryRecipientChange,
+  deliveryPhone,
+  onDeliveryPhoneChange,
+  streetName,
+  onStreetNameChange,
+  exteriorNumber,
+  onExteriorNumberChange,
+  deliveryCity,
+  onDeliveryCityChange,
+  deliveryReferences,
+  onDeliveryReferencesChange,
   onOpen,
   onClose,
   onUpdateQuantity,
@@ -70,6 +123,17 @@ export function CartDrawer({
   const [customerPhone, setCustomerPhone] = useState('')
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
+  const [deliveryFieldErrors, setDeliveryFieldErrors] =
+    useState<DeliveryFieldErrors>({})
+
+  const clearDeliveryFieldError = (field: DeliveryFieldKey) => {
+    setDeliveryFieldErrors((previous) => {
+      if (!previous[field]) return previous
+      const next = { ...previous }
+      delete next[field]
+      return next
+    })
+  }
 
   const preset = getBusinessPreset(wholesaleConfig.businessType)
   const retailLabel = wholesaleConfig.retailPriceLabel || 'Menudeo'
@@ -78,6 +142,9 @@ export function CartDrawer({
   const trimmedNote = wholesaleConfig.enableOrderNotes ? customerNote.trim() : ''
 
   const handleSendWhatsAppOrder = async () => {
+    setOrderError(null)
+    setDeliveryFieldErrors({})
+
     if (!canOrder) {
       setOrderError('La tienda está cerrada en este momento.')
       return
@@ -89,6 +156,54 @@ export function CartDrawer({
     }
 
     if (summary.items.length === 0) return
+
+    const deliveryValidation = DeliveryDetailsSchema.safeParse({
+      fulfillmentType,
+      deliveryRecipient: deliveryRecipient.trim() || null,
+      deliveryPhone: deliveryPhone.trim() || null,
+      streetName: streetName.trim() || null,
+      exteriorNumber: exteriorNumber.trim() || null,
+      deliveryCity: deliveryCity.trim() || null,
+      deliveryReferences: deliveryReferences.trim() || null,
+    })
+
+    if (!deliveryValidation.success) {
+      const nextErrors: DeliveryFieldErrors = {}
+      let unmappedMessage: string | null = null
+
+      for (const issue of deliveryValidation.error.issues) {
+        const pathKey = String(issue.path[0] ?? '')
+        if (pathKey === 'deliveryStreet') {
+          if (!nextErrors.streetName) nextErrors.streetName = issue.message
+          continue
+        }
+        if (isDeliveryFieldKey(pathKey)) {
+          if (!nextErrors[pathKey]) nextErrors[pathKey] = issue.message
+          continue
+        }
+        if (!unmappedMessage) unmappedMessage = issue.message
+      }
+
+      setDeliveryFieldErrors(nextErrors)
+      if (Object.keys(nextErrors).length === 0 || unmappedMessage) {
+        setOrderError(
+          unmappedMessage ??
+            deliveryValidation.error.issues[0]?.message ??
+            'Completa los datos de entrega.'
+        )
+      }
+      return
+    }
+
+    const deliveryDetails = deliveryValidation.data
+    const isDelivery = deliveryDetails.fulfillmentType === 'DELIVERY'
+    const shippingFee = isDelivery ? deliveryFeeAmount : 0
+    const formattedStreet = isDelivery
+      ? formatDeliveryStreet(
+          deliveryDetails.streetName ?? streetName,
+          deliveryDetails.exteriorNumber ?? exteriorNumber
+        )
+      : null
 
     setOrderError(null)
     setIsSubmittingOrder(true)
@@ -108,6 +223,14 @@ export function CartDrawer({
         isWholesale,
         totalAmount: total,
         couponCode: couponCodeToSend,
+        fulfillmentType: deliveryDetails.fulfillmentType,
+        deliveryRecipient: deliveryDetails.deliveryRecipient ?? null,
+        deliveryPhone: deliveryDetails.deliveryPhone ?? null,
+        streetName: deliveryDetails.streetName ?? null,
+        exteriorNumber: deliveryDetails.exteriorNumber ?? null,
+        deliveryStreet: formattedStreet,
+        deliveryCity: deliveryDetails.deliveryCity ?? null,
+        deliveryReferences: deliveryDetails.deliveryReferences ?? null,
         notes: trimmedNote || undefined,
         items: summary.items.map((item) => ({
           productId: item.productId,
@@ -136,15 +259,44 @@ export function CartDrawer({
         ).toLocaleString('es-MX')}`
       })
 
-      const discountLines =
-        couponDiscount > 0 && appliedCouponCode
-          ? [
-              `*Subtotal:* $${summary.finalTotal.toLocaleString('es-MX')} MXN`,
-              `*Cupón (${appliedCouponCode}):* -$${couponDiscount.toLocaleString(
-                'es-MX'
-              )} MXN`,
-            ]
-          : []
+      const summaryLines: string[] = []
+      if (couponDiscount > 0 && appliedCouponCode) {
+        summaryLines.push(
+          `*Subtotal:* $${summary.finalTotal.toLocaleString('es-MX')} MXN`,
+          `*Cupón (${appliedCouponCode}):* -$${couponDiscount.toLocaleString(
+            'es-MX'
+          )} MXN`
+        )
+      } else if (shippingFee > 0) {
+        summaryLines.push(
+          `*Subtotal:* $${summary.finalTotal.toLocaleString('es-MX')} MXN`
+        )
+      }
+      if (shippingFee > 0) {
+        summaryLines.push(
+          `*Envío a domicilio:* $${shippingFee.toLocaleString('es-MX')} MXN`
+        )
+      }
+
+      const deliveryLines = isDelivery
+        ? [
+            '',
+            '*Entrega a domicilio:*',
+            `• Recibe: ${deliveryDetails.deliveryRecipient ?? ''}`,
+            `• Teléfono: ${deliveryDetails.deliveryPhone ?? ''}`,
+            `• Dirección: ${formattedStreet ?? ''}, ${
+              deliveryDetails.deliveryCity ?? ''
+            }`,
+            `• Referencias: ${deliveryDetails.deliveryReferences ?? ''}`,
+            ...(shippingFee > 0
+              ? [
+                  `• Costo de envío: $${shippingFee.toLocaleString(
+                    'es-MX'
+                  )} MXN`,
+                ]
+              : []),
+          ]
+        : []
 
       const message = [
         `Hola *${wholesaleConfig.storeName}*, soy *${customerName.trim()}*.`,
@@ -154,8 +306,10 @@ export function CartDrawer({
         '',
         ...lines,
         '',
-        ...discountLines,
-        ...(trimmedNote ? [`*Nota:* ${trimmedNote}`, ''] : []),
+        ...summaryLines,
+        ...deliveryLines,
+        ...(trimmedNote ? ['', `*Nota:* ${trimmedNote}`] : []),
+        '',
         `*Total: $${confirmedTotal.toLocaleString('es-MX')} MXN*`,
       ].join('\n')
 
@@ -346,6 +500,208 @@ export function CartDrawer({
                 </div>
               )}
 
+              {/* Tipo de entrega y datos a domicilio */}
+              {hasDelivery && (
+                <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3">
+                  <span className="mb-1 block text-xs font-semibold text-gray-700">
+                    Tipo de entrega
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onFulfillmentTypeChange('PICKUP')}
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                        fulfillmentType === 'PICKUP'
+                          ? 'border-gray-900 bg-gray-900 text-white'
+                          : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      🏪 Recoger en tienda
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onFulfillmentTypeChange('DELIVERY')}
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                        fulfillmentType === 'DELIVERY'
+                          ? 'border-gray-900 bg-gray-900 text-white'
+                          : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      🛵 Envío a domicilio
+                    </button>
+                  </div>
+
+                  {fulfillmentType === 'DELIVERY' ? (
+                    <div className="mt-3 flex flex-col gap-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                            Nombre de quien recibe *
+                          </label>
+                          <input
+                            type="text"
+                            value={deliveryRecipient}
+                            onChange={(e) => {
+                              onDeliveryRecipientChange(e.target.value)
+                              clearDeliveryFieldError('deliveryRecipient')
+                            }}
+                            placeholder="Ej. Ana Pérez"
+                            className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                              deliveryFieldErrors.deliveryRecipient
+                                ? 'border-red-300'
+                                : 'border-gray-300'
+                            }`}
+                          />
+                          {deliveryFieldErrors.deliveryRecipient && (
+                            <p className="mt-1 text-[10px] font-medium text-red-600">
+                              {deliveryFieldErrors.deliveryRecipient}
+                            </p>
+                          )}
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                            Teléfono *
+                          </label>
+                          <input
+                            type="tel"
+                            inputMode="tel"
+                            value={deliveryPhone}
+                            onChange={(e) => {
+                              onDeliveryPhoneChange(e.target.value)
+                              clearDeliveryFieldError('deliveryPhone')
+                            }}
+                            placeholder="10 dígitos"
+                            className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                              deliveryFieldErrors.deliveryPhone
+                                ? 'border-red-300'
+                                : 'border-gray-300'
+                            }`}
+                          />
+                          {deliveryFieldErrors.deliveryPhone && (
+                            <p className="mt-1 text-[10px] font-medium text-red-600">
+                              {deliveryFieldErrors.deliveryPhone}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="grid grid-cols-3 gap-2">
+                          <div className="col-span-2">
+                            <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                              Calle *
+                            </label>
+                            <input
+                              type="text"
+                              value={streetName}
+                              onChange={(e) => {
+                                onStreetNameChange(e.target.value)
+                                clearDeliveryFieldError('streetName')
+                              }}
+                              placeholder="Ej. Av. Juárez"
+                              className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                                deliveryFieldErrors.streetName
+                                  ? 'border-red-300'
+                                  : 'border-gray-300'
+                              }`}
+                            />
+                            {deliveryFieldErrors.streetName && (
+                              <p className="mt-1 text-[10px] font-medium text-red-600">
+                                {deliveryFieldErrors.streetName}
+                              </p>
+                            )}
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                              Núm. ext. *
+                            </label>
+                            <input
+                              type="text"
+                              value={exteriorNumber}
+                              onChange={(e) => {
+                                onExteriorNumberChange(e.target.value)
+                                clearDeliveryFieldError('exteriorNumber')
+                              }}
+                              placeholder="Ej. 123 o S/N"
+                              className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                                deliveryFieldErrors.exteriorNumber
+                                  ? 'border-red-300'
+                                  : 'border-gray-300'
+                              }`}
+                            />
+                            {deliveryFieldErrors.exteriorNumber && (
+                              <p className="mt-1 text-[10px] font-medium text-red-600">
+                                {deliveryFieldErrors.exteriorNumber}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                            Ciudad / Colonia *
+                          </label>
+                          <input
+                            type="text"
+                            value={deliveryCity}
+                            onChange={(e) => {
+                              onDeliveryCityChange(e.target.value)
+                              clearDeliveryFieldError('deliveryCity')
+                            }}
+                            placeholder="Ej. Morelia, Michoacán"
+                            className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                              deliveryFieldErrors.deliveryCity
+                                ? 'border-red-300'
+                                : 'border-gray-300'
+                            }`}
+                          />
+                          {deliveryFieldErrors.deliveryCity && (
+                            <p className="mt-1 text-[10px] font-medium text-red-600">
+                              {deliveryFieldErrors.deliveryCity}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                          Referencias de entrega *
+                        </label>
+                        <input
+                          type="text"
+                          value={deliveryReferences}
+                          onChange={(e) => {
+                            onDeliveryReferencesChange(e.target.value)
+                            clearDeliveryFieldError('deliveryReferences')
+                          }}
+                          placeholder="Ej. Portón azul frente al parque, casa 2"
+                          className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                            deliveryFieldErrors.deliveryReferences
+                              ? 'border-red-300'
+                              : 'border-gray-300'
+                          }`}
+                        />
+                        {deliveryFieldErrors.deliveryReferences && (
+                          <p className="mt-1 text-[10px] font-medium text-red-600">
+                            {deliveryFieldErrors.deliveryReferences}
+                          </p>
+                        )}
+                      </div>
+
+                      {deliveryFeeAmount > 0 && (
+                        <p className="text-[11px] font-semibold text-gray-600">
+                          Costo de envío: $
+                          {deliveryFeeAmount.toLocaleString('es-MX')} MXN
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-gray-500">
+                      Recoge tu pedido directamente en la tienda.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Cupón de descuento */}
               <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3">
                 <label
@@ -424,6 +780,15 @@ export function CartDrawer({
                 <div className="mb-1 flex items-center justify-between text-xs font-semibold text-emerald-700">
                   <span>Descuento ({appliedCouponCode}):</span>
                   <span>-${couponDiscount.toLocaleString('es-MX')} MXN</span>
+                </div>
+              )}
+
+              {deliveryFeeAmount > 0 && (
+                <div className="mb-1 flex items-center justify-between text-xs text-gray-600">
+                  <span>Envío a domicilio:</span>
+                  <span className="font-semibold text-gray-800">
+                    +${deliveryFeeAmount.toLocaleString('es-MX')} MXN
+                  </span>
                 </div>
               )}
 
