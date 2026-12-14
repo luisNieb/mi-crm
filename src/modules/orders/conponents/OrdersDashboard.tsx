@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { confirmOrderAction, cancelOrderAction } from '../order.actions'
+import { MEXICO_TIME_ZONE } from '@/src/lib/date-mx'
 import {
   OrderEditModal,
   EditableOrder,
@@ -29,6 +30,11 @@ interface OrdersDashboardProps {
   orders: SerializedOrder[]
   catalogProducts: CatalogProductOption[]
   storeInfo: ReceiptStoreInfo
+  dateFilter: {
+    selectedDateKey: string
+    todayDateKey: string
+    yesterdayDateKey: string
+  }
   kpis: {
     todayTotal: number
     last7DaysTotal: number
@@ -39,18 +45,28 @@ interface OrdersDashboardProps {
   onOpenAiAssistant?: () => void
 }
 
+function formatDateKey(dateKey: string) {
+  const [year, month, day] = dateKey.split('-')
+  if (!year || !month || !day) return dateKey
+  return `${day}/${month}/${year}`
+}
+
 export function OrdersDashboard({
   storeInfo,
   orders,
   catalogProducts,
+  dateFilter,
   kpis,
   onOpenAiAssistant,
 }: OrdersDashboardProps) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<'PENDING' | 'COMPLETED'>(() =>
-    orders.some((order) => order.status === 'PENDING')
-      ? 'PENDING'
-      : 'COMPLETED'
+    // Con una fecha histórica en la URL siempre abrimos "Ventas realizadas".
+    dateFilter.selectedDateKey !== dateFilter.todayDateKey
+      ? 'COMPLETED'
+      : orders.some((order) => order.status === 'PENDING')
+        ? 'PENDING'
+        : 'COMPLETED'
   )
   const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -143,8 +159,33 @@ export function OrdersDashboard({
   }, [notice])
 
   const pendingOrders = orders.filter((o) => o.status === 'PENDING')
-  const completedOrders = orders.filter((o) => o.status === 'COMPLETED')
+  // Las ventas realizadas llegan ya acotadas al día seleccionado desde el
+  // servidor; se ordenan de la más reciente a la más antigua.
+  const completedOrders = orders
+    .filter((o) => o.status === 'COMPLETED')
+    .sort((a, b) =>
+      (b.confirmedAt ?? b.createdAt).localeCompare(
+        a.confirmedAt ?? a.createdAt
+      )
+    )
   const visibleOrders = activeTab === 'PENDING' ? pendingOrders : completedOrders
+
+  const isViewingToday = dateFilter.selectedDateKey === dateFilter.todayDateKey
+  const selectedDayTotal = completedOrders.reduce(
+    (acc, order) => acc + order.totalAmount,
+    0
+  )
+
+  const goToDate = (dateKey: string) => {
+    setActiveTab('COMPLETED')
+    const query =
+      dateKey && dateKey !== dateFilter.todayDateKey
+        ? `?fecha=${encodeURIComponent(dateKey)}`
+        : ''
+    startTransition(() => {
+      router.push(`/ventas${query}`, { scroll: false })
+    })
+  }
 
   const handleConfirm = (orderId: string) => {
     setError(null)
@@ -251,6 +292,65 @@ export function OrdersDashboard({
 
       }
 
+      {/* Filtro de fecha de las ventas realizadas */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-2.5 py-2 shadow-2xs">
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-600">
+          <span>Fecha de ventas</span>
+          <input
+            type="date"
+            value={dateFilter.selectedDateKey}
+            max={dateFilter.todayDateKey}
+            onChange={(event) => {
+              if (event.target.value) goToDate(event.target.value)
+            }}
+            className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs font-semibold text-gray-900 focus:border-gray-900 focus:outline-none"
+          />
+        </label>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => goToDate(dateFilter.todayDateKey)}
+            className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+              isViewingToday
+                ? 'bg-gray-900 text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+            }`}
+          >
+            Hoy
+          </button>
+          <button
+            type="button"
+            onClick={() => goToDate(dateFilter.yesterdayDateKey)}
+            className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+              dateFilter.selectedDateKey === dateFilter.yesterdayDateKey
+                ? 'bg-gray-900 text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+            }`}
+          >
+            Ayer
+          </button>
+        </div>
+      </div>
+
+      {!isViewingToday && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+          <p className="text-[11px] font-semibold text-amber-900">
+            Mostrando ventas del {formatDateKey(dateFilter.selectedDateKey)} —{' '}
+            {completedOrders.length}{' '}
+            {completedOrders.length === 1 ? 'venta' : 'ventas'} ($
+            {selectedDayTotal.toLocaleString('es-MX')})
+          </p>
+          <button
+            type="button"
+            onClick={() => goToDate(dateFilter.todayDateKey)}
+            className="shrink-0 cursor-pointer rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+          >
+            Ver hoy
+          </button>
+        </div>
+      )}
+
       {/* Pestañas: Por confirmar vs Ventas realizadas */}
       <div className="grid grid-cols-2 rounded-xl bg-gray-200/75 p-1">
         <button
@@ -293,12 +393,16 @@ export function OrdersDashboard({
           <p className="text-sm font-bold text-gray-800">
             {activeTab === 'PENDING'
               ? 'No tienes pedidos pendientes por confirmar'
-              : 'Aún no hay ventas realizadas'}
+              : isViewingToday
+                ? 'Aún no hay ventas realizadas hoy'
+                : `No hay ventas el ${formatDateKey(dateFilter.selectedDateKey)}`}
           </p>
           <p className="mt-1 text-xs text-gray-500">
             {activeTab === 'PENDING'
               ? 'Cuando tus clientes envíen su carrito por WhatsApp aparecerán aquí.'
-              : 'Marca las comandas como terminadas en Pedidos para registrar tus ingresos.'}
+              : isViewingToday
+                ? 'Marca las comandas como terminadas en Pedidos para registrar tus ingresos.'
+                : 'Elige otra fecha o vuelve a hoy para consultar los movimientos recientes.'}
           </p>
         </div>
       ) : (
@@ -336,6 +440,7 @@ export function OrdersDashboard({
 
                     <p className="mt-0.5 text-[11px] text-gray-400">
                       {new Date(order.createdAt).toLocaleString('es-MX', {
+                        timeZone: MEXICO_TIME_ZONE,
                         day: '2-digit',
                         month: 'short',
                         hour: '2-digit',
@@ -408,9 +513,11 @@ export function OrdersDashboard({
                   <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2 text-[11px] text-gray-500">
                     <span>
                       ✅ Venta realizada{' '}
-                      {order.confirmedAt
-                        ? new Date(order.confirmedAt).toLocaleDateString('es-MX')
-                        : ''}
+                      {new Date(
+                        order.confirmedAt ?? order.createdAt
+                      ).toLocaleDateString('es-MX', {
+                        timeZone: MEXICO_TIME_ZONE,
+                      })}
                     </span>
 
                     <div className="flex items-center gap-2">

@@ -736,7 +736,7 @@ export function PedidosOperaciones({
             href="/ventas"
             className="font-semibold text-gray-700 underline-offset-2 hover:underline"
           >
-            Ver historial completo
+            Ver ventas por fecha
           </Link>
         </p>
       )}
