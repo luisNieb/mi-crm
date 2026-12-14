@@ -160,6 +160,8 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
     paymentMethod: o.paymentMethod,
     isWholesale: o.isWholesale,
     totalAmount: Number(o.totalAmount),
+    couponCode: o.couponCode,
+    discountAmount: o.discountAmount,
     notes: o.notes,
     createdAt: o.createdAt.toISOString(),
     confirmedAt: o.confirmedAt ? o.confirmedAt.toISOString() : null,

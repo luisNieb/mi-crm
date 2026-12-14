@@ -34,6 +34,8 @@ import {
 } from '../inventory/stock.service'
 import { notifyLowStockIfNeeded } from '../notifications/low-stock.service'
 import { sendPushToStore } from '../notifications/push.service'
+import { evaluateStoreSchedule } from '../storefront/business-hours'
+import { validateAndCalculateCoupon } from '../coupons/coupon.calculations'
 
 // Helper exclusivo de acciones de venta: dueño autenticado + tienda operativa.
 async function getAuthorizedStore() {
@@ -81,6 +83,18 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
     }
 
     const { store } = await assertStoreOperational(parsed.data.storeId)
+
+    const schedule = evaluateStoreSchedule(
+      store.businessHours,
+      store.acceptOrdersWhenClosed
+    )
+    if (!schedule.canOrder) {
+      return {
+        error:
+          'La tienda está cerrada en este momento y no está aceptando pedidos.',
+      }
+    }
+
     const initialStatus = getInitialOrderStatus(store, 'CATALOG')
 
     const { order: created, deductedItems } = await prisma.$transaction(async (tx) => {
@@ -116,6 +130,52 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
 
       if (!quoted.success) {
         throw new Error(quoted.error)
+      }
+
+      // 1.5 Revalidar cupón dentro de la transacción y recalcular total final.
+      const normalizedCouponCode =
+        parsed.data.couponCode?.trim().toUpperCase() || null
+      let couponCode: string | null = null
+      let discountAmount = 0
+      let finalTotal = quoted.pricing.totalAmount
+
+      if (normalizedCouponCode) {
+        const coupon = await tx.coupon.findFirst({
+          where: { storeId: store.id, code: normalizedCouponCode },
+        })
+
+        if (!coupon) {
+          throw new Error('Cupón no encontrado.')
+        }
+
+        const couponValidation = validateAndCalculateCoupon(
+          coupon,
+          quoted.pricing.totalAmount,
+          new Date()
+        )
+        if (!couponValidation.valid) {
+          throw new Error(couponValidation.error)
+        }
+
+        const incrementResult = await tx.coupon.updateMany({
+          where: {
+            id: coupon.id,
+            storeId: store.id,
+            active: true,
+            ...(coupon.maxUses != null
+              ? { usedCount: { lt: coupon.maxUses } }
+              : {}),
+          },
+          data: { usedCount: { increment: 1 } },
+        })
+
+        if (incrementResult.count === 0) {
+          throw new Error('Este cupón ya alcanzó su límite de usos.')
+        }
+
+        couponCode = normalizedCouponCode
+        discountAmount = couponValidation.discountAmount
+        finalTotal = couponValidation.finalTotal
       }
 
       // 2. Calcular folio consecutivo de la tienda
@@ -156,7 +216,9 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           status: initialStatus,
           source: 'CATALOG',
           isWholesale: quoted.pricing.isWholesale,
-          totalAmount: quoted.pricing.totalAmount,
+          totalAmount: finalTotal,
+          couponCode,
+          discountAmount,
           notes: parsed.data.notes ?? null,
           items: {
             create: quoted.items,
@@ -167,6 +229,8 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           folio: true,
           customerName: true,
           totalAmount: true,
+          couponCode: true,
+          discountAmount: true,
         },
       })
 
@@ -221,7 +285,13 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
       }
     })
 
-    return { orderId: created.id, folio: created.folio }
+    return {
+      orderId: created.id,
+      folio: created.folio,
+      totalAmount: Number(created.totalAmount),
+      couponCode: created.couponCode,
+      discountAmount: created.discountAmount,
+    }
   } catch (err) {
     return {
       error:

@@ -12,12 +12,23 @@ interface CartDrawerProps {
   storeId: string
   wholesaleConfig: StoreWholesaleConfig
   summary: CartSummary
+  finalTotal: number
   isOpen: boolean
   primaryColor: string
   option1Label: string
   option2Label: string
   customerNote: string
   onCustomerNoteChange: (val: string) => void
+  canOrder: boolean
+  scheduleStatusLabel: string | null
+  couponInput: string
+  onCouponInputChange: (val: string) => void
+  appliedCouponCode: string | null
+  couponDiscount: number
+  couponError: string | null
+  isApplyingCoupon: boolean
+  onApplyCoupon: () => void
+  onRemoveCoupon: () => void
   onOpen: () => void
   onClose: () => void
   onUpdateQuantity: (
@@ -33,12 +44,23 @@ export function CartDrawer({
   storeId,
   wholesaleConfig,
   summary,
+  finalTotal,
   isOpen,
   primaryColor,
   option1Label,
   option2Label,
   customerNote,
   onCustomerNoteChange,
+  canOrder,
+  scheduleStatusLabel,
+  couponInput,
+  onCouponInputChange,
+  appliedCouponCode,
+  couponDiscount,
+  couponError,
+  isApplyingCoupon,
+  onApplyCoupon,
+  onRemoveCoupon,
   onOpen,
   onClose,
   onUpdateQuantity,
@@ -56,6 +78,11 @@ export function CartDrawer({
   const trimmedNote = wholesaleConfig.enableOrderNotes ? customerNote.trim() : ''
 
   const handleSendWhatsAppOrder = async () => {
+    if (!canOrder) {
+      setOrderError('La tienda está cerrada en este momento.')
+      return
+    }
+
     if (!customerName.trim() || customerName.trim().length < 2) {
       setOrderError('Por favor escribe tu nombre antes de enviar el pedido.')
       return
@@ -67,8 +94,10 @@ export function CartDrawer({
     setIsSubmittingOrder(true)
 
     try {
-      const total = summary.finalTotal
+      const total = finalTotal
       const isWholesale = summary.isWholesaleUnlocked
+      const couponCodeToSend =
+        couponDiscount > 0 && appliedCouponCode ? appliedCouponCode : undefined
 
       // 1. Registrar el pedido en la tienda y obtener folio consecutivo.
       //    En alimentos nace "Por preparar"; en retail queda "Por confirmar".
@@ -78,6 +107,7 @@ export function CartDrawer({
         customerPhone: customerPhone.trim() || undefined,
         isWholesale,
         totalAmount: total,
+        couponCode: couponCodeToSend,
         notes: trimmedNote || undefined,
         items: summary.items.map((item) => ({
           productId: item.productId,
@@ -95,6 +125,8 @@ export function CartDrawer({
       }
 
       const folioLabel = res.folio ? ` #${res.folio}` : ''
+      const confirmedTotal =
+        typeof res.totalAmount === 'number' ? res.totalAmount : total
 
       // 2. Construir mensaje de WhatsApp con folio, etiquetas dinámicas y nota
       const lines = summary.items.map((i) => {
@@ -104,6 +136,16 @@ export function CartDrawer({
         ).toLocaleString('es-MX')}`
       })
 
+      const discountLines =
+        couponDiscount > 0 && appliedCouponCode
+          ? [
+              `*Subtotal:* $${summary.finalTotal.toLocaleString('es-MX')} MXN`,
+              `*Cupón (${appliedCouponCode}):* -$${couponDiscount.toLocaleString(
+                'es-MX'
+              )} MXN`,
+            ]
+          : []
+
       const message = [
         `Hola *${wholesaleConfig.storeName}*, soy *${customerName.trim()}*.`,
         `Te envío mi ${isFood ? 'comanda' : 'pedido'}${folioLabel} (${
@@ -112,8 +154,9 @@ export function CartDrawer({
         '',
         ...lines,
         '',
+        ...discountLines,
         ...(trimmedNote ? [`*Nota:* ${trimmedNote}`, ''] : []),
-        `*Total estimado: $${total.toLocaleString('es-MX')} MXN*`,
+        `*Total: $${confirmedTotal.toLocaleString('es-MX')} MXN*`,
       ].join('\n')
 
       void trackStoreEventAction(storeId, 'WHATSAPP_CLICK')
@@ -162,7 +205,7 @@ export function CartDrawer({
 
               <div className="text-right">
                 <span className="text-base font-extrabold">
-                  ${summary.finalTotal.toLocaleString('es-MX')} MXN
+                  ${finalTotal.toLocaleString('es-MX')} MXN
                 </span>
               </div>
             </div>
@@ -302,6 +345,63 @@ export function CartDrawer({
                   />
                 </div>
               )}
+
+              {/* Cupón de descuento */}
+              <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3">
+                <label
+                  htmlFor="cart-coupon"
+                  className="mb-1 block text-xs font-semibold text-gray-700"
+                >
+                  ¿Tienes un cupón?
+                </label>
+
+                {appliedCouponCode ? (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+                    <span className="text-xs font-extrabold text-emerald-800">
+                      🎟️ {appliedCouponCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onRemoveCoupon}
+                      className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    className="flex gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      onApplyCoupon()
+                    }}
+                  >
+                    <input
+                      id="cart-coupon"
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) =>
+                        onCouponInputChange(e.target.value.toUpperCase())
+                      }
+                      placeholder="Ej. BIENVENIDA10"
+                      className="h-10 min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3 text-xs font-semibold uppercase text-gray-900 placeholder:font-normal placeholder:normal-case"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isApplyingCoupon}
+                      className="h-10 shrink-0 rounded-xl bg-gray-900 px-3.5 text-xs font-bold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                      {isApplyingCoupon ? 'Validando...' : 'Aplicar'}
+                    </button>
+                  </form>
+                )}
+
+                {couponError && (
+                  <p className="mt-1.5 text-[11px] font-medium text-red-600">
+                    {couponError}
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Resumen de totales y botón de WhatsApp */}
@@ -313,14 +413,35 @@ export function CartDrawer({
                 </div>
               )}
 
+              <div className="mb-1 flex items-center justify-between text-xs text-gray-600">
+                <span>Subtotal:</span>
+                <span className="font-semibold text-gray-800">
+                  ${summary.finalTotal.toLocaleString('es-MX')} MXN
+                </span>
+              </div>
+
+              {couponDiscount > 0 && appliedCouponCode && (
+                <div className="mb-1 flex items-center justify-between text-xs font-semibold text-emerald-700">
+                  <span>Descuento ({appliedCouponCode}):</span>
+                  <span>-${couponDiscount.toLocaleString('es-MX')} MXN</span>
+                </div>
+              )}
+
               <div className="mb-3.5 flex items-center justify-between">
                 <span className="text-sm font-semibold text-gray-700">
                   Total estimado:
                 </span>
                 <span className="text-xl font-extrabold text-gray-900">
-                  ${summary.finalTotal.toLocaleString('es-MX')} MXN
+                  ${finalTotal.toLocaleString('es-MX')} MXN
                 </span>
               </div>
+
+              {!canOrder && (
+                <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
+                  🔒 La tienda está cerrada en este momento y no está aceptando
+                  pedidos.{scheduleStatusLabel ? ` ${scheduleStatusLabel}.` : ''}
+                </div>
+              )}
 
               {/* Datos del cliente para registrar el pedido */}
               <div className="flex flex-col gap-2 border-t border-gray-100 pt-3">
@@ -362,11 +483,13 @@ export function CartDrawer({
                   fullWidth
                   size="lg"
                   onClick={handleSendWhatsAppOrder}
-                  disabled={isSubmittingOrder}
+                  disabled={isSubmittingOrder || !canOrder}
                 >
                   {isSubmittingOrder
                     ? 'Registrando pedido...'
-                    : 'Enviar pedido por WhatsApp'}
+                    : !canOrder
+                      ? 'Tienda cerrada'
+                      : 'Enviar pedido por WhatsApp'}
                 </Button>
               </div>
             </div>

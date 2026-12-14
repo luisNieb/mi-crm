@@ -11,17 +11,22 @@ import { StoreQrCard } from './StoreQrCard'
 import { SocialLinksCard } from './SocialLinksCard'
 import { PushNotificationToggle } from './PushNotificationToggle'
 import { getStoreLabels } from '@/src/lib/store-labels'
+import { BusinessHoursCard } from '@/src/modules/storefront/BusinessHoursCard'
+import { CouponAdminCard } from '@/src/modules/coupons/CouponAdminCard'
+import type { CouponAdminItem } from '@/src/modules/coupons/coupon.types'
 
 
 interface StoreSettingsFormProps {
   initialData: StoreSettingsInitialData
   cloudBanners?: CloudBannerOption[]
+  initialCoupons?: CouponAdminItem[]
 }
 
 
 export function StoreSettingsForm({
   initialData,
   cloudBanners,
+  initialCoupons = [],
 }: StoreSettingsFormProps) {
   const s = useStoreSettings(initialData)
 
@@ -237,6 +242,20 @@ export function StoreSettingsForm({
           </button>
         </section>
 
+        <BusinessHoursCard
+          enabled={s.businessHoursEnabled}
+          onToggleEnabled={() =>
+            s.setBusinessHoursEnabled(!s.businessHoursEnabled)
+          }
+          hours={s.businessHours}
+          onChangeDay={s.updateBusinessHoursDay}
+          onCopyMondayToAll={s.copyMondayToAllDays}
+          acceptOrdersWhenClosed={s.acceptOrdersWhenClosed}
+          onToggleAcceptOrdersWhenClosed={() =>
+            s.setAcceptOrdersWhenClosed(!s.acceptOrdersWhenClosed)
+          }
+        />
+
         <StoreBrandingCard
           storeName={s.name}
           primaryColor={s.primaryColor}
@@ -248,6 +267,12 @@ export function StoreSettingsForm({
           onChangeColor={s.setPrimaryColor}
           onUploadLogo={s.handleLogoUpload}
           onRemoveLogo={() => s.setLogoUrl(null)}
+        />
+
+        <CouponAdminCard
+          coupons={initialCoupons}
+          storeName={s.name}
+          storeSlug={initialData.slug}
         />
 
         <Button type="submit" fullWidth size="lg" isLoading={s.isPending}>

@@ -19,6 +19,8 @@ export interface ReceiptOrderData {
   status?: 'PENDING' | 'PREPARING' | 'COMPLETED' | 'CANCELLED'
   isWholesale: boolean
   totalAmount: number
+  couponCode?: string | null
+  discountAmount?: number
   notes?: string | null
   confirmedAt: string | null
   createdAt: string
@@ -86,8 +88,15 @@ export async function generateReceiptPngBlob(
   const rowHeight = 58
   const itemsBlockHeight = Math.max(1, order.items.length) * rowHeight + 48
   const notesHeight = order.notes ? 72 : 0
+  const discountAmount = order.discountAmount ?? 0
+  const discountHeight = discountAmount > 0 ? 54 : 0
   const footerHeight = 165
-  const height = baseHeaderHeight + itemsBlockHeight + notesHeight + footerHeight
+  const height =
+    baseHeaderHeight +
+    itemsBlockHeight +
+    notesHeight +
+    discountHeight +
+    footerHeight
 
   const scale = 2
   const canvas = document.createElement('canvas')
@@ -266,6 +275,34 @@ export async function generateReceiptPngBlob(
     ctx.font = '600 13px system-ui, -apple-system, sans-serif'
     ctx.fillText(`Nota: ${order.notes}`, padding + 14, y + 29)
     y += 68
+  }
+
+  // Cupón aplicado
+  if (discountAmount > 0) {
+    const subtotal = order.totalAmount + discountAmount
+    ctx.fillStyle = '#ECFDF5'
+    ctx.beginPath()
+    ctx.roundRect(padding, y, contentWidth, 42, 10)
+    ctx.fill()
+
+    ctx.fillStyle = '#065F46'
+    ctx.font = '700 13px system-ui, -apple-system, sans-serif'
+    ctx.fillText(
+      `Subtotal: $${subtotal.toLocaleString('es-MX')} MXN`,
+      padding + 14,
+      y + 26
+    )
+
+    ctx.textAlign = 'right'
+    ctx.fillText(
+      `Cupón ${order.couponCode ?? 'aplicado'}: -$${discountAmount.toLocaleString(
+        'es-MX'
+      )} MXN`,
+      width - padding - 14,
+      y + 26
+    )
+    ctx.textAlign = 'left'
+    y += 54
   }
 
   // Bloque de Total

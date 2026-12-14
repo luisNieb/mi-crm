@@ -105,6 +105,8 @@ export default async function PedidosPage() {
     paymentMethod: order.paymentMethod,
     isWholesale: order.isWholesale,
     totalAmount: Number(order.totalAmount),
+    couponCode: order.couponCode,
+    discountAmount: order.discountAmount,
     notes: order.notes,
     createdAt: order.createdAt.toISOString(),
     confirmedAt: order.confirmedAt ? order.confirmedAt.toISOString() : null,

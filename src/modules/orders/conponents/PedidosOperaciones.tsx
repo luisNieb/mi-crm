@@ -197,6 +197,13 @@ function OrderCard({
         </p>
       )}
 
+      {(order.discountAmount ?? 0) > 0 && (
+        <p className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+          🎟️ Cupón {order.couponCode ?? 'aplicado'} · Descuento -$
+          {money(order.discountAmount ?? 0)}
+        </p>
+      )}
+
       {mode === 'PREPARING' && (
         <div className="flex flex-col gap-2.5 pt-0.5">
           <PaymentMethodSelector

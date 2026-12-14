@@ -12,12 +12,28 @@ export default async function ConfiguracionPage() {
     redirect('/login')
   }
 
-  const [store, cloudBanners] = await Promise.all([
+  const [store, cloudBanners, coupons] = await Promise.all([
     prisma.store.findUnique({ where: { id: user.store.id } }),
     prisma.bannerTemplate.findMany({
       where: { isActive: true },
       orderBy: { createdAt: 'desc' },
       select: { id: true, name: true, categoryHint: true, imageUrl: true },
+    }),
+    prisma.coupon.findMany({
+      where: { storeId: user.store.id },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        code: true,
+        discountType: true,
+        value: true,
+        minOrderAmount: true,
+        expiresAt: true,
+        maxUses: true,
+        usedCount: true,
+        active: true,
+        createdAt: true,
+      },
     }),
   ])
 
@@ -61,8 +77,22 @@ export default async function ConfiguracionPage() {
           whatsappClicks: store.whatsappClicks,
           headerBanner: store.headerBanner || '',
           trackStock: store.trackStock,
+          businessHours: store.businessHours,
+          acceptOrdersWhenClosed: store.acceptOrdersWhenClosed,
         }}
         cloudBanners={cloudBanners}
+        initialCoupons={coupons.map((coupon) => ({
+          id: coupon.id,
+          code: coupon.code,
+          discountType: coupon.discountType,
+          value: coupon.value,
+          minOrderAmount: coupon.minOrderAmount,
+          expiresAt: coupon.expiresAt ? coupon.expiresAt.toISOString() : null,
+          maxUses: coupon.maxUses,
+          usedCount: coupon.usedCount,
+          active: coupon.active,
+          createdAt: coupon.createdAt.toISOString(),
+        }))}
       />
     </div>
   )

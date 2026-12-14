@@ -5,6 +5,13 @@ import { BusinessType, WholesaleRuleType } from '../generated/prisma'
 import { uploadProductPhoto } from '../lib/cloudinary-upload'
 import { updateStoreSettingsAction } from '../app/actions/store.actions'
 import { getBusinessPreset } from '../config/business-presets'
+import {
+  normalizeWeeklyBusinessHours,
+  parseWeeklyBusinessHours,
+  type BusinessHoursDay,
+  type BusinessHoursDayKey,
+  type WeeklyBusinessHours,
+} from '../modules/storefront/business-hours'
 
 export interface StoreSettingsInitialData {
   name: string
@@ -30,6 +37,8 @@ export interface StoreSettingsInitialData {
   whatsappClicks: number
   headerBanner: string
   trackStock: boolean
+  businessHours?: unknown | null
+  acceptOrdersWhenClosed?: boolean
 }
 
 export function useStoreSettings(initial: StoreSettingsInitialData) {
@@ -77,6 +86,16 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
 
   const [trackStock, setTrackStock] = useState(initial.trackStock ?? false)
 
+  const [businessHoursEnabled, setBusinessHoursEnabled] = useState(
+    () => parseWeeklyBusinessHours(initial.businessHours) !== null
+  )
+  const [businessHours, setBusinessHours] = useState<WeeklyBusinessHours>(() =>
+    normalizeWeeklyBusinessHours(initial.businessHours)
+  )
+  const [acceptOrdersWhenClosed, setAcceptOrdersWhenClosed] = useState(
+    initial.acceptOrdersWhenClosed ?? true
+  )
+
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [savedSuccess, setSavedSuccess] = useState(false)
@@ -91,6 +110,31 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setWholesalePriceLabel(preset.wholesalePriceLabel)
     setTrackStock(preset.defaultTrackStock)
     setEnableOrderNotes(preset.defaultEnableOrderNotes)
+  }
+
+  const updateBusinessHoursDay = (
+    day: BusinessHoursDayKey,
+    patch: Partial<BusinessHoursDay>
+  ) => {
+    setBusinessHours((previous) => ({
+      ...previous,
+      [day]: { ...previous[day], ...patch },
+    }))
+  }
+
+  const copyMondayToAllDays = () => {
+    setBusinessHours((previous) => {
+      const monday = previous['1']
+      return {
+        '0': { ...monday },
+        '1': { ...monday },
+        '2': { ...monday },
+        '3': { ...monday },
+        '4': { ...monday },
+        '5': { ...monday },
+        '6': { ...monday },
+      }
+    })
   }
 
   const handleLogoUpload = async (file: File) => {
@@ -133,6 +177,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         enableOrderNotes,
         headerBanner,
         trackStock,
+        businessHours: businessHoursEnabled ? businessHours : null,
+        acceptOrdersWhenClosed,
       })
 
       if (result?.error) {
@@ -192,5 +238,12 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setHeaderBanner,
     trackStock,
     setTrackStock,
+    businessHoursEnabled,
+    setBusinessHoursEnabled,
+    businessHours,
+    updateBusinessHoursDay,
+    copyMondayToAllDays,
+    acceptOrdersWhenClosed,
+    setAcceptOrdersWhenClosed,
   }
 }

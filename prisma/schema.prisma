@@ -68,6 +68,11 @@ enum CashMovementType {
   OUT
 }
 
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -135,6 +140,8 @@ model Store {
   status             SubscriptionStatus @default(TRIAL)
   trialEndsAt        DateTime?
   trackStock         Boolean            @default(false)
+  businessHours      Json?
+  acceptOrdersWhenClosed Boolean        @default(true)
   ownerId            String             @unique
   owner              User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   products           Product[]
@@ -144,6 +151,7 @@ model Store {
   customers          Customer[]
   pushSubscriptions  PushSubscription[]
   cashShifts         CashShift[]
+  coupons            Coupon[]
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -181,6 +189,8 @@ model Order {
   paymentMethod PaymentMethod @default(CASH)
   isWholesale   Boolean       @default(false)
   totalAmount   Decimal       @db.Decimal(10, 2)
+  couponCode    String?
+  discountAmount Float        @default(0)
   notes         String?
   items         OrderItem[]
   // Fecha/hora en que la orden pasa a COMPLETED (venta realizada).
@@ -232,6 +242,25 @@ model CashMovement {
   createdAt DateTime         @default(now())
 
   @@index([shiftId])
+}
+
+model Coupon {
+  id             String       @id @default(cuid())
+  storeId        String
+  store          Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  code           String
+  discountType   DiscountType
+  value          Float
+  minOrderAmount Float?
+  expiresAt      DateTime?
+  maxUses        Int?
+  usedCount      Int          @default(0)
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([storeId, code])
+  @@index([storeId, active])
 }
 
 model PushSubscription {

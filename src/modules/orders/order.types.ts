@@ -6,6 +6,8 @@ export interface SerializedOrder extends EditableOrder {
   status: 'PENDING' | 'PREPARING' | 'COMPLETED' | 'CANCELLED'
   source?: 'CATALOG' | 'POS'
   paymentMethod?: PaymentMethod
+  couponCode?: string | null
+  discountAmount?: number
   createdAt: string
   confirmedAt: string | null
   /** Momento del último cambio (incluye la cancelación). */

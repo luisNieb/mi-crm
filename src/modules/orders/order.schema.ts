@@ -19,6 +19,7 @@ export const CreatePendingOrderSchema = z.object({
   customerPhone: z.string().trim().max(25).optional(),
   isWholesale: z.boolean(),
   totalAmount: z.number().nonnegative(),
+  couponCode: z.string().trim().max(40).nullable().optional(),
   notes: z.string().trim().max(300).nullable().optional(),
   items: z.array(OrderItemInputSchema).min(1, 'El carrito está vacío'),
 })

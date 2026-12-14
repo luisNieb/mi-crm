@@ -3,9 +3,13 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { BusinessType, WholesaleRuleType } from '@/src/generated/prisma'
+import { BusinessType, Prisma, WholesaleRuleType } from '@/src/generated/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
+import {
+  parseWeeklyBusinessHours,
+  type WeeklyBusinessHours,
+} from '@/src/modules/storefront/business-hours'
 
 
 // Agrega este helper arriba en src/actions/store.actions.ts
@@ -50,6 +54,8 @@ const UpdateStoreSettingsSchema = z.object({
   enableOrderNotes: z.boolean().optional(),
   headerBanner: z.string().max(50).optional().nullable(),
   trackStock: z.boolean().optional(),
+  businessHours: z.unknown().optional().nullable(),
+  acceptOrdersWhenClosed: z.boolean().optional(),
 })
 
 export async function updateStoreSettingsAction(
@@ -66,6 +72,14 @@ export async function updateStoreSettingsAction(
   }
 
   const data = parsed.data
+
+  let parsedBusinessHours: WeeklyBusinessHours | null = null
+  if (data.businessHours != null) {
+    parsedBusinessHours = parseWeeklyBusinessHours(data.businessHours)
+    if (!parsedBusinessHours) {
+      return { error: 'El horario de atención no es válido.' }
+    }
+  }
 
   const updated = await prisma.store.update({
     where: { id: user.store.id },
@@ -91,6 +105,10 @@ export async function updateStoreSettingsAction(
       enableOrderNotes: data.enableOrderNotes ?? false,
       headerBanner: data.headerBanner || null,
       trackStock: data.trackStock ?? false,
+      businessHours: parsedBusinessHours
+        ? (parsedBusinessHours as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull,
+      acceptOrdersWhenClosed: data.acceptOrdersWhenClosed ?? true,
     },
   })
 

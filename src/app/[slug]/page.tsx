@@ -8,6 +8,7 @@ import { getHeaderPreset } from '@/src/lib/header-presets'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
+import { evaluateStoreSchedule } from '@/src/modules/storefront/business-hours'
 
 
 
@@ -121,6 +122,10 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
   // Etiquetas con respaldo en el preset del giro: corrige tiendas FOOD que
   // aún conservan "Menudeo" / "Mayoreo" de la migración inicial.
   const priceLabels = resolvePriceLabels(store)
+  const schedule = evaluateStoreSchedule(
+    store.businessHours,
+    store.acceptOrdersWhenClosed
+  )
 
   const wholesaleBannerText =
     store.wholesaleRuleType === 'MIN_PIECES'
@@ -187,6 +192,23 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
                 <p className="mt-0.5 truncate text-xs text-white/85">
                   📍 {store.address}
                 </p>
+              )}
+              {schedule.hasSchedule && schedule.statusLabel && (
+                <span
+                  className={`mt-1.5 inline-flex max-w-full items-center gap-1 truncate rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                    schedule.isOpen
+                      ? 'bg-emerald-400 text-emerald-950'
+                      : 'bg-amber-300 text-amber-950'
+                  }`}
+                >
+                  <span
+                    aria-hidden
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      schedule.isOpen ? 'bg-emerald-800' : 'bg-amber-800'
+                    }`}
+                  />
+                  {schedule.statusLabel}
+                </span>
               )}
             </div>
           </div>
@@ -261,6 +283,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
           }}
           trackStock={store.trackStock}
           products={serializedProducts}
+          schedule={schedule}
         />
       </main>
     </div>

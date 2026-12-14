@@ -431,6 +431,13 @@ export function OrdersDashboard({
                   </p>
                 )}
 
+                {(order.discountAmount ?? 0) > 0 && (
+                  <p className="rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800">
+                    🎟️ Cupón {order.couponCode ?? 'aplicado'} · Descuento -$
+                    {(order.discountAmount ?? 0).toLocaleString('es-MX')}
+                  </p>
+                )}
+
                 {/* Acciones según estado */}
                 {order.status === 'PENDING' ? (
                   <div className="flex flex-col gap-2.5 pt-1">
