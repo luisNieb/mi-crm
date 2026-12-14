@@ -1,4 +1,9 @@
 import { prisma } from '@/src/lib/prisma'
+import {
+  getMexicoDateKey,
+  getMexicoDayBounds,
+  getMexicoDayStart,
+} from '@/src/lib/date-mx'
 import { ColorVariant } from '@/src/types/catalog'
 import { getTotalProductStock } from '@/src/modules/inventory/stock.service'
 
@@ -6,6 +11,8 @@ export interface StoreSalesSnapshot {
   storeName: string
   currency: 'MXN'
   generatedAt: string
+  /** Zona horaria en la que están expresadas las fechas del snapshot. */
+  timeZone: 'America/Mexico_City'
   trackStock: boolean
   pendingOrders: {
     count: number
@@ -14,6 +21,12 @@ export interface StoreSalesSnapshot {
   preparingOrders: {
     count: number
     estimatedAmount: number
+  }
+  /** Ventas de hoy, en hora de México. */
+  today: {
+    date: string // YYYY-MM-DD
+    ordersCount: number
+    revenue: number
   }
   completedLast30Days: {
     totalOrders: number
@@ -44,7 +57,9 @@ export async function getStoreSalesSnapshot(
     select: { name: true, trackStock: true },
   })
 
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+  const now = new Date()
+  const today = getMexicoDayBounds(now)
+  const thirtyDaysStart = getMexicoDayStart(now, -29)
 
   const [openOrders, completedOrders, activeProducts] = await Promise.all([
     prisma.order.findMany({
@@ -55,9 +70,15 @@ export async function getStoreSalesSnapshot(
       where: {
         storeId,
         status: 'COMPLETED',
-        confirmedAt: { gte: thirtyDaysAgo },
+        OR: [
+          { confirmedAt: { gte: thirtyDaysStart } },
+          { confirmedAt: null, createdAt: { gte: thirtyDaysStart } },
+        ],
       },
-      orderBy: { confirmedAt: 'desc' },
+      orderBy: [
+        { confirmedAt: { sort: 'desc', nulls: 'last' } },
+        { createdAt: 'desc' },
+      ],
       include: {
         items: {
           select: {
@@ -89,8 +110,11 @@ export async function getStoreSalesSnapshot(
     0
   )
 
-  // 2. Ventas cerradas (últimos 30 días) + desglose diario + top productos
+  // 2. Ventas cerradas (últimos 30 días) + desglose diario + top productos.
+  //    Cada venta se agrupa por su día local en México, no por la fecha UTC.
   let totalRevenue = 0
+  let todayRevenue = 0
+  let todayOrdersCount = 0
   const byDay = new Map<string, { ordersCount: number; revenue: number }>()
   const byProduct = new Map<string, { unitsSold: number; revenue: number }>()
 
@@ -98,13 +122,17 @@ export async function getStoreSalesSnapshot(
     const amount = Number(order.totalAmount)
     totalRevenue += amount
 
-    const dateKey = (order.confirmedAt ?? order.createdAt)
-      .toISOString()
-      .slice(0, 10)
+    const soldAt = order.confirmedAt ?? order.createdAt
+    const dateKey = getMexicoDateKey(soldAt)
     const dayEntry = byDay.get(dateKey) ?? { ordersCount: 0, revenue: 0 }
     dayEntry.ordersCount += 1
     dayEntry.revenue += amount
     byDay.set(dateKey, dayEntry)
+
+    if (soldAt >= today.start && soldAt <= today.end) {
+      todayOrdersCount += 1
+      todayRevenue += amount
+    }
 
     for (const item of order.items) {
       const prodEntry = byProduct.get(item.productName) ?? {
@@ -143,6 +171,7 @@ export async function getStoreSalesSnapshot(
     storeName: store.name,
     currency: 'MXN',
     generatedAt: new Date().toISOString(),
+    timeZone: 'America/Mexico_City',
     trackStock: store.trackStock,
     pendingOrders: {
       count: pendingOrders.length,
@@ -151,6 +180,11 @@ export async function getStoreSalesSnapshot(
     preparingOrders: {
       count: preparingOrders.length,
       estimatedAmount: preparingEstimated,
+    },
+    today: {
+      date: getMexicoDateKey(now),
+      ordersCount: todayOrdersCount,
+      revenue: todayRevenue,
     },
     completedLast30Days: {
       totalOrders: completedOrders.length,

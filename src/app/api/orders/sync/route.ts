@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { getCurrentUser } from '@/src/lib/auth'
-import { getLocalDayKey } from '@/src/lib/date'
+import { getMexicoDateKey } from '@/src/lib/date-mx'
 import { prisma } from '@/src/lib/prisma'
 
 /**
@@ -40,7 +40,7 @@ export async function GET() {
     // Al cambiar el día operativo (medianoche en America/Mexico_City) la huella
     // cambia aunque no haya pedidos nuevos, para que /pedidos refresque su
     // vista "de hoy" sin esperar a una venta.
-    const dayKey = getLocalDayKey()
+    const dayKey = getMexicoDateKey()
 
     return NextResponse.json(
       {

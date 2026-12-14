@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 
 import { getCurrentUser } from '@/src/lib/auth'
-import { getTodayLocalBounds } from '@/src/lib/date'
+import { getMexicoDayBounds } from '@/src/lib/date-mx'
 import { prisma } from '@/src/lib/prisma'
 import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
 import { ColorVariant } from '@/src/types/catalog'
@@ -18,7 +18,7 @@ export default async function PedidosPage() {
 
   // /pedidos es una vista estrictamente operativa del día: "hoy" se calcula en
   // la zona horaria del negocio, no en la del servidor (Vercel corre en UTC).
-  const today = getTodayLocalBounds()
+  const today = getMexicoDayBounds()
 
   const orderInclude = {
     items: true,

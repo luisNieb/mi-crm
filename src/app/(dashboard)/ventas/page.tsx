@@ -1,4 +1,9 @@
 import { getCurrentUser } from '@/src/lib/auth'
+import {
+  getMexicoDayBounds,
+  getMexicoDayStart,
+  getMexicoMonthStart,
+} from '@/src/lib/date-mx'
 import { prisma } from '@/src/lib/prisma'
 import { OrdersDashboard } from '@/src/modules/orders/conponents/OrdersDashboard'
 import { ColorVariant } from '@/src/types/catalog'
@@ -57,10 +62,13 @@ export default async function VentasPage() {
     }),
   ])
 
+  // Cortes diarios en hora de México: con la zona del servidor (UTC), el día
+  // cortaría a las 18:00 locales y las ventas de la tarde/noche se irían al
+  // día siguiente.
   const now = new Date()
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+  const today = getMexicoDayBounds(now)
+  const sevenDaysStart = getMexicoDayStart(now, -6)
+  const monthStart = getMexicoMonthStart(now)
 
   let todayTotal = 0
   let last7DaysTotal = 0
@@ -68,11 +76,15 @@ export default async function VentasPage() {
 
   for (const o of orders) {
     // Solo las ventas realizadas cuentan como ingreso.
-    if (o.status !== 'COMPLETED' || !o.confirmedAt) continue
+    if (o.status !== 'COMPLETED') continue
     const amount = Number(o.totalAmount)
-    if (o.confirmedAt >= startOfToday) todayTotal += amount
-    if (o.confirmedAt >= sevenDaysAgo) last7DaysTotal += amount
-    if (o.confirmedAt >= startOfMonth) monthTotal += amount
+    // Igual que en reportes: la fecha de venta es `confirmedAt` y, si la orden
+    // es histórica y no lo tiene, su `createdAt`.
+    const soldAt = o.confirmedAt ?? o.createdAt
+
+    if (soldAt >= today.start && soldAt <= today.end) todayTotal += amount
+    if (soldAt >= sevenDaysStart) last7DaysTotal += amount
+    if (soldAt >= monthStart) monthTotal += amount
   }
 
   const preparingCount = preparingSummary._count._all

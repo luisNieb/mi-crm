@@ -454,7 +454,7 @@ export function PedidosOperaciones({
   )
 
   // El servidor ya entrega únicamente los movimientos de hoy en
-  // `America/Mexico_City` (ver `getTodayLocalBounds`), así que el resumen y
+  // `America/Mexico_City` (ver `getMexicoDayBounds`), así que el resumen y
   // los contadores reflejan solo la operación del día.
   const completedToday = useMemo(
     () =>
