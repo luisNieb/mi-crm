@@ -225,7 +225,7 @@ export function CashRegisterView({
   const movementType = activeModal === 'MOVEMENT_IN' ? 'IN' : 'OUT'
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-10 pt-1">
+    <div className="mx-auto w-full max-w-7xl pb-10 pt-1">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>

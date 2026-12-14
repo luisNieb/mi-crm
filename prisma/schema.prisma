@@ -78,6 +78,11 @@ enum FulfillmentType {
   DELIVERY
 }
 
+enum StoreRole {
+  OWNER
+  STAFF
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -85,6 +90,7 @@ model User {
   password  String?
   role         UserRole @default(USER)
   store     Store?
+  storeMemberships StoreMember[]
   createdAt DateTime @default(now())
  
 }
@@ -159,6 +165,8 @@ model Store {
   pushSubscriptions  PushSubscription[]
   cashShifts         CashShift[]
   coupons            Coupon[]
+  members            StoreMember[]
+  staff              StoreStaff[]
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -256,6 +264,33 @@ model CashMovement {
   createdAt DateTime         @default(now())
 
   @@index([shiftId])
+}
+
+model StoreMember {
+  id        String    @id @default(cuid())
+  storeId   String
+  store     Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      StoreRole @default(STAFF)
+  createdAt DateTime  @default(now())
+
+  @@unique([storeId, userId])
+  @@index([userId])
+}
+
+model StoreStaff {
+  id           String   @id @default(cuid())
+  storeId      String
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name         String
+  username     String
+  passwordHash String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([storeId, username])
 }
 
 model Coupon {

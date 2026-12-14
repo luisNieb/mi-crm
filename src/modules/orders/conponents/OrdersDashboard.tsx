@@ -22,6 +22,7 @@ import {
   type PaymentMethod,
 } from '../payment-method'
 import { PaymentMethodSelector } from '../PaymentMethodSelector'
+import { buildSalesCsv } from '../sales-export'
 
 export type { SerializedOrder } from '../order.types'
 
@@ -32,6 +33,8 @@ interface OrdersDashboardProps {
   orders: SerializedOrder[]
   catalogProducts: CatalogProductOption[]
   storeInfo: ReceiptStoreInfo
+  storeSlug: string
+  canExportSales: boolean
   dateFilter: {
     selectedDateKey: string
     todayDateKey: string
@@ -57,6 +60,8 @@ export function OrdersDashboard({
   storeInfo,
   orders,
   catalogProducts,
+  storeSlug,
+  canExportSales,
   dateFilter,
   kpis,
   onOpenAiAssistant,
@@ -76,6 +81,7 @@ export function OrdersDashboard({
     Record<string, PaymentMethod>
   >({})
   const [isPending, startTransition] = useTransition()
+  const [isRefreshing, startRefresh] = useTransition()
 
   const getOrderPaymentMethod = (order: SerializedOrder): PaymentMethod =>
     paymentMethods[order.id] ?? order.paymentMethod ?? 'CASH'
@@ -157,8 +163,63 @@ export function OrdersDashboard({
     })
   }
 
+  const handleExportCsv = () => {
+    const csv = buildSalesCsv(completedOrders)
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `ventas-${storeSlug}-${dateFilter.selectedDateKey}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   return (
     <div className="flex flex-col gap-4 pb-10">
+      {/* Header horizontal */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h1 className="text-lg font-extrabold text-gray-900">
+            Ventas y Pedidos WhatsApp
+          </h1>
+          <p className="mt-0.5 text-xs text-gray-500">
+            Confirma tus ventas cerradas, ajusta piezas y controla tus ingresos.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+          <Link
+            href="/vender"
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-gray-900 px-3 text-xs font-bold text-white transition-colors hover:bg-gray-800"
+          >
+            + Nueva venta
+          </Link>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            isLoading={isRefreshing}
+            onClick={() => startRefresh(() => router.refresh())}
+            className="shrink-0 text-[11px] font-semibold text-gray-600"
+          >
+            {isRefreshing ? 'Actualizando…' : '↻ Actualizar'}
+          </Button>
+
+          {canExportSales && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 cursor-pointer"
+            >
+              Exportar CSV
+            </button>
+          )}
+        </div>
+      </div>
+
       {notice && (
         <div
           role="status"
@@ -177,26 +238,52 @@ export function OrdersDashboard({
         </div>
       )}
 
-      {/* KPIs de Ingresos Cerrados */}
-      <div className="grid grid-cols-3 gap-2.5">
-        <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
-          <span className="text-[11px] text-gray-500">Hoy</span>
-          <p className="mt-0.5 text-base font-extrabold text-gray-900">
-            ${kpis.todayTotal.toLocaleString('es-MX')}
-          </p>
+      {/* Fila superior de resumen: KPIs + Asistente IA */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
+              <span className="text-[11px] text-gray-500">Hoy</span>
+              <p className="mt-0.5 text-base font-extrabold text-gray-900">
+                ${kpis.todayTotal.toLocaleString('es-MX')}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
+              <span className="text-[11px] text-gray-500">7 días</span>
+              <p className="mt-0.5 text-base font-extrabold text-gray-900">
+                ${kpis.last7DaysTotal.toLocaleString('es-MX')}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
+              <span className="text-[11px] text-gray-500">Este mes</span>
+              <p className="mt-0.5 text-base font-extrabold text-emerald-600">
+                ${kpis.monthTotal.toLocaleString('es-MX')}
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
-          <span className="text-[11px] text-gray-500">7 días</span>
-          <p className="mt-0.5 text-base font-extrabold text-gray-900">
-            ${kpis.last7DaysTotal.toLocaleString('es-MX')}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
-          <span className="text-[11px] text-gray-500">Este mes</span>
-          <p className="mt-0.5 text-base font-extrabold text-emerald-600">
-            ${kpis.monthTotal.toLocaleString('es-MX')}
-          </p>
-        </div>
+
+        {!onOpenAiAssistant && (
+          <div className="lg:col-span-5">
+            <button
+              type="button"
+              onClick={() => setIsAiModalOpen(true)}
+              className="flex h-full w-full items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-left transition-colors hover:bg-indigo-100/70 cursor-pointer"
+            >
+              <div>
+                <p className="text-xs font-extrabold text-indigo-950">
+                  ✨ Preguntar a mis ventas (Voz o Texto)
+                </p>
+                <p className="text-[11px] text-indigo-700">
+                  Ej. &ldquo;Dame el resumen de ventas de los últimos 5 días&rdquo;
+                </p>
+              </div>
+              <span className="shrink-0 rounded-xl bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                Consultar
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Indicador separado: comandas que aún no son ingresos */}
@@ -221,66 +308,74 @@ export function OrdersDashboard({
         </Link>
       )}
 
-      {/* Botón hacia el Asistente IA de Ventas (se conecta en Fase 4) */}
-      {!onOpenAiAssistant && (
-        <button
-          type="button"
-          onClick={() => setIsAiModalOpen(true)}
-          className="flex w-full items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-left transition-colors hover:bg-indigo-100/70 cursor-pointer"
-        >
-          <div>
-            <p className="text-xs font-extrabold text-indigo-950">
-              ✨ Preguntar a mis ventas (Voz o Texto)
-            </p>
-            <p className="text-[11px] text-indigo-700">
-              Ej. &ldquo;Dame el resumen de ventas de los últimos 5 días&rdquo;
-            </p>
+      {/* Barra de controles: fecha a la izquierda, pestañas a la derecha */}
+      <div className="flex flex-col gap-2.5 rounded-xl border border-gray-200 bg-white px-2.5 py-2 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-600">
+            <span>Fecha de ventas</span>
+            <input
+              type="date"
+              value={dateFilter.selectedDateKey}
+              max={dateFilter.todayDateKey}
+              onChange={(event) => {
+                if (event.target.value) goToDate(event.target.value)
+              }}
+              className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs font-semibold text-gray-900 focus:border-gray-900 focus:outline-none"
+            />
+          </label>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => goToDate(dateFilter.todayDateKey)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                isViewingToday
+                  ? 'bg-gray-900 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              Hoy
+            </button>
+            <button
+              type="button"
+              onClick={() => goToDate(dateFilter.yesterdayDateKey)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                dateFilter.selectedDateKey === dateFilter.yesterdayDateKey
+                  ? 'bg-gray-900 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              Ayer
+            </button>
           </div>
-          <span className="rounded-xl bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white">
-            Consultar
-          </span>
-        </button>
-      )
+        </div>
 
-      }
-
-      {/* Filtro de fecha de las ventas realizadas */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-2.5 py-2 shadow-2xs">
-        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-600">
-          <span>Fecha de ventas</span>
-          <input
-            type="date"
-            value={dateFilter.selectedDateKey}
-            max={dateFilter.todayDateKey}
-            onChange={(event) => {
-              if (event.target.value) goToDate(event.target.value)
-            }}
-            className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs font-semibold text-gray-900 focus:border-gray-900 focus:outline-none"
-          />
-        </label>
-
-        <div className="flex items-center gap-1.5">
+        <div className="grid grid-cols-2 rounded-xl bg-gray-200/75 p-1 lg:w-[340px] lg:shrink-0">
           <button
             type="button"
-            onClick={() => goToDate(dateFilter.todayDateKey)}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-              isViewingToday
-                ? 'bg-gray-900 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+            onClick={() => setActiveTab('PENDING')}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'PENDING'
+              ? 'bg-white text-gray-900 shadow-2xs'
+              : 'text-gray-600 hover:text-gray-900'
+              }`}
           >
-            Hoy
+            <span>Por confirmar</span>
+            {pendingOrders.length > 0 && (
+              <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                {pendingOrders.length}
+              </span>
+            )}
           </button>
+
           <button
             type="button"
-            onClick={() => goToDate(dateFilter.yesterdayDateKey)}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-              dateFilter.selectedDateKey === dateFilter.yesterdayDateKey
-                ? 'bg-gray-900 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+            onClick={() => setActiveTab('COMPLETED')}
+            className={`rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'COMPLETED'
+              ? 'bg-white text-gray-900 shadow-2xs'
+              : 'text-gray-600 hover:text-gray-900'
+              }`}
           >
-            Ayer
+            Ventas realizadas ({completedOrders.length})
           </button>
         </div>
       </div>
@@ -302,36 +397,6 @@ export function OrdersDashboard({
           </button>
         </div>
       )}
-
-      {/* Pestañas: Por confirmar vs Ventas realizadas */}
-      <div className="grid grid-cols-2 rounded-xl bg-gray-200/75 p-1">
-        <button
-          type="button"
-          onClick={() => setActiveTab('PENDING')}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'PENDING'
-            ? 'bg-white text-gray-900 shadow-2xs'
-            : 'text-gray-600 hover:text-gray-900'
-            }`}
-        >
-          <span>Por confirmar</span>
-          {pendingOrders.length > 0 && (
-            <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-              {pendingOrders.length}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('COMPLETED')}
-          className={`rounded-lg py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'COMPLETED'
-            ? 'bg-white text-gray-900 shadow-2xs'
-            : 'text-gray-600 hover:text-gray-900'
-            }`}
-        >
-          Ventas realizadas ({completedOrders.length})
-        </button>
-      </div>
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
@@ -358,7 +423,7 @@ export function OrdersDashboard({
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {visibleOrders.map((order) => {
             const totalPieces = order.items.reduce(
               (acc, i) => acc + i.quantity,
@@ -367,8 +432,9 @@ export function OrdersDashboard({
             return (
               <div
                 key={order.id}
-                className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs flex flex-col gap-3"
+                className="flex h-full flex-col justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs"
               >
+                <div className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
@@ -478,6 +544,8 @@ export function OrdersDashboard({
                     </div>
                   </div>
                 )}
+
+                </div>
 
                 {/* Acciones según estado */}
                 {order.status === 'PENDING' ? (

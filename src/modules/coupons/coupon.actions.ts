@@ -7,6 +7,7 @@ import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { parseMexicoDateKey } from '@/src/lib/date-mx'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
+import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 import { validateAndCalculateCoupon } from './coupon.calculations'
 import type { CouponCartValidationResult } from './coupon.types'
 
@@ -48,6 +49,7 @@ async function getAuthorizedStore() {
     throw new Error('No autorizado.')
   }
 
+  assertStorePermission(user.storeRole, 'manageSettings')
   const { store } = await assertStoreOperational(user.store.id)
   return store
 }

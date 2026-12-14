@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, FormEvent } from 'react'
+import Link from 'next/link'
 
 import { useAuthForm } from '@/src/hooks/useAuthForm'
 import { BusinessTypeSelector } from '@/src/components/shared/BusinessTypeSelector'
@@ -133,6 +134,16 @@ export default function RegisterPage() {
           Crear mi catálogo gratis
         </Button>
       </form>
+
+      <div className="mt-5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-3 text-center text-xs text-sky-900">
+        <p className="font-bold">¿Eres colaborador de alguna tienda?</p>
+        <Link
+          href="/login?modo=colaborador"
+          className="mt-1 inline-block font-semibold underline underline-offset-2 hover:text-sky-700"
+        >
+          Ingresa aquí con tu usuario y contraseña
+        </Link>
+      </div>
     </AuthCard>
   )
 }

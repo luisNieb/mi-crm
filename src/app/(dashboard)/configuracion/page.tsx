@@ -2,6 +2,8 @@ import { StoreSettingsForm } from '@/src/components/shared/StoreSettingsForm'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { redirect } from 'next/navigation'
+import { guardStorePage } from '@/src/modules/auth/store-permissions'
+import type { TeamMemberItem } from '@/src/modules/team/team.types'
 
 // Depende de la sesión y de la configuración de la tienda: render por request
 export const instant = false
@@ -11,9 +13,24 @@ export default async function ConfiguracionPage() {
   if (!user || !user.store) {
     redirect('/login')
   }
+  guardStorePage(user.storeRole, 'manageSettings')
 
   const [store, cloudBanners, coupons] = await Promise.all([
-    prisma.store.findUnique({ where: { id: user.store.id } }),
+    prisma.store.findUnique({
+      where: { id: user.store.id },
+      include: {
+        staff: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            active: true,
+            createdAt: true,
+          },
+        },
+      },
+    }),
     prisma.bannerTemplate.findMany({
       where: { isActive: true },
       orderBy: { createdAt: 'desc' },
@@ -41,8 +58,16 @@ export default async function ConfiguracionPage() {
     redirect('/login')
   }
 
+  const initialTeamMembers: TeamMemberItem[] = store.staff.map((member) => ({
+    id: member.id,
+    name: member.name,
+    username: member.username,
+    active: member.active,
+    createdAt: member.createdAt.toISOString(),
+  }))
+
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-24 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl pb-24">
       <div className="mb-6 flex flex-col gap-1">
         <h1 className="text-lg font-bold text-gray-900">Ajustes de mi tienda</h1>
         <p className="text-xs text-gray-500">
@@ -83,6 +108,7 @@ export default async function ConfiguracionPage() {
           deliveryFee: store.deliveryFee,
         }}
         cloudBanners={cloudBanners}
+        initialTeamMembers={initialTeamMembers}
         initialCoupons={coupons.map((coupon) => ({
           id: coupon.id,
           code: coupon.code,

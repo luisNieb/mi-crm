@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
+import { guardStorePage } from '@/src/modules/auth/store-permissions'
 import { NuevoProductoClient } from './NuevoProductoClient'
 
 // Depende de la sesión y de la configuración de existencias de la tienda
@@ -11,6 +12,7 @@ export default async function NuevoProductoPage() {
   if (!user || !user.store) {
     redirect('/login')
   }
+  guardStorePage(user.storeRole, 'manageCatalog')
 
   const store = await prisma.store.findUnique({
     where: { id: user.store.id },

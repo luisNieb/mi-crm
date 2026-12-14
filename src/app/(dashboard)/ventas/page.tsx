@@ -8,9 +8,9 @@ import {
 } from '@/src/lib/date-mx'
 import { prisma } from '@/src/lib/prisma'
 import { OrdersDashboard } from '@/src/modules/orders/conponents/OrdersDashboard'
+import { canExportSales } from '@/src/modules/auth/store-permissions'
 import { ColorVariant } from '@/src/types/catalog'
 import { redirect } from 'next/navigation'
-import { VentasHeader } from './VentasHeader'
 
 interface VentasPageProps {
   // En Next.js 15+ `searchParams` llega como Promise.
@@ -48,6 +48,7 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
         where: { id: user.store.id },
         select: {
           name: true,
+          slug: true,
           businessType: true,
           whatsappNumber: true,
           primaryColor: true,
@@ -198,11 +199,11 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
   }))
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-5">
-      <VentasHeader />
-
+    <div className="w-full">
       <OrdersDashboard
         storeInfo={{ ...store, brandColor: store.primaryColor }}
+        storeSlug={store.slug}
+        canExportSales={canExportSales(user.storeRole)}
         orders={serializedOrders}
         catalogProducts={catalogProducts}
         dateFilter={{

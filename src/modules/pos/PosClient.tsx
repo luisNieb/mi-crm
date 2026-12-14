@@ -448,9 +448,9 @@ export function PosClient({
 
   return (
     <div className="relative pb-32 lg:pb-8">
-      <div className="lg:grid lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_420px] lg:items-start lg:gap-6">
+      <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         {/* Catálogo */}
-        <div className="min-w-0">
+        <div className="min-w-0 lg:col-span-8">
           <div className="mb-4 flex items-start justify-between gap-2">
             <div>
               <h1 className="text-lg font-extrabold text-gray-900">
@@ -579,7 +579,7 @@ export function PosClient({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
               {filteredProducts.map((product) => {
                 const combos = getAvailableCombos(product, trackStock)
                 const isSoldOut = combos.length === 0
@@ -670,7 +670,7 @@ export function PosClient({
         </div>
 
         {/* Ticket de cobro fijo en escritorio */}
-        <aside className="hidden overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:sticky lg:top-[4.5rem] lg:flex lg:h-[calc(100vh-130px)] lg:flex-col">
+        <aside className="hidden overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:sticky lg:top-6 lg:col-span-4 lg:flex lg:h-[calc(100vh-120px)] lg:flex-col">
           <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
             <div>
               <h2 className="text-sm font-extrabold text-gray-900">

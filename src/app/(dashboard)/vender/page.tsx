@@ -64,7 +64,7 @@ export default async function VenderPage() {
   }))
 
   return (
-    <div className="pt-1">
+    <div className="mx-auto w-full max-w-7xl pt-1">
       <PosClient
         products={posProducts}
         labels={{

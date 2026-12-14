@@ -1,9 +1,7 @@
 import { cookies } from 'next/headers'
 import { SignJWT, jwtVerify } from 'jose'
+import type { StoreRole } from '@/src/generated/prisma'
 import { prisma } from './prisma'
-
-
-
 
 const COOKIE_NAME = 'catalogo_session'
 const secretKey = new TextEncoder().encode(
@@ -11,8 +9,11 @@ const secretKey = new TextEncoder().encode(
 )
 
 export interface SessionPayload {
-  userId: string
-  email: string
+  userId?: string
+  email?: string
+  staffId?: string
+  storeId?: string
+  role?: 'STAFF'
 }
 
 // Crear cookie de sesión HttpOnly (duración 30 días para que el comerciante no tenga que loguearse diario en su celular)
@@ -48,42 +49,93 @@ export async function verifySession(): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, secretKey)
     return {
-      userId: payload.userId as string,
-      email: payload.email as string,
+      userId:
+        typeof payload.userId === 'string' ? payload.userId : undefined,
+      email: typeof payload.email === 'string' ? payload.email : undefined,
+      staffId:
+        typeof payload.staffId === 'string' ? payload.staffId : undefined,
+      storeId:
+        typeof payload.storeId === 'string' ? payload.storeId : undefined,
+      role: payload.role === 'STAFF' ? 'STAFF' : undefined,
     }
   } catch {
     return null
   }
 }
 
-// Helper usado por Server Actions y Route Handlers
+const activeStoreSelect = {
+  id: true,
+  slug: true,
+  name: true,
+  businessType: true,
+  status: true,
+  trialEndsAt: true,
+  createdAt: true,
+  option1Label: true,
+  option2Label: true,
+  retailPriceLabel: true,
+  wholesalePriceLabel: true,
+} as const
+
+// Helper usado por Server Actions, páginas y Route Handlers.
+// Resuelve la sesión de dueño (User) o de colaborador (StoreStaff activo).
 export async function getCurrentUser() {
   const session = await verifySession()
   if (!session) return null
 
-  return prisma.user.findUnique({
+  if (session.staffId) {
+    if (session.role !== 'STAFF') return null
+
+    const staff = await prisma.storeStaff.findUnique({
+      where: { id: session.staffId },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        active: true,
+        storeId: true,
+        store: { select: activeStoreSelect },
+      },
+    })
+
+    // Si el dueño pausa o elimina al colaborador, la sesión deja de ser válida.
+    if (
+      !staff ||
+      !staff.active ||
+      (session.storeId && staff.storeId !== session.storeId)
+    ) {
+      return null
+    }
+
+    return {
+      id: staff.id,
+      email: staff.username,
+      name: staff.name,
+      role: 'USER' as const,
+      store: staff.store,
+      storeRole: 'STAFF' as StoreRole,
+    }
+  }
+
+  if (!session.userId) return null
+
+  const data = await prisma.user.findUnique({
     where: { id: session.userId },
     select: {
       id: true,
       email: true,
       name: true,
-      role:true,
+      role: true,
       store: {
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          businessType: true,
-          status: true,
-          trialEndsAt: true,
-          createdAt: true,
-          option1Label: true,
-          option2Label: true,
-          retailPriceLabel: true,
-          wholesalePriceLabel: true,
-        },
+        select: activeStoreSelect,
       },
     },
-    
   })
+
+  if (!data) return null
+
+  return {
+    ...data,
+    storeRole: (data.store ? 'OWNER' : null) as StoreRole | null,
+  }
 }

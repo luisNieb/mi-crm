@@ -3,15 +3,27 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
+import {
+  canManageCatalog,
+  canManageSettings,
+} from '@/src/modules/auth/store-permissions'
+import type { StoreRole } from '@/src/generated/prisma'
 
 interface MobileNavProps {
   storeSlug: string
   ordersBadgeCount: number
+  storeRole: StoreRole
 }
 
-export function MobileNav({ storeSlug, ordersBadgeCount }: MobileNavProps) {
+export function MobileNav({
+  storeSlug,
+  ordersBadgeCount,
+  storeRole,
+}: MobileNavProps) {
   const pathname = usePathname()
   const [copied, setCopied] = useState(false)
+  const canSettings = canManageSettings(storeRole)
+  const canCatalog = canManageCatalog(storeRole)
 
   const handleCopyLink = async () => {
     const publicUrl = `${window.location.origin}/${storeSlug}`
@@ -21,7 +33,7 @@ export function MobileNav({ storeSlug, ordersBadgeCount }: MobileNavProps) {
   }
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 bg-white/95 backdrop-blur-md pb-safe">
+    <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden">
       <div className="mx-auto flex h-16 max-w-lg items-center justify-around gap-0.5 overflow-x-auto px-1 no-scrollbar">
         <Link
           href="/inventario"
@@ -33,13 +45,15 @@ export function MobileNav({ storeSlug, ordersBadgeCount }: MobileNavProps) {
           <span>Inventario</span>
         </Link>
 
-        <Link
-          href="/nuevo"
-          className="-mt-5 flex h-14 shrink-0 items-center gap-1.5 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white shadow-lg active:scale-95 transition-transform"
-        >
-          <span className="text-lg leading-none">+</span>
-          <span>Subir IA</span>
-        </Link>
+        {canCatalog && (
+          <Link
+            href="/nuevo"
+            className="-mt-5 flex h-14 shrink-0 items-center gap-1.5 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white shadow-lg active:scale-95 transition-transform"
+          >
+            <span className="text-lg leading-none">+</span>
+            <span>Subir IA</span>
+          </Link>
+        )}
 
         <Link
           href="/vender"
@@ -85,15 +99,17 @@ export function MobileNav({ storeSlug, ordersBadgeCount }: MobileNavProps) {
           <span>{copied ? '¡Copiado!' : 'Mi Link'}</span>
         </button>
 
-        <Link
-          href="/configuracion"
-          className={`flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
-            pathname === '/configuracion' ? 'text-gray-900 font-semibold' : 'text-gray-500'
-          }`}
-        >
-          <span className="text-lg leading-none">⚙️</span>
-          <span>Ajustes</span>
-        </Link>
+        {canSettings && (
+          <Link
+            href="/configuracion"
+            className={`flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
+              pathname === '/configuracion' ? 'text-gray-900 font-semibold' : 'text-gray-500'
+            }`}
+          >
+            <span className="text-lg leading-none">⚙️</span>
+            <span>Ajustes</span>
+          </Link>
+        )}
 
          <Link
           href="/ventas"

@@ -9,6 +9,7 @@ import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { deleteCloudinaryImageByUrl } from '@/src/lib/cloudinary'
 import { getCurrentUser } from '@/src/lib/auth'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
+import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 
 
 const DEFAULT_ACTION_ERROR =
@@ -45,19 +46,13 @@ function validationFailure(error: z.ZodError): ActionFailure {
   }
 }
 
-// Helper para obtener la tienda verificada y operativa (incluye validación de trial de 15 días)
+// Helper para obtener la tienda activa verificada y operativa (incluye validación de trial de 15 días)
 async function getAuthorizedStore() {
   const user = await getCurrentUser()
-  if (!user) throw new Error('No autorizado')
+  if (!user || !user.store) throw new Error('No autorizado')
 
-  const ownedStore = await prisma.store.findUnique({
-    where: { ownerId: user.id },
-    select: { id: true },
-  })
-
-  if (!ownedStore) throw new Error('Tienda no encontrada')
-
-  const { store } = await assertStoreOperational(ownedStore.id)
+  assertStorePermission(user.storeRole, 'manageCatalog')
+  const { store } = await assertStoreOperational(user.store.id)
   return store
 }
 

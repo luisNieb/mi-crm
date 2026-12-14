@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { assertStoreOperational } from '../subsbriptions/subscription'
 import { Prisma } from '@/src/generated/prisma'
 import { prisma } from '@/src/lib/prisma'
+import { canManageCatalog } from '../auth/store-permissions'
 
 
 const UpdateProductStockSchema = z.object({
@@ -35,6 +36,11 @@ export async function updateProductVariantsStockAction(input: {
     const user = await getCurrentUser()
     if (!user || !user.store) {
       return { error: 'No autorizado.' }
+    }
+    if (!canManageCatalog(user.storeRole)) {
+      return {
+        error: 'Solo el propietario puede modificar el inventario.',
+      }
     }
 
     const { store } = await assertStoreOperational(user.store.id)

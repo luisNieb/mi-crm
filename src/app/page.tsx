@@ -1,9 +1,5 @@
-import Image from "next/image";
-import LoginPage from "./(auth)/login/page";
+import { LoginClient } from './(auth)/login/LoginClient'
 
 export default function Home() {
-  return (
-    
-     <LoginPage/>
-  );
+  return <LoginClient initialMode="owner" />
 }

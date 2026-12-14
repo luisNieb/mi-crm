@@ -6,6 +6,7 @@ import { prisma } from '@/src/lib/prisma'
 import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
 import { logoutAction } from '../actions/auth.actions'
 import { MobileNav } from '@/src/components/shared/MobileNav'
+import { DesktopNav } from '@/src/components/shared/DesktopNav'
 import { TrialBanner } from '@/src/components/shared/TrialBanner'
 import { DashboardMain } from '@/src/components/shared/DashboardMain'
 
@@ -45,44 +46,63 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
     redirect('/suspendida')
   }
 
+  const storeRole = user.storeRole ?? 'STAFF'
+
   return (
-    <div className="min-h-dvh bg-gray-50 pb-24">
-      <header className="sticky top-0 z-30 border-b border-gray-200 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
-          <h1 className="truncate text-base font-bold text-gray-900">
-            {user.store.name}
-          </h1>
-          <div className="flex items-center gap-3">
-            <Link
-              href={`/${user.store.slug}`}
-              target="_blank"
-              className="rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-200"
-            >
-              Ver catálogo ↗
-            </Link>
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                className="text-xs font-medium text-gray-500 hover:text-red-600 cursor-pointer"
+    <div className="min-h-screen bg-gray-50 pb-24 lg:flex lg:pb-0">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-gray-200 lg:bg-white">
+        <DesktopNav
+          storeName={user.store.name}
+          storeSlug={user.store.slug}
+          storeRole={storeRole}
+          ordersBadgeCount={ordersBadgeCount}
+        />
+      </aside>
+
+      <div className="flex min-h-screen w-full min-w-0 flex-col lg:pl-64">
+        <header className="sticky top-0 z-30 border-b border-gray-200 bg-white/95 backdrop-blur-md lg:hidden">
+          <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
+            <h1 className="truncate text-base font-bold text-gray-900">
+              {user.store.name}
+            </h1>
+            <div className="flex items-center gap-3">
+              <Link
+                href={`/${user.store.slug}`}
+                target="_blank"
+                className="rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-200"
               >
-                Salir
-              </button>
-            </form>
+                Ver catálogo ↗
+              </Link>
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  className="text-xs font-medium text-gray-500 hover:text-red-600 cursor-pointer"
+                >
+                  Salir
+                </button>
+              </form>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {access.status === 'TRIAL' && (
-        <div className="mx-auto max-w-lg px-4 pt-3">
-          <TrialBanner
-            daysRemaining={access.daysRemaining}
-            storeName={user.store.name}
-          />
-        </div>
-      )}
+        <DashboardMain>
+          {access.status === 'TRIAL' && (
+            <div className="mb-4">
+              <TrialBanner
+                daysRemaining={access.daysRemaining}
+                storeName={user.store.name}
+              />
+            </div>
+          )}
+          {children}
+        </DashboardMain>
 
-      <DashboardMain>{children}</DashboardMain>
-      <MobileNav storeSlug={user.store.slug} ordersBadgeCount={ordersBadgeCount} />
+        <MobileNav
+          storeSlug={user.store.slug}
+          ordersBadgeCount={ordersBadgeCount}
+          storeRole={storeRole}
+        />
+      </div>
     </div>
   )
 }

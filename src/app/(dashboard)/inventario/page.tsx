@@ -60,7 +60,7 @@ export default async function InventarioPage() {
   }))
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <InventoryClientView
         initialProducts={initialProducts}
         trackStock={store?.trackStock ?? false}

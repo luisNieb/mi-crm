@@ -843,7 +843,7 @@ export function PedidosOperaciones({
           <p className="mt-1 text-xs text-gray-500">{emptyState.hint}</p>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
           {visibleOrders.map((order) => (
             <OrderCard
               key={order.id}

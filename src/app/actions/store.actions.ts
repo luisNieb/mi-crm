@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { BusinessType, Prisma, WholesaleRuleType } from '@/src/generated/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
+import { canManageSettings } from '@/src/modules/auth/store-permissions'
 import {
   parseWeeklyBusinessHours,
   type WeeklyBusinessHours,
@@ -70,6 +71,9 @@ export async function updateStoreSettingsAction(
   const user = await getCurrentUser()
   if (!user || !user.store) {
     return { error: 'No autorizado' }
+  }
+  if (!canManageSettings(user.storeRole)) {
+    return { error: 'Solo el propietario puede modificar la configuración de la tienda.' }
   }
 
   const parsed = UpdateStoreSettingsSchema.safeParse(input)
@@ -147,6 +151,9 @@ export async function updateDeliverySettingsAction(input: {
     const user = await getCurrentUser()
     if (!user || !user.store) {
       return { error: 'No autorizado' }
+    }
+    if (!canManageSettings(user.storeRole)) {
+      return { error: 'Solo el propietario puede modificar la configuración de la tienda.' }
     }
 
     const parsed = UpdateDeliverySettingsSchema.safeParse(input)

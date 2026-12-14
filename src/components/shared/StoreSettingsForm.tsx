@@ -14,12 +14,15 @@ import { getStoreLabels } from '@/src/lib/store-labels'
 import { BusinessHoursCard } from '@/src/modules/storefront/BusinessHoursCard'
 import { CouponAdminCard } from '@/src/modules/coupons/CouponAdminCard'
 import type { CouponAdminItem } from '@/src/modules/coupons/coupon.types'
+import { TeamMembersCard } from '@/src/modules/team/TeamMembersCard'
+import type { TeamMemberItem } from '@/src/modules/team/team.types'
 
 
 interface StoreSettingsFormProps {
   initialData: StoreSettingsInitialData
   cloudBanners?: CloudBannerOption[]
   initialCoupons?: CouponAdminItem[]
+  initialTeamMembers?: TeamMemberItem[]
 }
 
 
@@ -27,6 +30,7 @@ export function StoreSettingsForm({
   initialData,
   cloudBanners,
   initialCoupons = [],
+  initialTeamMembers = [],
 }: StoreSettingsFormProps) {
   const s = useStoreSettings(initialData)
 
@@ -390,6 +394,11 @@ export function StoreSettingsForm({
         <CouponAdminCard
           coupons={initialCoupons}
           storeName={s.name}
+          storeSlug={initialData.slug}
+        />
+
+        <TeamMembersCard
+          initialMembers={initialTeamMembers}
           storeSlug={initialData.slug}
         />
 

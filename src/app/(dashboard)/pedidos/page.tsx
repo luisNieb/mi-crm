@@ -148,7 +148,7 @@ export default async function PedidosPage() {
   const priceLabels = resolvePriceLabels(store)
 
   return (
-    <div className="pt-1">
+    <div className="mx-auto w-full max-w-7xl pt-1">
       <PedidosOperaciones
         orders={serializedOrders}
         catalogProducts={catalogProducts}

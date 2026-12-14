@@ -8,6 +8,7 @@ import { prisma } from '@/src/lib/prisma'
 import { createSession, deleteSession } from '@/src/lib/auth'
 import { TRIAL_DAYS } from '@/src/modules/subsbriptions/subscription'
 import { getBusinessPreset } from '@/src/config/business-presets'
+import { normalizeStaffUsername } from '@/src/modules/team/team.utils'
 
 // Helper para convertir "Modas Lupita" -> "modas-lupita" sin acentos ni símbolos
 function generateSlug(storeName: string): string {
@@ -139,6 +140,86 @@ export async function loginDemoAction() {
 
   await createSession({ userId: demoUser.id, email: demoUser.email })
   redirect('/inventario')
+}
+
+const StaffLoginSchema = z.object({
+  storeIdentifier: z
+    .string()
+    .trim()
+    .min(1, 'Ingresa el identificador o slug de la tienda.'),
+  username: z
+    .string()
+    .transform((value) => normalizeStaffUsername(value))
+    .refine((value) => value.length >= 3, 'Ingresa tu usuario.'),
+  password: z.string().min(1, 'Ingresa tu contraseña.'),
+})
+
+/**
+ * Inicio de sesión para colaboradores creados por el dueño (StoreStaff).
+ * La tienda se ubica por slug o por su identificador (id).
+ */
+export async function loginStaffAction(
+  formData: z.infer<typeof StaffLoginSchema>
+) {
+  const parsed = StaffLoginSchema.safeParse(formData)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message }
+  }
+
+  const storeIdentifier = parsed.data.storeIdentifier.trim()
+  const store = await prisma.store.findFirst({
+    where: {
+      OR: [
+        { slug: storeIdentifier.toLowerCase() },
+        { id: storeIdentifier },
+      ],
+    },
+    select: { id: true },
+  })
+
+  if (!store) {
+    return { error: 'Usuario o contraseña incorrectos.' }
+  }
+
+  const staff = await prisma.storeStaff.findUnique({
+    where: {
+      storeId_username: {
+        storeId: store.id,
+        username: parsed.data.username,
+      },
+    },
+    select: {
+      id: true,
+      passwordHash: true,
+      active: true,
+    },
+  })
+
+  if (!staff) {
+    return { error: 'Usuario o contraseña incorrectos.' }
+  }
+
+  const isValid = await bcrypt.compare(
+    parsed.data.password,
+    staff.passwordHash
+  )
+  if (!isValid) {
+    return { error: 'Usuario o contraseña incorrectos.' }
+  }
+
+  if (!staff.active) {
+    return {
+      error:
+        'Tu acceso está pausado. Contacta al propietario de la tienda para reactivarlo.',
+    }
+  }
+
+  await createSession({
+    staffId: staff.id,
+    storeId: store.id,
+    role: 'STAFF',
+  })
+  redirect('/vender')
 }
 
 export async function logoutAction() {
