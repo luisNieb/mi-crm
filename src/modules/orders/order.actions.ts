@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 
 import {
   CreatePendingOrderSchema,
@@ -18,6 +19,7 @@ import {
 } from './order-pricing'
 import {
   getInitialOrderStatus,
+  getNewOrderNotificationTitle,
   reservesStockOnCreate,
 } from './order-flow'
 import { assertStoreOperational } from '../subsbriptions/subscription'
@@ -25,6 +27,7 @@ import { prisma } from '@/src/lib/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { applyStockDeltaInTx } from '../inventory/stock.service'
+import { sendPushToStore } from '../notifications/push.service'
 
 // Helper exclusivo de acciones de venta: dueño autenticado + tienda operativa.
 async function getAuthorizedStore() {
@@ -156,6 +159,8 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         select: {
           id: true,
           folio: true,
+          customerName: true,
+          totalAmount: true,
         },
       })
 
@@ -181,6 +186,26 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
     revalidatePath('/ventas')
     revalidatePath('/dashboard')
     revalidatePath(`/${store.slug}`)
+
+    // Notificación push a los dispositivos del negocio. Se ejecuta después de
+    // responder al cliente y con su propio try/catch: un fallo de push nunca
+    // interrumpe ni retrasa el registro del pedido.
+    after(async () => {
+      try {
+        await sendPushToStore(store.id, {
+          type: 'NEW_ORDER',
+          title: getNewOrderNotificationTitle(store, created.folio),
+          body: `${created.customerName} · $${Number(
+            created.totalAmount
+          ).toLocaleString('es-MX')} MXN`,
+          url: '/pedidos',
+          tag: `order-${created.id}`,
+        })
+      } catch {
+        // Silencioso a propósito: las notificaciones son best-effort.
+      }
+    })
+
     return { orderId: created.id, folio: created.folio }
   } catch (err) {
     return {

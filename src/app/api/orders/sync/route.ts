@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server'
 
 import { getCurrentUser } from '@/src/lib/auth'
+import { getLocalDayKey } from '@/src/lib/date'
 import { prisma } from '@/src/lib/prisma'
 
 /**
- * Endpoint ligero de sincronización para /ventas.
+ * Endpoint ligero de sincronización para /pedidos y /ventas.
  *
  * No devuelve pedidos completos: solo una huella barata de cambios (número de
- * pedidos + fechas extremas) para que el dashboard decida si vale la pena pedir
- * un `router.refresh()` o si no hubo cambios en Neon.
+ * pedidos + fechas extremas + día operativo) para que el dashboard decida si
+ * vale la pena pedir un `router.refresh()` o si no hubo cambios en Neon.
  */
 export async function GET() {
   const user = await getCurrentUser()
@@ -36,10 +37,14 @@ export async function GET() {
     const totalOrders = aggregate._count._all
     const lastCreatedAt = aggregate._max.createdAt?.getTime() ?? 0
     const lastUpdatedAt = aggregate._max.updatedAt?.getTime() ?? 0
+    // Al cambiar el día operativo (medianoche en America/Mexico_City) la huella
+    // cambia aunque no haya pedidos nuevos, para que /pedidos refresque su
+    // vista "de hoy" sin esperar a una venta.
+    const dayKey = getLocalDayKey()
 
     return NextResponse.json(
       {
-        fingerprint: `${totalOrders}:${lastCreatedAt}:${lastUpdatedAt}`,
+        fingerprint: `${dayKey}:${totalOrders}:${lastCreatedAt}:${lastUpdatedAt}`,
         pendingCount,
         preparingCount,
         actionableCount: pendingCount + preparingCount,

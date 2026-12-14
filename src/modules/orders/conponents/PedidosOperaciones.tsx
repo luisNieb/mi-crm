@@ -136,9 +136,9 @@ function OrderCard({
             ) : mode === 'COMPLETED' ? (
               <>
                 ✅ Venta realizada{' '}
-                {order.confirmedAt
-                  ? registeredLabel(order.confirmedAt)
-                  : registeredLabel(order.createdAt)}
+                {registeredLabel(
+                  order.confirmedAt ?? order.updatedAt ?? order.createdAt
+                )}
               </>
             ) : (
               <>Registrado {registeredLabel(order.createdAt)}</>
@@ -432,8 +432,8 @@ export function PedidosOperaciones({
       effectiveOrders
         .filter((order) => order.status === 'COMPLETED')
         .sort((a, b) =>
-          (b.confirmedAt ?? b.createdAt).localeCompare(
-            a.confirmedAt ?? a.createdAt
+          (b.confirmedAt ?? b.updatedAt ?? b.createdAt).localeCompare(
+            a.confirmedAt ?? a.updatedAt ?? a.createdAt
           )
         ),
     [effectiveOrders]
@@ -442,7 +442,9 @@ export function PedidosOperaciones({
     () =>
       effectiveOrders
         .filter((order) => order.status === 'CANCELLED')
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        .sort((a, b) =>
+          (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt)
+        ),
     [effectiveOrders]
   )
 
@@ -451,25 +453,20 @@ export function PedidosOperaciones({
     0
   )
 
-  // Se calcula hasta que el reloj del cliente está disponible para evitar
-  // diferencias de zona horaria entre SSR y navegador.
-  const completedToday = useMemo(() => {
-    if (clockNow === null) return { count: 0, total: 0 }
-    const start = new Date(clockNow)
-    start.setHours(0, 0, 0, 0)
-
-    return completedOrders.reduce(
-      (acc, order) => {
-        const completedAt = new Date(order.confirmedAt ?? order.createdAt)
-        if (completedAt < start) return acc
-        return {
+  // El servidor ya entrega únicamente los movimientos de hoy en
+  // `America/Mexico_City` (ver `getTodayLocalBounds`), así que el resumen y
+  // los contadores reflejan solo la operación del día.
+  const completedToday = useMemo(
+    () =>
+      completedOrders.reduce(
+        (acc, order) => ({
           count: acc.count + 1,
           total: acc.total + order.totalAmount,
-        }
-      },
-      { count: 0, total: 0 }
-    )
-  }, [completedOrders, clockNow])
+        }),
+        { count: 0, total: 0 }
+      ),
+    [completedOrders]
+  )
 
   const tabs = useMemo<TabDefinition[]>(() => {
     const next: TabDefinition[] = []
@@ -627,12 +624,12 @@ export function PedidosOperaciones({
       hint: 'Cuando tus clientes envíen su pedido desde el catálogo aparecerá aquí.',
     },
     COMPLETED: {
-      title: 'Aún no hay ventas realizadas',
-      hint: 'Marca las comandas como terminadas para contabilizar tus ingresos.',
+      title: 'Aún no hay ventas hoy',
+      hint: 'Las ventas de días anteriores están disponibles en el historial.',
     },
     CANCELLED: {
-      title: 'No hay pedidos cancelados',
-      hint: 'Los pedidos descartados se conservarán aquí como historial.',
+      title: 'No hay pedidos cancelados hoy',
+      hint: 'Los pedidos cancelados de días anteriores están en el historial.',
     },
   }[resolvedActiveTab]
 
@@ -730,6 +727,19 @@ export function PedidosOperaciones({
           )
         })}
       </div>
+
+      {(resolvedActiveTab === 'COMPLETED' || resolvedActiveTab === 'CANCELLED') && (
+        <p className="flex flex-wrap items-center gap-1 px-1 text-[11px] text-gray-500">
+          <span>Mostrando movimientos de hoy</span>
+          <span aria-hidden>·</span>
+          <Link
+            href="/ventas"
+            className="font-semibold text-gray-700 underline-offset-2 hover:underline"
+          >
+            Ver historial completo
+          </Link>
+        </p>
+      )}
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">

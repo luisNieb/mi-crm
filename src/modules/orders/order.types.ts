@@ -6,6 +6,8 @@ export interface SerializedOrder extends EditableOrder {
   source?: 'CATALOG' | 'POS'
   createdAt: string
   confirmedAt: string | null
+  /** Momento del último cambio (incluye la cancelación). */
+  updatedAt?: string
   customerStats?: {
     totalOrders: number
     totalSpent: number

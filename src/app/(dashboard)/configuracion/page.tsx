@@ -1,4 +1,5 @@
 import { StoreSettingsForm } from '@/src/components/shared/StoreSettingsForm'
+import { PushNotificationToggle } from '@/src/components/shared/PushNotificationToggle'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { redirect } from 'next/navigation'
@@ -64,6 +65,8 @@ export default async function ConfiguracionPage() {
         }}
         cloudBanners={cloudBanners}
       />
+
+      <PushNotificationToggle />
     </div>
   )
 }

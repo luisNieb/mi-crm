@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 
 import { getCurrentUser } from '@/src/lib/auth'
+import { getTodayLocalBounds } from '@/src/lib/date'
 import { prisma } from '@/src/lib/prisma'
 import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
 import { ColorVariant } from '@/src/types/catalog'
@@ -15,58 +16,84 @@ export default async function PedidosPage() {
     redirect('/login')
   }
 
-  const [store, activeOrders, recentHistory, products] = await Promise.all([
-    prisma.store.findUniqueOrThrow({
-      where: { id: user.store.id },
-      select: {
-        name: true,
-        businessType: true,
-        whatsappNumber: true,
-        primaryColor: true,
-        option1Label: true,
-        option2Label: true,
-        retailPriceLabel: true,
-        wholesalePriceLabel: true,
-      },
-    }),
-    // Todas las comandas activas deben estar visibles, sin límite de ventana.
-    prisma.order.findMany({
-      where: {
-        storeId: user.store.id,
-        status: { in: ['PENDING', 'PREPARING'] },
-      },
-      orderBy: { createdAt: 'asc' },
-      include: {
-        items: true,
-        customer: { select: { totalOrders: true, totalSpent: true } },
-      },
-    }),
-    prisma.order.findMany({
-      where: {
-        storeId: user.store.id,
-        status: { in: ['COMPLETED', 'CANCELLED'] },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      include: {
-        items: true,
-        customer: { select: { totalOrders: true, totalSpent: true } },
-      },
-    }),
-    prisma.product.findMany({
-      where: { storeId: user.store.id, isActive: true },
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        retailPrice: true,
-        wholesalePrice: true,
-        variants: true,
-      },
-    }),
-  ])
+  // /pedidos es una vista estrictamente operativa del día: "hoy" se calcula en
+  // la zona horaria del negocio, no en la del servidor (Vercel corre en UTC).
+  const today = getTodayLocalBounds()
 
-  const orders = [...activeOrders, ...recentHistory]
+  const orderInclude = {
+    items: true,
+    customer: { select: { totalOrders: true, totalSpent: true } },
+  } as const
+
+  const [store, activeOrders, todayCompleted, todayCancelled, products] =
+    await Promise.all([
+      prisma.store.findUniqueOrThrow({
+        where: { id: user.store.id },
+        select: {
+          name: true,
+          businessType: true,
+          whatsappNumber: true,
+          primaryColor: true,
+          option1Label: true,
+          option2Label: true,
+          retailPriceLabel: true,
+          wholesalePriceLabel: true,
+        },
+      }),
+      // Las comandas abiertas nunca se ocultan: sin filtro de fecha.
+      prisma.order.findMany({
+        where: {
+          storeId: user.store.id,
+          status: { in: ['PENDING', 'PREPARING'] },
+        },
+        orderBy: { createdAt: 'asc' },
+        include: orderInclude,
+      }),
+      // Ventas realizadas: solo las cerradas hoy, de la más reciente a la más
+      // antigua (`confirmedAt`; `updatedAt` cuando no hubo confirmación).
+      prisma.order.findMany({
+        where: {
+          storeId: user.store.id,
+          status: 'COMPLETED',
+          OR: [
+            { confirmedAt: { gte: today.start, lte: today.end } },
+            {
+              confirmedAt: null,
+              updatedAt: { gte: today.start, lte: today.end },
+            },
+          ],
+        },
+        orderBy: [
+          { confirmedAt: { sort: 'desc', nulls: 'last' } },
+          { updatedAt: 'desc' },
+        ],
+        include: orderInclude,
+      }),
+      // Cancelados: solo los movimientos de hoy, por `updatedAt` (momento en
+      // que se canceló la orden). El historial completo vive en /ventas.
+      prisma.order.findMany({
+        where: {
+          storeId: user.store.id,
+          status: 'CANCELLED',
+          updatedAt: { gte: today.start, lte: today.end },
+        },
+        orderBy: { updatedAt: 'desc' },
+        include: orderInclude,
+      }),
+      prisma.product.findMany({
+        where: { storeId: user.store.id, isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          retailPrice: true,
+          wholesalePrice: true,
+          variants: true,
+        },
+      }),
+    ])
+
+  const orders = [...activeOrders, ...todayCompleted, ...todayCancelled]
 
   const serializedOrders = orders.map((order) => ({
     id: order.id,
@@ -80,6 +107,7 @@ export default async function PedidosPage() {
     notes: order.notes,
     createdAt: order.createdAt.toISOString(),
     confirmedAt: order.confirmedAt ? order.confirmedAt.toISOString() : null,
+    updatedAt: order.updatedAt.toISOString(),
     customerStats: order.customer
       ? {
           totalOrders: order.customer.totalOrders,

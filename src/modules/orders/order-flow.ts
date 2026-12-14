@@ -41,6 +41,18 @@ export function getInitialOrderStatus(
   return source === 'POS' ? 'COMPLETED' : 'PENDING'
 }
 
+/**
+ * Título de la notificación push de un pedido nuevo, adaptado al giro:
+ * "Nueva comanda" para alimentos y "Nuevo pedido" para retail.
+ */
+export function getNewOrderNotificationTitle(
+  store: OrderFlowStore | null | undefined,
+  folio: number | string
+): string {
+  const noun = isFoodStore(store) ? 'Nueva comanda' : 'Nuevo pedido'
+  return `${noun} #${folio}`
+}
+
 /** Las órdenes en preparación ya reservaron stock al crearse. */
 export function reservesStockOnCreate(
   store: OrderFlowStore | null | undefined,
