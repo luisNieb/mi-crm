@@ -2,6 +2,7 @@
 
 import { SalesAssistantModal } from '@/src/modules/analytics-ai/SalesAssistantModal'
 import { useEffect, useRef, useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { confirmOrderAction, cancelOrderAction } from '../order.actions'
 import {
@@ -12,6 +13,9 @@ import {
 import { Button } from '@/src/components/ui/Button'
 import { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
 import { ReceiptPreviewModal } from '../../receipt/ReceiptPreviewModal'
+import type { SerializedOrder } from '../order.types'
+
+export type { SerializedOrder } from '../order.types'
 
 // Sincronización dirigida por cambios reales en Neon: sonda cada 10s mientras la
 // pestaña está visible, más una comprobación inmediata al recuperar el foco.
@@ -21,16 +25,6 @@ const MIN_SYNC_GAP_MS = 2_000
 // El aviso de pedido nuevo se oculta solo para no estorbar.
 const NOTICE_TIMEOUT_MS = 6_000
 
-export interface SerializedOrder extends EditableOrder {
-  status: 'PENDING' | 'COMPLETED' | 'CANCELLED'
-  createdAt: string
-  confirmedAt: string | null
-  customerStats?: {
-    totalOrders: number
-    totalSpent: number
-  } | null
-}
-
 interface OrdersDashboardProps {
   orders: SerializedOrder[]
   catalogProducts: CatalogProductOption[]
@@ -39,6 +33,8 @@ interface OrdersDashboardProps {
     todayTotal: number
     last7DaysTotal: number
     monthTotal: number
+    preparingCount: number
+    preparingAmount: number
   }
   onOpenAiAssistant?: () => void
 }
@@ -51,7 +47,11 @@ export function OrdersDashboard({
   onOpenAiAssistant,
 }: OrdersDashboardProps) {
   const router = useRouter()
-  const [activeTab, setActiveTab] = useState<'PENDING' | 'COMPLETED'>('PENDING')
+  const [activeTab, setActiveTab] = useState<'PENDING' | 'COMPLETED'>(() =>
+    orders.some((order) => order.status === 'PENDING')
+      ? 'PENDING'
+      : 'COMPLETED'
+  )
   const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -67,7 +67,7 @@ export function OrdersDashboard({
   // Última huella de cambios conocida + conteo previo de pendientes. Solo cuando
   // la huella cambia pedimos el RSC fresco; así no gastamos consultas en balde.
   const fingerprintRef = useRef<string | null>(null)
-  const pendingCountRef = useRef(0)
+  const actionableCountRef = useRef(0)
   const lastSyncAtRef = useRef(0)
 
   // Nota: `orders` se renderiza directo desde props. `router.refresh()` entrega
@@ -90,14 +90,18 @@ export function OrdersDashboard({
         const data = (await res.json()) as {
           fingerprint: string
           pendingCount: number
+          preparingCount?: number
+          actionableCount?: number
         }
         if (cancelled) return
 
         const previousFingerprint = fingerprintRef.current
-        const previousPendingCount = pendingCountRef.current
+        const previousActionableCount = actionableCountRef.current
+        const actionableCount =
+          data.actionableCount ?? data.pendingCount + (data.preparingCount ?? 0)
 
         fingerprintRef.current = data.fingerprint
-        pendingCountRef.current = data.pendingCount
+        actionableCountRef.current = actionableCount
 
         // Primera lectura: solo tomamos la línea base (el SSR ya viene fresco).
         if (previousFingerprint === null) return
@@ -106,7 +110,7 @@ export function OrdersDashboard({
         // Hubo un pedido nuevo o una actualización real en la base de datos.
         router.refresh()
 
-        if (data.pendingCount > previousPendingCount) {
+        if (actionableCount > previousActionableCount) {
           setNotice('¡Nuevo pedido recibido!')
         }
       } catch {
@@ -146,7 +150,7 @@ export function OrdersDashboard({
     setError(null)
     startTransition(async () => {
       const res = await confirmOrderAction(orderId)
-      if (res.error) setError(res.error)
+      if ('error' in res) setError(res.error)
       else router.refresh()
     })
   }
@@ -202,6 +206,28 @@ export function OrdersDashboard({
         </div>
       </div>
 
+      {/* Indicador separado: comandas que aún no son ingresos */}
+      {kpis.preparingCount > 0 && (
+        <Link
+          href="/pedidos"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 transition-colors hover:bg-amber-100/80"
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold text-amber-950">
+              🍳 {kpis.preparingCount}{' '}
+              {kpis.preparingCount === 1 ? 'pedido' : 'pedidos'} por preparar
+            </p>
+            <p className="mt-0.5 text-[11px] text-amber-700">
+              ${kpis.preparingAmount.toLocaleString('es-MX')} en comandas · no se
+              contabiliza como ingreso hasta marcarlas terminadas.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-xl bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white">
+            Abrir pedidos →
+          </span>
+        </Link>
+      )}
+
       {/* Botón hacia el Asistente IA de Ventas (se conecta en Fase 4) */}
       {!onOpenAiAssistant && (
         <button
@@ -225,7 +251,7 @@ export function OrdersDashboard({
 
       }
 
-      {/* Pestañas: Por confirmar vs Finalizadas */}
+      {/* Pestañas: Por confirmar vs Ventas realizadas */}
       <div className="grid grid-cols-2 rounded-xl bg-gray-200/75 p-1">
         <button
           type="button"
@@ -251,7 +277,7 @@ export function OrdersDashboard({
             : 'text-gray-600 hover:text-gray-900'
             }`}
         >
-          Finalizadas ({completedOrders.length})
+          Ventas realizadas ({completedOrders.length})
         </button>
       </div>
 
@@ -267,12 +293,12 @@ export function OrdersDashboard({
           <p className="text-sm font-bold text-gray-800">
             {activeTab === 'PENDING'
               ? 'No tienes pedidos pendientes por confirmar'
-              : 'Aún no hay ventas finalizadas'}
+              : 'Aún no hay ventas realizadas'}
           </p>
           <p className="mt-1 text-xs text-gray-500">
             {activeTab === 'PENDING'
               ? 'Cuando tus clientes envíen su carrito por WhatsApp aparecerán aquí.'
-              : 'Confirma tus pedidos pendientes para registrar tus ingresos.'}
+              : 'Marca las comandas como terminadas en Pedidos para registrar tus ingresos.'}
           </p>
         </div>
       ) : (
@@ -381,7 +407,7 @@ export function OrdersDashboard({
                 ) : (
                   <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2 text-[11px] text-gray-500">
                     <span>
-                      ✅ Confirmada{' '}
+                      ✅ Venta realizada{' '}
                       {order.confirmedAt
                         ? new Date(order.confirmedAt).toLocaleDateString('es-MX')
                         : ''}

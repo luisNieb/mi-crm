@@ -15,6 +15,8 @@ export interface ReceiptOrderData {
   folio: number
   customerName: string
   customerPhone?: string | null
+  /** Permite imprimir "COMANDA / Por preparar" en alimentos. */
+  status?: 'PENDING' | 'PREPARING' | 'COMPLETED' | 'CANCELLED'
   isWholesale: boolean
   totalAmount: number
   notes?: string | null
@@ -70,6 +72,14 @@ export async function generateReceiptPngBlob(
   const retailLabel = store.retailPriceLabel?.trim() || 'Menudeo'
   const wholesaleLabel = store.wholesalePriceLabel?.trim() || 'Mayoreo'
   const isFood = store.businessType === 'FOOD'
+  const isPreparing = order.status === 'PREPARING'
+  const documentTitle = isFood && isPreparing ? 'COMANDA' : 'NOTA DE REMISIÓN'
+  const saleStatusLabel =
+    order.status === 'PREPARING'
+      ? 'Por preparar'
+      : order.status === 'CANCELLED'
+        ? 'Cancelado'
+        : 'Pagado'
 
   // Calcular altura dinámica según cantidad de partidas y notas
   const baseHeaderHeight = 250
@@ -109,7 +119,7 @@ export async function generateReceiptPngBlob(
   ctx.fillStyle = '#6B7280'
   ctx.font = '700 13px system-ui, -apple-system, sans-serif'
   ctx.textAlign = 'right'
-  ctx.fillText('NOTA DE REMISIÓN', width - padding, y - 12)
+  ctx.fillText(documentTitle, width - padding, y - 12)
 
   ctx.fillStyle = accentColor
   ctx.font = '800 22px system-ui, -apple-system, sans-serif'
@@ -166,7 +176,7 @@ export async function generateReceiptPngBlob(
   ctx.fillStyle = '#059669'
   ctx.font = '700 13px system-ui, -apple-system, sans-serif'
   ctx.fillText(
-    `${order.isWholesale ? wholesaleLabel : retailLabel} · Pagado`,
+    `${order.isWholesale ? wholesaleLabel : retailLabel} · ${saleStatusLabel}`,
     width - padding - 18,
     y + 73
   )

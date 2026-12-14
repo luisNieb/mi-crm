@@ -6,10 +6,10 @@ import { useState } from 'react'
 
 interface MobileNavProps {
   storeSlug: string
-  pendingOrdersCount: number
+  ordersBadgeCount: number
 }
 
-export function MobileNav({ storeSlug , pendingOrdersCount }: MobileNavProps) {
+export function MobileNav({ storeSlug, ordersBadgeCount }: MobileNavProps) {
   const pathname = usePathname()
   const [copied, setCopied] = useState(false)
 
@@ -51,6 +51,21 @@ export function MobileNav({ storeSlug , pendingOrdersCount }: MobileNavProps) {
           <span>Vender</span>
         </Link>
 
+        <Link
+          href="/pedidos"
+          className={`relative flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
+            pathname === '/pedidos' ? 'text-gray-900 font-semibold' : 'text-gray-500'
+          }`}
+        >
+          <span className="text-lg leading-none">🍳</span>
+          <span>Pedidos</span>
+          {ordersBadgeCount > 0 && (
+            <span className="absolute right-1 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-extrabold text-white">
+              {ordersBadgeCount > 99 ? '99+' : ordersBadgeCount}
+            </span>
+          )}
+        </Link>
+
         <button
           type="button"
           onClick={handleCopyLink}
@@ -77,7 +92,7 @@ export function MobileNav({ storeSlug , pendingOrdersCount }: MobileNavProps) {
           }`}
         >
           <span className="text-lg leading-none">✨</span>
-          <span>Ventas {pendingOrdersCount}</span>
+          <span>Ventas</span>
         </Link>
 
 

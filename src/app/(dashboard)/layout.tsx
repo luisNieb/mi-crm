@@ -25,7 +25,13 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
     user.store.createdAt
   )
 
-  const pendingOrdersCount = await prisma.order.count({ where: { storeId: user.store.id, status: 'PENDING' } })
+  // Pedidos que requieren acción del negocio: por confirmar o por preparar.
+  const ordersBadgeCount = await prisma.order.count({
+    where: {
+      storeId: user.store.id,
+      status: { in: ['PENDING', 'PREPARING'] },
+    },
+  })
   
   // Si la prueba venció, sincronizamos el estado en BD y bloqueamos el panel
   if (user.store.status === 'TRIAL' && access.isTrialExpired) {
@@ -76,7 +82,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
       )}
 
       <DashboardMain>{children}</DashboardMain>
-      <MobileNav  storeSlug={user.store.slug} pendingOrdersCount={pendingOrdersCount} />
+      <MobileNav storeSlug={user.store.slug} ordersBadgeCount={ordersBadgeCount} />
     </div>
   )
 }

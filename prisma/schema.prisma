@@ -41,9 +41,15 @@ enum SubscriptionStatus {
 }
 
 enum OrderStatus {
-  PENDING     // Cliente contactó por WhatsApp ("Por confirmar")
-  COMPLETED   // Venta cerrada y cobrada ("Finalizada")
+  PENDING     // Pedido recibido, pendiente de confirmar (flujo retail)
+  PREPARING   // Pedido en cocina/barra ("Por preparar")
+  COMPLETED   // Venta cerrada y cobrada ("Venta realizada")
   CANCELLED   // Pedido descartado
+}
+
+enum OrderSource {
+  CATALOG     // Pedido recibido desde el catálogo público /[slug]
+  POS         // Venta/comanda registrada desde el punto de venta /vender
 }
 
 model User {
@@ -153,10 +159,12 @@ model Order {
   customerName  String
   customerPhone String?
   status        OrderStatus @default(PENDING)
+  source        OrderSource @default(CATALOG)
   isWholesale   Boolean     @default(false)
   totalAmount   Decimal     @db.Decimal(10, 2)
   notes         String?
   items         OrderItem[]
+  // Fecha/hora en que la orden pasa a COMPLETED (venta realizada).
   confirmedAt   DateTime?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt

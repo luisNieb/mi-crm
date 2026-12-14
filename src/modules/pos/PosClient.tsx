@@ -417,7 +417,11 @@ export function PosClient({
       setCustomerName('')
       setNotes('')
       setIsCartOpen(true)
-      flash(`Venta #${result.order.folio} registrada`)
+      flash(
+        result.order.status === 'PREPARING'
+          ? `Comanda #${result.order.folio} enviada a "Por preparar"`
+          : `Venta #${result.order.folio} registrada`
+      )
     } catch (err) {
       setError(
         err instanceof Error
@@ -448,7 +452,9 @@ export function PosClient({
                 Punto de venta
               </h1>
               <p className="text-xs text-gray-500">
-                Toca un producto para registrar una venta en segundos.
+                {storeInfo.businessType === 'FOOD'
+                  ? 'Toca un producto para enviar la comanda a "Por preparar".'
+                  : 'Toca un producto para registrar una venta en segundos.'}
               </p>
             </div>
             {cart.length > 0 && !isCartOpen && (
@@ -460,13 +466,33 @@ export function PosClient({
           </div>
 
           {successOrder && (
-            <div className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 lg:hidden">
+            <div
+              className={`mb-3 rounded-2xl border p-3.5 lg:hidden ${
+                successOrder.status === 'PREPARING'
+                  ? 'border-amber-200 bg-amber-50'
+                  : 'border-emerald-200 bg-emerald-50'
+              }`}
+            >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-extrabold text-emerald-900">
-                    ✅ Venta #{successOrder.folio} registrada
+                  <p
+                    className={`text-xs font-extrabold ${
+                      successOrder.status === 'PREPARING'
+                        ? 'text-amber-900'
+                        : 'text-emerald-900'
+                    }`}
+                  >
+                    {successOrder.status === 'PREPARING'
+                      ? `🍳 Comanda #${successOrder.folio} enviada a "Por preparar"`
+                      : `✅ Venta #${successOrder.folio} registrada`}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-emerald-700">
+                  <p
+                    className={`mt-0.5 text-[11px] ${
+                      successOrder.status === 'PREPARING'
+                        ? 'text-amber-700'
+                        : 'text-emerald-700'
+                    }`}
+                  >
                     ${successOrder.totalAmount.toLocaleString('es-MX')} MXN ·{' '}
                     {successOrder.customerName}
                   </p>
@@ -474,9 +500,15 @@ export function PosClient({
                 <button
                   type="button"
                   onClick={() => setIsReceiptOpen(true)}
-                  className="shrink-0 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                  className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-white cursor-pointer ${
+                    successOrder.status === 'PREPARING'
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
                 >
-                  Ver / Compartir Nota PNG
+                  {successOrder.status === 'PREPARING'
+                    ? 'Ver / Imprimir Comanda'
+                    : 'Ver / Compartir Nota PNG'}
                 </button>
               </div>
             </div>

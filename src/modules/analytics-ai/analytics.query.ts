@@ -11,6 +11,10 @@ export interface StoreSalesSnapshot {
     count: number
     estimatedAmount: number
   }
+  preparingOrders: {
+    count: number
+    estimatedAmount: number
+  }
   completedLast30Days: {
     totalOrders: number
     totalRevenue: number
@@ -42,10 +46,10 @@ export async function getStoreSalesSnapshot(
 
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
 
-  const [pendingOrders, completedOrders, activeProducts] = await Promise.all([
+  const [openOrders, completedOrders, activeProducts] = await Promise.all([
     prisma.order.findMany({
-      where: { storeId, status: 'PENDING' },
-      select: { totalAmount: true },
+      where: { storeId, status: { in: ['PENDING', 'PREPARING'] } },
+      select: { totalAmount: true, status: true },
     }),
     prisma.order.findMany({
       where: {
@@ -72,8 +76,15 @@ export async function getStoreSalesSnapshot(
       : Promise.resolve([]),
   ])
 
-  // 1. Pendientes por confirmar
+  // 1. Pedidos abiertos: por confirmar (retail) y por preparar (alimentos).
+  //    Ninguno se contabiliza como ingreso hasta pasar a COMPLETED.
+  const pendingOrders = openOrders.filter((o) => o.status === 'PENDING')
+  const preparingOrders = openOrders.filter((o) => o.status === 'PREPARING')
   const pendingEstimated = pendingOrders.reduce(
+    (acc, o) => acc + Number(o.totalAmount),
+    0
+  )
+  const preparingEstimated = preparingOrders.reduce(
     (acc, o) => acc + Number(o.totalAmount),
     0
   )
@@ -136,6 +147,10 @@ export async function getStoreSalesSnapshot(
     pendingOrders: {
       count: pendingOrders.length,
       estimatedAmount: pendingEstimated,
+    },
+    preparingOrders: {
+      count: preparingOrders.length,
+      estimatedAmount: preparingEstimated,
     },
     completedLast30Days: {
       totalOrders: completedOrders.length,

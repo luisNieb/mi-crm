@@ -23,6 +23,10 @@ export function ReceiptPreviewModal({
   )
   const [error, setError] = useState<string | null>(null)
 
+  // En alimentos una orden "Por preparar" se imprime como comanda de cocina,
+  // no como nota de remisión al cliente.
+  const isComanda = order.status === 'PREPARING'
+
   useEffect(() => {
     let isMounted = true
 
@@ -59,7 +63,9 @@ export function ReceiptPreviewModal({
     if (!pngBlob) return
 
     const file = new File([pngBlob], filename, { type: 'image/png' })
-    const shareText = `Hola ${order.customerName}, aquí tienes tu nota de remisión #${order.folio} de ${store.name}. ¡Gracias por tu compra!`
+    const shareText = isComanda
+      ? `Comanda #${order.folio} de ${store.name}.`
+      : `Hola ${order.customerName}, aquí tienes tu nota de remisión #${order.folio} de ${store.name}. ¡Gracias por tu compra!`
 
     // En navegadores móviles con Web Share API nivel 2 adjunta directo la imagen PNG
     if (
@@ -70,7 +76,7 @@ export function ReceiptPreviewModal({
       try {
         await navigator.share({
           files: [file],
-          title: `Nota de Remisión #${order.folio}`,
+          title: `${isComanda ? 'Comanda' : 'Nota de Remisión'} #${order.folio}`,
           text: shareText,
         })
         return
@@ -100,10 +106,12 @@ export function ReceiptPreviewModal({
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
           <div>
             <h3 className="text-sm font-extrabold text-gray-900">
-              🧾 Nota de Remisión #{order.folio}
+              {isComanda ? '🍳 Comanda' : '🧾 Nota de Remisión'} #{order.folio}
             </h3>
             <p className="text-[11px] text-gray-500">
-              Comprobante listo para enviar a {order.customerName}
+              {isComanda
+                ? `Ticket para cocina/barra · ${order.customerName}`
+                : `Comprobante listo para enviar a ${order.customerName}`}
             </p>
           </div>
           <button
@@ -127,7 +135,7 @@ export function ReceiptPreviewModal({
           ) : (
             <img
               src={previewUrl}
-              alt={`Nota de remisión #${order.folio}`}
+              alt={`${isComanda ? 'Comanda' : 'Nota de remisión'} #${order.folio}`}
               className="w-full rounded-lg shadow-sm"
             />
           )}
@@ -149,7 +157,7 @@ export function ReceiptPreviewModal({
             disabled={!pngBlob}
             onClick={handleShareWhatsApp}
           >
-            Compartir WhatsApp
+            {isComanda ? 'Compartir comanda' : 'Compartir WhatsApp'}
           </Button>
         </div>
       </div>

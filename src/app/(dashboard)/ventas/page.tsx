@@ -12,7 +12,7 @@ export default async function VentasPage() {
   }
 
 
-  const [store,orders, products] = await Promise.all([
+  const [store, orders, products, preparingSummary] = await Promise.all([
     prisma.store.findUniqueOrThrow({
     where: { id: user.store.id },
     select: {
@@ -29,7 +29,7 @@ export default async function VentasPage() {
     prisma.order.findMany({
       where: {
         storeId: user.store.id,
-        status: { in: ['PENDING', 'COMPLETED'] },
+        status: { in: ['PENDING', 'PREPARING', 'COMPLETED'] },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -49,6 +49,12 @@ export default async function VentasPage() {
         variants: true,
       },
     }),
+    // Indicador exacto, independiente del límite de 100 órdenes del historial.
+    prisma.order.aggregate({
+      where: { storeId: user.store.id, status: 'PREPARING' },
+      _count: { _all: true },
+      _sum: { totalAmount: true },
+    }),
   ])
 
   const now = new Date()
@@ -61,6 +67,7 @@ export default async function VentasPage() {
   let monthTotal = 0
 
   for (const o of orders) {
+    // Solo las ventas realizadas cuentan como ingreso.
     if (o.status !== 'COMPLETED' || !o.confirmedAt) continue
     const amount = Number(o.totalAmount)
     if (o.confirmedAt >= startOfToday) todayTotal += amount
@@ -68,12 +75,16 @@ export default async function VentasPage() {
     if (o.confirmedAt >= startOfMonth) monthTotal += amount
   }
 
+  const preparingCount = preparingSummary._count._all
+  const preparingAmount = Number(preparingSummary._sum.totalAmount ?? 0)
+
   const serializedOrders = orders.map((o) => ({
     id: o.id,
     folio: o.folio,
     customerName: o.customerName,
     customerPhone: o.customerPhone,
     status: o.status,
+    source: o.source,
     isWholesale: o.isWholesale,
     totalAmount: Number(o.totalAmount),
     notes: o.notes,
@@ -111,7 +122,13 @@ export default async function VentasPage() {
         storeInfo={{ ...store, brandColor: store.primaryColor }}
         orders={serializedOrders}
         catalogProducts={catalogProducts}
-        kpis={{ todayTotal, last7DaysTotal, monthTotal }}
+        kpis={{
+          todayTotal,
+          last7DaysTotal,
+          monthTotal,
+          preparingCount,
+          preparingAmount,
+        }}
       />
     </div>
   )

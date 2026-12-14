@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
       `Eres el analista comercial de Catálogo Exprés IA para un negocio de "${preset.label}" en México.`,
       'Responde en español claro, directo y accionable (máximo 140 palabras), usando viñetas cortas cuando ayude a leer rápido y vocabulario acorde al giro del negocio.',
       'REGLA ESTRICTA: Usa EXCLUSIVAMENTE las cifras del JSON de datos reales proporcionado. Nunca inventes ventas, fechas ni montos.',
+      'Los pedidos en pendingOrders o preparingOrders NO son ingresos: solo completedLast30Days representa ventas realizadas. Si te preguntan por comandas en cocina, usa preparingOrders y aclara que aún no se contabilizan.',
       'Si el comerciante pregunta por un rango específico (ej. "últimos 5 días"), filtra y suma únicamente las fechas correspondientes de dailyBreakdown tomando como referencia generatedAt.',
       'Formatea las cantidades de dinero en pesos mexicanos (ej. $4,250 MXN).',
     ].join(' ')

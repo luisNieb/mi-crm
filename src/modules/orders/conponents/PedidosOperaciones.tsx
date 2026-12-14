@@ -1,0 +1,783 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+
+import { Button } from '@/src/components/ui/Button'
+import {
+  cancelOrderAction,
+  completeOrderAction,
+  confirmOrderAction,
+} from '../order.actions'
+import {
+  formatElapsedTime,
+  getOrderSourceLabel,
+  getOrderStatusLabel,
+} from '../order-flow'
+import {
+  OrderEditModal,
+  type CatalogProductOption,
+  type EditableOrder,
+} from './OrderEditModal'
+import { ReceiptPreviewModal } from '../../receipt/ReceiptPreviewModal'
+import type { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
+import type { SerializedOrder } from '../order.types'
+
+// La vista operativa se mantiene fresca sin recargar la página.
+const SYNC_INTERVAL_MS = 10_000
+const MIN_SYNC_GAP_MS = 2_000
+const NOTICE_TIMEOUT_MS = 6_000
+// Actualiza el "tiempo transcurrido" de las comandas.
+const CLOCK_INTERVAL_MS = 30_000
+
+type TabKey = 'PREPARING' | 'PENDING' | 'COMPLETED' | 'CANCELLED'
+
+interface PedidosOperacionesProps {
+  orders: SerializedOrder[]
+  catalogProducts: CatalogProductOption[]
+  storeInfo: ReceiptStoreInfo
+}
+
+interface TabDefinition {
+  key: TabKey
+  label: string
+  count: number
+}
+
+function money(value: number) {
+  return value.toLocaleString('es-MX')
+}
+
+function registeredLabel(iso: string) {
+  return new Date(iso).toLocaleString('es-MX', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function sourceBadgeClass(source?: 'CATALOG' | 'POS') {
+  return source === 'POS'
+    ? 'bg-indigo-100 text-indigo-700'
+    : 'bg-sky-100 text-sky-700'
+}
+
+function OrderCard({
+  order,
+  mode,
+  isFood,
+  nowMs,
+  isBusy,
+  disabled,
+  onComplete,
+  onConfirm,
+  onEdit,
+  onCancel,
+  onReceipt,
+}: {
+  order: SerializedOrder
+  mode: TabKey
+  isFood: boolean
+  nowMs: number | null
+  isBusy: boolean
+  disabled: boolean
+  onComplete: () => void
+  onConfirm: () => void
+  onEdit: () => void
+  onCancel: () => void
+  onReceipt: () => void
+}) {
+  const totalPieces = order.items.reduce((acc, item) => acc + item.quantity, 0)
+  const elapsed =
+    nowMs !== null
+      ? formatElapsedTime(order.createdAt, nowMs)
+      : registeredLabel(order.createdAt)
+
+  return (
+    <div
+      className={`flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-2xs ${
+        mode === 'PREPARING'
+          ? 'border-amber-200'
+          : mode === 'CANCELLED'
+            ? 'border-gray-200 opacity-80'
+            : 'border-gray-200'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-md bg-gray-900 px-2 py-0.5 text-[11px] font-extrabold text-white">
+              #{order.folio}
+            </span>
+            <h3 className="truncate text-sm font-extrabold text-gray-900">
+              {order.customerName}
+            </h3>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${sourceBadgeClass(
+                order.source
+              )}`}
+            >
+              {getOrderSourceLabel(order.source)}
+            </span>
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">
+              {order.isWholesale ? 'Mayoreo' : 'Menudeo'}
+            </span>
+          </div>
+
+          <p className="mt-1 text-[11px] text-gray-500">
+            {mode === 'PREPARING' ? (
+              <>
+                ⏱ <strong className="font-semibold text-amber-700">{elapsed}</strong>
+                {' · '}
+                registrado {registeredLabel(order.createdAt)}
+              </>
+            ) : mode === 'COMPLETED' ? (
+              <>
+                ✅ Venta realizada{' '}
+                {order.confirmedAt
+                  ? registeredLabel(order.confirmedAt)
+                  : registeredLabel(order.createdAt)}
+              </>
+            ) : (
+              <>Registrado {registeredLabel(order.createdAt)}</>
+            )}
+            {' · '}
+            {totalPieces} {totalPieces === 1 ? 'pieza' : 'piezas'}
+          </p>
+
+          {order.customerStats && order.customerStats.totalOrders > 1 && (
+            <p className="mt-1 text-[11px] font-semibold text-indigo-600">
+              ⭐ Cliente frecuente · {order.customerStats.totalOrders} compras ($
+              {money(order.customerStats.totalSpent)})
+            </p>
+          )}
+        </div>
+
+        <p className="shrink-0 text-base font-extrabold text-gray-900">
+          ${money(order.totalAmount)}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1 rounded-xl bg-gray-50 p-2.5">
+        {order.items.map((item, index) => (
+          <div
+            key={index}
+            className="flex items-start justify-between gap-2 text-xs text-gray-700"
+          >
+            <span className="min-w-0">
+              <strong className="text-gray-900">{item.quantity}x</strong>{' '}
+              {item.productName}
+              <span className="block text-[11px] text-gray-500">
+                {item.color} · {item.size}
+              </span>
+            </span>
+            <span className="shrink-0 font-semibold text-gray-900">
+              ${money(item.unitPrice * item.quantity)}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {order.notes && (
+        <p className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-xs italic text-amber-900">
+          📝 {order.notes}
+        </p>
+      )}
+
+      {mode === 'PREPARING' && (
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <Button
+            type="button"
+            size="sm"
+            className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+            disabled={disabled || isBusy}
+            onClick={onComplete}
+          >
+            {isBusy
+              ? 'Guardando…'
+              : isFood
+                ? '✓ Terminado · Listo para entregar'
+                : '✓ Terminado'}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={onReceipt}
+          >
+            🧾 Nota
+          </Button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onCancel}
+            className="rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
+
+      {mode === 'PENDING' && (
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <Button
+            type="button"
+            size="sm"
+            className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+            disabled={disabled || isBusy}
+            onClick={onConfirm}
+          >
+            {isBusy ? 'Confirmando…' : '✓ Confirmar venta'}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={onEdit}
+          >
+            Editar
+          </Button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onCancel}
+            className="rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50"
+          >
+            Descartar
+          </button>
+        </div>
+      )}
+
+      {mode === 'COMPLETED' && (
+        <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2 text-[11px] text-gray-500">
+          <span>{getOrderStatusLabel(order.status, { food: isFood })}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onReceipt}
+              className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 font-bold text-gray-800 hover:bg-gray-100 cursor-pointer"
+            >
+              🧾 Nota
+            </button>
+            <button
+              type="button"
+              disabled={disabled || isBusy}
+              onClick={onCancel}
+              className="text-red-600 hover:underline cursor-pointer disabled:opacity-50"
+            >
+              Anular venta
+            </button>
+          </div>
+        </div>
+      )}
+
+      {mode === 'CANCELLED' && (
+        <p className="border-t border-gray-100 pt-2 text-[11px] font-semibold text-red-600">
+          Pedido cancelado
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function PedidosOperaciones({
+  orders,
+  catalogProducts,
+  storeInfo,
+}: PedidosOperacionesProps) {
+  const router = useRouter()
+  const isFood = storeInfo.businessType === 'FOOD'
+
+  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    if (orders.some((order) => order.status === 'PREPARING')) return 'PREPARING'
+    if (orders.some((order) => order.status === 'PENDING')) return 'PENDING'
+    return 'COMPLETED'
+  })
+  const [optimisticCompleted, setOptimisticCompleted] = useState<
+    Record<string, string>
+  >({})
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [clockNow, setClockNow] = useState<number | null>(null)
+  const [receiptOrder, setReceiptOrder] = useState<SerializedOrder | null>(null)
+  const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
+  const [isPending, startTransition] = useTransition()
+
+  // Sonda de cambios + reloj local para "tiempo transcurrido".
+  const fingerprintRef = useRef<string | null>(null)
+  const actionableCountRef = useRef(0)
+  const lastSyncAtRef = useRef(0)
+
+  useEffect(() => {
+    // `setState` dentro de un callback (no en el cuerpo del efecto) para que
+    // el reloj arranque después de la hidratación sin diferencias SSR/cliente.
+    const timeoutId = window.setTimeout(() => setClockNow(Date.now()), 0)
+    const intervalId = window.setInterval(
+      () => setClockNow(Date.now()),
+      CLOCK_INTERVAL_MS
+    )
+    return () => {
+      window.clearTimeout(timeoutId)
+      window.clearInterval(intervalId)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const syncOrders = async () => {
+      if (document.visibilityState !== 'visible') return
+
+      const now = Date.now()
+      if (now - lastSyncAtRef.current < MIN_SYNC_GAP_MS) return
+      lastSyncAtRef.current = now
+
+      try {
+        const res = await fetch('/api/orders/sync', { cache: 'no-store' })
+        if (!res.ok) return
+
+        const data = (await res.json()) as {
+          fingerprint: string
+          pendingCount: number
+          preparingCount?: number
+          actionableCount?: number
+        }
+        if (cancelled) return
+
+        const previousFingerprint = fingerprintRef.current
+        const previousActionableCount = actionableCountRef.current
+        const actionableCount =
+          data.actionableCount ??
+          data.pendingCount + (data.preparingCount ?? 0)
+
+        fingerprintRef.current = data.fingerprint
+        actionableCountRef.current = actionableCount
+
+        if (previousFingerprint === null) return
+        if (data.fingerprint === previousFingerprint) return
+
+        router.refresh()
+
+        if (actionableCount > previousActionableCount) {
+          setNotice('¡Nueva comanda recibida!')
+        }
+      } catch {
+        // Sonda de fondo: reintentamos en el siguiente ciclo.
+      }
+    }
+
+    void syncOrders()
+    const intervalId = window.setInterval(syncOrders, SYNC_INTERVAL_MS)
+    document.addEventListener('visibilitychange', syncOrders)
+    window.addEventListener('focus', syncOrders)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', syncOrders)
+      window.removeEventListener('focus', syncOrders)
+    }
+  }, [router])
+
+  useEffect(() => {
+    if (!notice) return
+    const timeoutId = window.setTimeout(
+      () => setNotice(null),
+      NOTICE_TIMEOUT_MS
+    )
+    return () => window.clearTimeout(timeoutId)
+  }, [notice])
+
+  // Las órdenes que acabamos de cerrar se mueven al instante a la pestaña de
+  // ventas realizadas, sin esperar al refresco del servidor. Cuando el payload
+  // fresco ya trae COMPLETED/CANCELLED, el estado del servidor manda.
+  const effectiveOrders = useMemo(
+    () =>
+      orders.map((order) => {
+        const optimisticAt = optimisticCompleted[order.id]
+        if (!optimisticAt) return order
+        if (order.status === 'COMPLETED' || order.status === 'CANCELLED') {
+          return order
+        }
+        return {
+          ...order,
+          status: 'COMPLETED' as const,
+          confirmedAt: optimisticAt,
+        }
+      }),
+    [orders, optimisticCompleted]
+  )
+
+  const preparingOrders = useMemo(
+    () =>
+      effectiveOrders
+        .filter((order) => order.status === 'PREPARING')
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    [effectiveOrders]
+  )
+  const pendingOrders = useMemo(
+    () =>
+      effectiveOrders
+        .filter((order) => order.status === 'PENDING')
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    [effectiveOrders]
+  )
+  const completedOrders = useMemo(
+    () =>
+      effectiveOrders
+        .filter((order) => order.status === 'COMPLETED')
+        .sort((a, b) =>
+          (b.confirmedAt ?? b.createdAt).localeCompare(
+            a.confirmedAt ?? a.createdAt
+          )
+        ),
+    [effectiveOrders]
+  )
+  const cancelledOrders = useMemo(
+    () =>
+      effectiveOrders
+        .filter((order) => order.status === 'CANCELLED')
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [effectiveOrders]
+  )
+
+  const preparingAmount = preparingOrders.reduce(
+    (acc, order) => acc + order.totalAmount,
+    0
+  )
+
+  // Se calcula hasta que el reloj del cliente está disponible para evitar
+  // diferencias de zona horaria entre SSR y navegador.
+  const completedToday = useMemo(() => {
+    if (clockNow === null) return { count: 0, total: 0 }
+    const start = new Date(clockNow)
+    start.setHours(0, 0, 0, 0)
+
+    return completedOrders.reduce(
+      (acc, order) => {
+        const completedAt = new Date(order.confirmedAt ?? order.createdAt)
+        if (completedAt < start) return acc
+        return {
+          count: acc.count + 1,
+          total: acc.total + order.totalAmount,
+        }
+      },
+      { count: 0, total: 0 }
+    )
+  }, [completedOrders, clockNow])
+
+  const tabs = useMemo<TabDefinition[]>(() => {
+    const next: TabDefinition[] = []
+
+    // "Por preparar" siempre está disponible en alimentos (aunque esté vacía);
+    // en retail solo aparece si realmente hay pedidos en preparación.
+    if (isFood || preparingOrders.length > 0) {
+      next.push({
+        key: 'PREPARING',
+        label: 'Por preparar',
+        count: preparingOrders.length,
+      })
+    }
+
+    if (!isFood || pendingOrders.length > 0) {
+      next.push({
+        key: 'PENDING',
+        label: 'Por confirmar',
+        count: pendingOrders.length,
+      })
+    }
+
+    next.push({
+      key: 'COMPLETED',
+      label: 'Ventas realizadas',
+      count: completedOrders.length,
+    })
+
+    if (cancelledOrders.length > 0) {
+      next.push({
+        key: 'CANCELLED',
+        label: 'Cancelados',
+        count: cancelledOrders.length,
+      })
+    }
+
+    return next
+  }, [cancelledOrders.length, completedOrders.length, isFood, pendingOrders.length, preparingOrders.length])
+
+  // Si la pestaña activa dejó de existir (p. ej. se agotaron los cancelados),
+  // resolvemos a la primera pestaña con pedidos sin provocar un render extra.
+  const resolvedActiveTab: TabKey = tabs.some((tab) => tab.key === activeTab)
+    ? activeTab
+    : (tabs.find((tab) => tab.count > 0)?.key ?? 'COMPLETED')
+
+  const visibleOrders =
+    resolvedActiveTab === 'PREPARING'
+      ? preparingOrders
+      : resolvedActiveTab === 'PENDING'
+        ? pendingOrders
+        : resolvedActiveTab === 'COMPLETED'
+          ? completedOrders
+          : cancelledOrders
+
+  const runOrderAction = (
+    order: SerializedOrder,
+    action: () => Promise<{ error?: string; success?: boolean }>,
+    messages: { success: string; error: string },
+    options?: { optimisticKey?: string; clearOptimisticOnSuccess?: boolean }
+  ) => {
+    setError(null)
+    setBusyOrderId(order.id)
+
+    startTransition(async () => {
+      const result = await action()
+      setBusyOrderId(null)
+
+      if (result.error) {
+        if (options?.optimisticKey) {
+          setOptimisticCompleted((previous) => {
+            const next = { ...previous }
+            delete next[options.optimisticKey!]
+            return next
+          })
+        }
+        setError(result.error || messages.error)
+        return
+      }
+
+      setNotice(messages.success)
+
+      // Al cerrar una comanda conservamos la entrada optimista hasta que llegue
+      // el payload fresco (evita que la tarjeta "regrese" un frame). Al
+      // cancelar sí debemos quitarla para que no la muestre como realizada.
+      if (options?.clearOptimisticOnSuccess && options.optimisticKey) {
+        setOptimisticCompleted((previous) => {
+          const next = { ...previous }
+          delete next[options.optimisticKey!]
+          return next
+        })
+      }
+
+      router.refresh()
+    })
+  }
+
+  const handleComplete = (order: SerializedOrder) => {
+    // Actualización optimista inmediata: la tarjeta sale de "Por preparar".
+    setOptimisticCompleted((previous) => ({
+      ...previous,
+      [order.id]: new Date().toISOString(),
+    }))
+
+    // Si era la última comanda, mostramos de inmediato las ventas realizadas.
+    if (preparingOrders.length <= 1) setActiveTab('COMPLETED')
+
+    runOrderAction(
+      order,
+      () => completeOrderAction(order.id),
+      {
+        success: `Pedido #${order.folio} marcado como venta realizada.`,
+        error: 'No se pudo marcar el pedido como terminado.',
+      },
+      { optimisticKey: order.id }
+    )
+  }
+
+  const handleConfirm = (order: SerializedOrder) => {
+    runOrderAction(order, () => confirmOrderAction(order.id), {
+      success: `Pedido #${order.folio} confirmado como venta realizada.`,
+      error: 'No se pudo confirmar la venta.',
+    })
+  }
+
+  const handleCancel = (order: SerializedOrder) => {
+    const label =
+      order.status === 'COMPLETED' ? 'anular esta venta' : 'cancelar este pedido'
+    if (!window.confirm(`¿Seguro que quieres ${label} #${order.folio}?`)) return
+
+    runOrderAction(
+      order,
+      () => cancelOrderAction(order.id),
+      {
+        success: `Pedido #${order.folio} cancelado.`,
+        error: 'No se pudo cancelar el pedido.',
+      },
+      {
+        optimisticKey: optimisticCompleted[order.id] ? order.id : undefined,
+        clearOptimisticOnSuccess: true,
+      }
+    )
+  }
+
+  const emptyState = {
+    PREPARING: {
+      title: isFood
+        ? 'No hay comandas por preparar'
+        : 'No hay pedidos por preparar',
+      hint: isFood
+        ? 'Las nuevas comandas del POS y del catálogo aparecerán aquí automáticamente.'
+        : 'Los pedidos que requieran preparación aparecerán aquí.',
+    },
+    PENDING: {
+      title: 'No hay pedidos por confirmar',
+      hint: 'Cuando tus clientes envíen su pedido desde el catálogo aparecerá aquí.',
+    },
+    COMPLETED: {
+      title: 'Aún no hay ventas realizadas',
+      hint: 'Marca las comandas como terminadas para contabilizar tus ingresos.',
+    },
+    CANCELLED: {
+      title: 'No hay pedidos cancelados',
+      hint: 'Los pedidos descartados se conservarán aquí como historial.',
+    },
+  }[resolvedActiveTab]
+
+  return (
+    <div className="flex flex-col gap-4 pb-10">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-lg font-extrabold text-gray-900">Pedidos</h1>
+          <p className="text-xs text-gray-500">
+            {isFood
+              ? 'Comandas de cocina/barra y ventas realizadas.'
+              : 'Pedidos del catálogo, ventas del POS y su historial.'}
+          </p>
+        </div>
+        <Link
+          href="/vender"
+          className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-gray-900 px-3 text-xs font-bold text-white transition-colors hover:bg-gray-800"
+        >
+          + Nueva venta
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
+          <span className="text-[11px] font-semibold text-amber-800">
+            {isFood ? 'Por preparar' : 'En preparación'}
+          </span>
+          <p className="mt-0.5 text-lg font-extrabold text-amber-950">
+            {preparingOrders.length}
+          </p>
+          <p className="text-[10px] text-amber-700">
+            ${money(preparingAmount)} en comandas
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+          <span className="text-[11px] font-semibold text-emerald-800">
+            Ventas realizadas hoy
+          </span>
+          <p className="mt-0.5 text-lg font-extrabold text-emerald-950">
+            ${money(completedToday.total)}
+          </p>
+          <p className="text-[10px] text-emerald-700">
+            {completedToday.count}{' '}
+            {completedToday.count === 1 ? 'venta' : 'ventas'}
+          </p>
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800"
+        >
+          <span>🔔 {notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Cerrar aviso"
+            className="shrink-0 cursor-pointer text-emerald-600 hover:text-emerald-800"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-200/75 p-1 no-scrollbar">
+        {tabs.map((tab) => {
+          const isActive = resolvedActiveTab === tab.key
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-white text-gray-900 shadow-2xs'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                  tab.key === 'PREPARING' && tab.count > 0
+                    ? 'bg-amber-500 text-white'
+                    : tab.key === 'COMPLETED'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-gray-200 text-gray-700'
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+          {error}
+        </div>
+      )}
+
+      {visibleOrders.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center">
+          <p className="text-sm font-bold text-gray-800">{emptyState.title}</p>
+          <p className="mt-1 text-xs text-gray-500">{emptyState.hint}</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {visibleOrders.map((order) => (
+            <OrderCard
+              key={order.id}
+              order={order}
+              mode={resolvedActiveTab}
+              isFood={isFood}
+              nowMs={clockNow}
+              isBusy={busyOrderId === order.id}
+              disabled={isPending || busyOrderId !== null}
+              onComplete={() => handleComplete(order)}
+              onConfirm={() => handleConfirm(order)}
+              onEdit={() => setEditingOrder(order)}
+              onCancel={() => handleCancel(order)}
+              onReceipt={() => setReceiptOrder(order)}
+            />
+          ))}
+        </div>
+      )}
+
+      {receiptOrder && (
+        <ReceiptPreviewModal
+          store={storeInfo}
+          order={receiptOrder}
+          onClose={() => setReceiptOrder(null)}
+        />
+      )}
+
+      {editingOrder && (
+        <OrderEditModal
+          order={editingOrder}
+          catalogProducts={catalogProducts}
+          onClose={() => setEditingOrder(null)}
+        />
+      )}
+    </div>
+  )
+}

@@ -16,6 +16,10 @@ import {
   prepareOrderPricing,
   type OrderPricingProduct,
 } from './order-pricing'
+import {
+  getInitialOrderStatus,
+  reservesStockOnCreate,
+} from './order-flow'
 import { assertStoreOperational } from '../subsbriptions/subscription'
 import { prisma } from '@/src/lib/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
@@ -55,7 +59,10 @@ function toPricingProducts(
 
 /**
  * Acción pública invocada desde el carrito antes de abrir WhatsApp.
- * Crea el pedido en estado PENDING con folio consecutivo por tienda.
+ *
+ * El estado inicial depende del giro: las tiendas de alimentos reciben la
+ * comanda directamente en PREPARING (y reservan stock de inmediato), mientras
+ * que retail conserva el flujo de "Por confirmar" (PENDING).
  */
 export async function createPendingOrderAction(input: CreatePendingOrderInput) {
   try {
@@ -65,6 +72,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
     }
 
     const { store } = await assertStoreOperational(parsed.data.storeId)
+    const initialStatus = getInitialOrderStatus(store, 'CATALOG')
 
     const created = await prisma.$transaction(async (tx) => {
       // 1. Recalcular precios y disponibilidad desde la base de datos.
@@ -128,15 +136,16 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         })
       }
 
-      // 4. Crear pedido pendiente y sus partidas ya normalizadas
-      return tx.order.create({
+      // 4. Crear la orden con el estado que dicta el giro de la tienda.
+      const order = await tx.order.create({
         data: {
           folio: nextFolio,
           storeId: store.id,
           customerId: customer.id,
           customerName: normalizedName,
           customerPhone: parsed.data.customerPhone || null,
-          status: 'PENDING',
+          status: initialStatus,
+          source: 'CATALOG',
           isWholesale: quoted.pricing.isWholesale,
           totalAmount: quoted.pricing.totalAmount,
           notes: parsed.data.notes ?? null,
@@ -149,10 +158,29 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           folio: true,
         },
       })
+
+      // 5. En alimentos la comanda entra directo a cocina: reservamos los
+      //    insumos desde este momento para no sobrevender.
+      if (reservesStockOnCreate(store, 'CATALOG') && store.trackStock) {
+        await applyStockDeltaInTx(
+          tx,
+          quoted.items.map((item) => ({
+            productId: item.productId,
+            color: item.color,
+            size: item.size,
+            quantity: item.quantity,
+          })),
+          'DECREMENT'
+        )
+      }
+
+      return order
     })
 
+    revalidatePath('/pedidos')
     revalidatePath('/ventas')
     revalidatePath('/dashboard')
+    revalidatePath(`/${store.slug}`)
     return { orderId: created.id, folio: created.folio }
   } catch (err) {
     return {
@@ -165,9 +193,12 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
 }
 
 /**
- * Registra una venta cerrada directamente desde el mostrador (/vender).
- * Crea la orden como COMPLETED (el estado de "venta cerrada" del esquema),
- * descuenta stock y devuelve los datos completos para imprimir el comprobante.
+ * Registra una venta/comanda directamente desde el mostrador (/vender).
+ *
+ * - Alimentos: nace en PREPARING ("Por preparar") y descuenta stock de una vez.
+ * - Retail: nace en COMPLETED ("Venta realizada") y descuenta stock de una vez.
+ *
+ * Devuelve los datos completos para imprimir la nota de remisión.
  */
 export async function createManualOrderAction(
   input: CreateManualOrderInput
@@ -180,6 +211,7 @@ export async function createManualOrderAction(
       return { success: false, error: parsed.error.issues[0].message }
     }
 
+    const initialStatus = getInitialOrderStatus(store, 'POS')
     const customerName =
       parsed.data.customerName?.trim() || 'Venta en mostrador'
     const notes = parsed.data.notes?.trim() || null
@@ -221,8 +253,8 @@ export async function createManualOrderAction(
       const nextFolio = (lastOrder?.folio ?? 0) + 1
       const now = new Date()
 
-      // 3. Venta cerrada. No creamos cliente de directorio para no mezclar
-      //    "Venta en mostrador" con los clientes reales del catálogo.
+      // 3. No creamos cliente de directorio para no mezclar "Venta en
+      //    mostrador" con los clientes reales del catálogo.
       const created = await tx.order.create({
         data: {
           folio: nextFolio,
@@ -230,11 +262,14 @@ export async function createManualOrderAction(
           customerId: null,
           customerName,
           customerPhone: null,
-          status: 'COMPLETED',
+          status: initialStatus,
+          source: 'POS',
           isWholesale: quoted.pricing.isWholesale,
           totalAmount: quoted.pricing.totalAmount,
           notes,
-          confirmedAt: now,
+          // En alimentos la venta aún no se considera realizada hasta que
+          // cocina/barra marca la comanda como terminada.
+          confirmedAt: initialStatus === 'COMPLETED' ? now : null,
           items: {
             create: quoted.items,
           },
@@ -263,7 +298,9 @@ export async function createManualOrderAction(
       return { created, now, pricing: quoted.pricing }
     })
 
+    revalidatePath('/pedidos')
     revalidatePath('/ventas')
+    revalidatePath('/dashboard')
     revalidatePath('/inventario')
     revalidatePath(`/${store.slug}`)
 
@@ -274,10 +311,14 @@ export async function createManualOrderAction(
         folio: result.created.folio,
         customerName,
         customerPhone: null,
+        // En el POS el estado inicial solo puede ser PREPARING o COMPLETED.
+        status: initialStatus === 'COMPLETED' ? 'COMPLETED' : 'PREPARING',
+        source: 'POS',
         isWholesale: result.pricing.isWholesale,
         totalAmount: result.pricing.totalAmount,
         notes,
-        confirmedAt: result.now.toISOString(),
+        confirmedAt:
+          initialStatus === 'COMPLETED' ? result.now.toISOString() : null,
         createdAt: result.created.createdAt.toISOString(),
         paymentMethod: parsed.data.paymentMethod ?? null,
         items: result.pricing.items.map((item) => ({
@@ -356,6 +397,7 @@ export async function updateOrderDetailsAction(input: UpdateOrderDetailsInput) {
       })
     })
 
+    revalidatePath('/pedidos')
     revalidatePath('/ventas')
     revalidatePath('/dashboard')
     return { success: true }
@@ -369,20 +411,24 @@ export async function updateOrderDetailsAction(input: UpdateOrderDetailsInput) {
   }
 }
 
+type FinalizeOrderResult =
+  | { success: true; completedAt: string }
+  | { error: string }
+
 /**
- * Confirma una venta (COMPLETED), registra fecha de cierre, suma al historial del cliente
- * y descuenta existencias si store.trackStock está habilitado.
+ * Cierre común de una orden. Solo contabiliza la venta y suma al historial del
+ * cliente cuando la orden llega a COMPLETED; el stock se descuenta una sola vez:
+ * - PENDING (retail catálogo): se descuenta al confirmar la venta.
+ * - PREPARING (alimentos): ya quedó reservado al crear la comanda.
  */
-export async function confirmOrderAction(orderId: string) {
+async function finalizeOrder(
+  orderId: string,
+  allowedStatuses: Array<'PENDING' | 'PREPARING'>
+): Promise<FinalizeOrderResult> {
   try {
-    const user = await getCurrentUser()
-    if (!user || !user.store) {
-      return { error: 'No autorizado.' }
-    }
+    const store = await getAuthorizedStore()
 
-    const { store } = await assertStoreOperational(user.store.id)
-
-    await prisma.$transaction(async (tx) => {
+    const completedAt = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: { id: orderId, storeId: store.id },
         include: { items: true },
@@ -393,7 +439,20 @@ export async function confirmOrderAction(orderId: string) {
       }
 
       if (order.status === 'COMPLETED') {
-        return
+        // Idempotente: un doble toque no vuelve a sumar ingresos ni stock.
+        return order.confirmedAt ?? new Date()
+      }
+
+      if (order.status === 'CANCELLED') {
+        throw new Error('Este pedido fue cancelado y no puede cerrarse.')
+      }
+
+      if (
+        !allowedStatuses.includes(
+          order.status as 'PENDING' | 'PREPARING'
+        )
+      ) {
+        throw new Error('El pedido no está en un estado que pueda cerrarse.')
       }
 
       const now = new Date()
@@ -417,7 +476,8 @@ export async function confirmOrderAction(orderId: string) {
         })
       }
 
-      if (store.trackStock) {
+      // Las comandas PREPARING ya reservaron inventario al registrarse.
+      if (order.status === 'PENDING' && store.trackStock) {
         await applyStockDeltaInTx(
           tx,
           order.items.map((i) => ({
@@ -429,23 +489,43 @@ export async function confirmOrderAction(orderId: string) {
           'DECREMENT'
         )
       }
+
+      return now
     })
 
+    revalidatePath('/pedidos')
     revalidatePath('/ventas')
     revalidatePath('/dashboard')
     revalidatePath('/inventario')
     revalidatePath(`/${store.slug}`)
-    return { success: true }
+    return { success: true, completedAt: completedAt.toISOString() }
   } catch (err) {
     return {
       error:
-        err instanceof Error ? err.message : 'Error al confirmar la venta.',
+        err instanceof Error ? err.message : 'Error al cerrar la venta.',
     }
   }
 }
 
 /**
- * Cancela un pedido. Si ya estaba COMPLETED y trackStock está activo, devuelve las piezas.
+ * Confirma una orden PENDING (flujo retail del catálogo) como venta realizada.
+ * También acepta PREPARING para no romper integraciones previas.
+ */
+export async function confirmOrderAction(orderId: string) {
+  return finalizeOrder(orderId, ['PENDING', 'PREPARING'])
+}
+
+/**
+ * Pasa una comanda de PREPARING ("Por preparar") a COMPLETED ("Venta
+ * realizada"), registrando la fecha/hora de finalización en `confirmedAt`.
+ */
+export async function completeOrderAction(orderId: string) {
+  return finalizeOrder(orderId, ['PREPARING', 'PENDING'])
+}
+
+/**
+ * Cancela un pedido. Si ya estaba COMPLETED o PREPARING y trackStock está
+ * activo, devuelve las piezas reservadas o vendidas.
  */
 export async function cancelOrderAction(orderId: string) {
   try {
@@ -465,38 +545,41 @@ export async function cancelOrderAction(orderId: string) {
       if (!order || order.status === 'CANCELLED') return
 
       const wasCompleted = order.status === 'COMPLETED'
+      const wasPreparing = order.status === 'PREPARING'
 
       await tx.order.update({
         where: { id: order.id },
         data: { status: 'CANCELLED' },
       })
 
-      if (wasCompleted) {
-        if (order.customerId) {
-          await tx.customer.update({
-            where: { id: order.customerId },
-            data: {
-              totalOrders: { decrement: 1 },
-              totalSpent: { decrement: order.totalAmount },
-            },
-          })
-        }
+      // Solo las ventas realizadas ya impactaron el historial del cliente.
+      if (wasCompleted && order.customerId) {
+        await tx.customer.update({
+          where: { id: order.customerId },
+          data: {
+            totalOrders: { decrement: 1 },
+            totalSpent: { decrement: order.totalAmount },
+          },
+        })
+      }
 
-        if (store.trackStock) {
-          await applyStockDeltaInTx(
-            tx,
-            order.items.map((i) => ({
-              productId: i.productId,
-              color: i.color,
-              size: i.size,
-              quantity: i.quantity,
-            })),
-            'INCREMENT'
-          )
-        }
+      // Las ventas cerradas y las comandas en preparación ya descontaron
+      // inventario (al confirmarse o al crearse, respectivamente).
+      if ((wasCompleted || wasPreparing) && store.trackStock) {
+        await applyStockDeltaInTx(
+          tx,
+          order.items.map((i) => ({
+            productId: i.productId,
+            color: i.color,
+            size: i.size,
+            quantity: i.quantity,
+          })),
+          'INCREMENT'
+        )
       }
     })
 
+    revalidatePath('/pedidos')
     revalidatePath('/ventas')
     revalidatePath('/dashboard')
     revalidatePath('/inventario')

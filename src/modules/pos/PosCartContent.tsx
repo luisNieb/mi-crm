@@ -82,19 +82,42 @@ export function PosCartContent({
   )
 
   if (successOrder) {
+    const isPreparing = successOrder.status === 'PREPARING'
+
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 overflow-y-auto px-5 py-6">
           <div className="flex flex-col gap-4">
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
-              <p className="text-3xl">✅</p>
-              <p className="mt-2 text-sm font-extrabold text-emerald-900">
-                Venta #{successOrder.folio} registrada
+            <div
+              className={`rounded-2xl border p-4 text-center ${
+                isPreparing
+                  ? 'border-amber-200 bg-amber-50'
+                  : 'border-emerald-200 bg-emerald-50'
+              }`}
+            >
+              <p className="text-3xl">{isPreparing ? '🍳' : '✅'}</p>
+              <p
+                className={`mt-2 text-sm font-extrabold ${
+                  isPreparing ? 'text-amber-900' : 'text-emerald-900'
+                }`}
+              >
+                {isPreparing
+                  ? `Comanda #${successOrder.folio} enviada a "Por preparar"`
+                  : `Venta #${successOrder.folio} registrada`}
               </p>
-              <p className="mt-1 text-xs text-emerald-700">
+              <p
+                className={`mt-1 text-xs ${
+                  isPreparing ? 'text-amber-700' : 'text-emerald-700'
+                }`}
+              >
                 {successOrder.customerName} · $
                 {successOrder.totalAmount.toLocaleString('es-MX')} MXN
               </p>
+              {isPreparing && (
+                <p className="mt-1.5 text-[11px] font-medium text-amber-700">
+                  Ya aparece en Pedidos. Márcala como terminada al entregarla.
+                </p>
+              )}
             </div>
 
             <Button
@@ -104,7 +127,7 @@ export function PosCartContent({
               className="bg-emerald-600 hover:bg-emerald-700"
               onClick={onOpenReceipt}
             >
-              🧾 Ver / Compartir Nota PNG
+              🧾 {isPreparing ? 'Ver / Imprimir Comanda' : 'Ver / Compartir Nota PNG'}
             </Button>
 
             <Button
@@ -114,7 +137,7 @@ export function PosCartContent({
               fullWidth
               onClick={onNewSale}
             >
-              + Nueva venta
+              {isPreparing ? '+ Nueva comanda' : '+ Nueva venta'}
             </Button>
           </div>
         </div>

@@ -70,7 +70,8 @@ export function CartDrawer({
       const total = summary.finalTotal
       const isWholesale = summary.isWholesaleUnlocked
 
-      // 1. Registrar pedido PENDING en la tienda y obtener folio consecutivo
+      // 1. Registrar el pedido en la tienda y obtener folio consecutivo.
+      //    En alimentos nace "Por preparar"; en retail queda "Por confirmar".
       const res = await createPendingOrderAction({
         storeId,
         customerName: customerName.trim(),
@@ -105,7 +106,9 @@ export function CartDrawer({
 
       const message = [
         `Hola *${wholesaleConfig.storeName}*, soy *${customerName.trim()}*.`,
-        `Te envío mi pedido${folioLabel} (${isWholesale ? wholesaleLabel : retailLabel}):`,
+        `Te envío mi ${isFood ? 'comanda' : 'pedido'}${folioLabel} (${
+          isWholesale ? wholesaleLabel : retailLabel
+        }):`,
         '',
         ...lines,
         '',

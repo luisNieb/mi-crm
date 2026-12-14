@@ -19,7 +19,7 @@ export async function GET() {
   const storeId = user.store.id
 
   try {
-    const [aggregate, pendingCount] = await Promise.all([
+    const [aggregate, pendingCount, preparingCount] = await Promise.all([
       prisma.order.aggregate({
         where: { storeId },
         _count: { _all: true },
@@ -27,6 +27,9 @@ export async function GET() {
       }),
       prisma.order.count({
         where: { storeId, status: 'PENDING' },
+      }),
+      prisma.order.count({
+        where: { storeId, status: 'PREPARING' },
       }),
     ])
 
@@ -38,6 +41,8 @@ export async function GET() {
       {
         fingerprint: `${totalOrders}:${lastCreatedAt}:${lastUpdatedAt}`,
         pendingCount,
+        preparingCount,
+        actionableCount: pendingCount + preparingCount,
       },
       {
         // Nunca cachear: es una sonda de cambios en tiempo real.

@@ -71,6 +71,9 @@ export interface ManualOrderReceipt {
   folio: number
   customerName: string
   customerPhone: string | null
+  /** PREPARING en alimentos; COMPLETED en retail. */
+  status: 'PREPARING' | 'COMPLETED'
+  source: 'POS'
   isWholesale: boolean
   totalAmount: number
   notes: string | null
