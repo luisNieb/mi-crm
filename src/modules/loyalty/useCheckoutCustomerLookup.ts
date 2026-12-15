@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { lookupCustomerForCheckoutAction } from './loyalty.actions'
 import { isValidPhone, normalizePhone } from './loyalty.phone'
+import type { LoyaltyType } from './loyalty.types'
 
 export interface CheckoutCustomerMatch {
   id: string
@@ -11,6 +12,13 @@ export interface CheckoutCustomerMatch {
   phone: string
   deliveryAddress: string | null
   deliveryReferences: string | null
+  stampsCount: number
+  pointsBalance: number
+  canRedeem: boolean
+  loyaltyType: LoyaltyType
+  loyaltyTarget: number
+  loyaltyRewardDescription: string | null
+  loyaltyRewardDiscount: number
 }
 
 interface UseCheckoutCustomerLookupOptions {
@@ -24,6 +32,7 @@ export function useCheckoutCustomerLookup({
 }: UseCheckoutCustomerLookupOptions) {
   const [matchedCustomer, setMatchedCustomer] =
     useState<CheckoutCustomerMatch | null>(null)
+  const [notFoundPhone, setNotFoundPhone] = useState<string | null>(null)
   const [isLookingUp, setIsLookingUp] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const requestRef = useRef(0)
@@ -39,6 +48,7 @@ export function useCheckoutCustomerLookup({
       const normalizedPhone = normalizePhone(rawPhone)
 
       setMatchedCustomer(null)
+      setNotFoundPhone(null)
       setIsLookingUp(false)
 
       if (!storeSlug || !isValidPhone(normalizedPhone)) {
@@ -57,6 +67,8 @@ export function useCheckoutCustomerLookup({
           if ('found' in result && result.found) {
             setMatchedCustomer(result.customer)
             onMatch?.(result.customer)
+          } else {
+            setNotFoundPhone(normalizedPhone)
           }
         } catch {
           // El autollenado es best-effort; no bloquea el pedido.
@@ -75,6 +87,7 @@ export function useCheckoutCustomerLookup({
     }
     requestRef.current += 1
     setMatchedCustomer(null)
+    setNotFoundPhone(null)
     setIsLookingUp(false)
   }, [])
 
@@ -87,6 +100,7 @@ export function useCheckoutCustomerLookup({
 
   return {
     matchedCustomer,
+    notFoundPhone,
     isLookingUp,
     lookup,
     reset,

@@ -303,6 +303,13 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
           schedule={schedule}
           hasDelivery={store.hasDelivery}
           deliveryFee={store.deliveryFee}
+          loyalty={{
+            loyaltyEnabled: store.loyaltyEnabled,
+            loyaltyType: store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS',
+            loyaltyTarget: store.loyaltyTarget,
+            loyaltyRewardDescription: store.loyaltyRewardDescription,
+            loyaltyRewardDiscount: store.loyaltyRewardDiscount,
+          }}
         />
       </main>
     </div>

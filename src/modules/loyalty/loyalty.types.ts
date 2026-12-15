@@ -30,6 +30,31 @@ export interface CustomerSnapshot {
   createdAt: string
 }
 
+export interface CustomerLoyaltyInfo {
+  canRedeem: boolean
+  loyaltyType: LoyaltyType
+  loyaltyTarget: number
+  loyaltyRewardDescription: string | null
+  loyaltyRewardDiscount: number
+}
+
+export type CustomerLoyaltySnapshot = CustomerSnapshot & CustomerLoyaltyInfo
+
+export interface CheckoutCustomerLookupCustomer {
+  id: string
+  name: string
+  phone: string
+  deliveryAddress: string | null
+  deliveryReferences: string | null
+  stampsCount: number
+  pointsBalance: number
+  canRedeem: boolean
+  loyaltyType: LoyaltyType
+  loyaltyTarget: number
+  loyaltyRewardDescription: string | null
+  loyaltyRewardDiscount: number
+}
+
 export interface LoyaltyProgress {
   type: LoyaltyType
   current: number
@@ -46,7 +71,7 @@ export interface LoyaltySettingsActionResult {
 }
 
 export type LookupOrRegisterCustomerResult =
-  | { success: true; found: true; customer: CustomerSnapshot }
+  | { success: true; found: true; customer: CustomerLoyaltySnapshot }
   | { success: true; found: false }
   | { error: string }
 

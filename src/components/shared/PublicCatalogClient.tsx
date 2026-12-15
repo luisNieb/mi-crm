@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import {
   PublicProductCard,
@@ -13,6 +13,16 @@ import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { useCart } from '@/src/hooks/useCart'
 import { usePublicCatalog } from '@/src/hooks/usePublicCatalog'
 import type { StoreScheduleStatus } from '@/src/modules/storefront/business-hours'
+import {
+  useCheckoutCustomerLookup,
+  type CheckoutCustomerMatch,
+} from '@/src/modules/loyalty/useCheckoutCustomerLookup'
+import {
+  isValidPhone,
+  normalizePhone,
+  splitDeliveryAddressForCheckout,
+} from '@/src/modules/loyalty/loyalty.phone'
+import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
 
 interface PublicCatalogClientProps {
   storeId: string
@@ -24,6 +34,7 @@ interface PublicCatalogClientProps {
   schedule: StoreScheduleStatus
   hasDelivery: boolean
   deliveryFee: number
+  loyalty: LoyaltyProgramConfig
 }
 
 export function PublicCatalogClient({
@@ -36,6 +47,7 @@ export function PublicCatalogClient({
   schedule,
   hasDelivery,
   deliveryFee,
+  loyalty,
 }: PublicCatalogClientProps) {
   const [detail, setDetail] = useState<{
     product: PublicProduct
@@ -61,12 +73,116 @@ export function PublicCatalogClient({
     deliveryFee,
   })
 
+  const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [redeemLoyaltyReward, setRedeemLoyaltyReward] = useState(false)
+
+  const {
+    setDeliveryRecipient,
+    setDeliveryPhone,
+    setStreetName,
+    setExteriorNumber,
+    setDeliveryCity,
+    setDeliveryReferences,
+  } = catalog
+
+  const applyMatchedCustomer = useCallback(
+    (customer: CheckoutCustomerMatch) => {
+      setCustomerName(customer.name)
+      if (!hasDelivery) return
+
+      setDeliveryRecipient(customer.name)
+      setDeliveryPhone(normalizePhone(customer.phone))
+
+      if (customer.deliveryAddress) {
+        const parsed = splitDeliveryAddressForCheckout(
+          customer.deliveryAddress
+        )
+        setStreetName(parsed.streetName)
+        setExteriorNumber(parsed.exteriorNumber)
+        if (parsed.deliveryCity) {
+          setDeliveryCity(parsed.deliveryCity)
+        }
+      }
+
+      setDeliveryReferences(customer.deliveryReferences ?? '')
+    },
+    [
+      hasDelivery,
+      setDeliveryRecipient,
+      setDeliveryPhone,
+      setStreetName,
+      setExteriorNumber,
+      setDeliveryCity,
+      setDeliveryReferences,
+    ]
+  )
+
+  const {
+    matchedCustomer,
+    notFoundPhone,
+    isLookingUp,
+    lookup,
+    reset: resetCustomerLookup,
+  } = useCheckoutCustomerLookup({
+    storeSlug,
+    onMatch: applyMatchedCustomer,
+  })
+
+  const handleCustomerNameChange = (value: string) => {
+    setCustomerName(value)
+  }
+
+  const handleCustomerPhoneChange = (value: string) => {
+    setCustomerPhone(value)
+    setRedeemLoyaltyReward(false)
+    lookup(value)
+  }
+
+  const handleRedeemLoyaltyRewardChange = (next: boolean) => {
+    if (!matchedCustomer?.canRedeem) return
+    setRedeemLoyaltyReward(next)
+  }
+
+  const normalizedCustomerPhone = normalizePhone(customerPhone)
+  const isNewLoyaltyPhone =
+    loyalty.loyaltyEnabled &&
+    isValidPhone(normalizedCustomerPhone) &&
+    !isLookingUp &&
+    !matchedCustomer &&
+    notFoundPhone === normalizedCustomerPhone
+
+  const productsAfterCoupon = Math.max(
+    0,
+    cart.summary.finalTotal - catalog.discountAmount
+  )
+  const loyaltyRewardActive = Boolean(
+    loyalty.loyaltyEnabled && redeemLoyaltyReward && matchedCustomer?.canRedeem
+  )
+  const loyaltyDiscountAmount = loyaltyRewardActive
+    ? Math.min(
+        productsAfterCoupon,
+        Math.max(0, Number(loyalty.loyaltyRewardDiscount) || 0)
+      )
+    : 0
+  const finalTotal =
+    Math.round(
+      (Math.max(0, productsAfterCoupon - loyaltyDiscountAmount) +
+        catalog.deliveryFeeAmount +
+        Number.EPSILON) *
+        100
+    ) / 100
+
   const opt1 = resolvedConfig.option1Label || 'Color'
   const opt2 = resolvedConfig.option2Label || 'Talla'
 
   const handleClearOrder = () => {
     cart.clearCart()
     catalog.resetCheckout()
+    setCustomerName('')
+    setCustomerPhone('')
+    setRedeemLoyaltyReward(false)
+    resetCustomerLookup()
   }
 
   return (
@@ -167,14 +283,24 @@ export function PublicCatalogClient({
 
       <CartDrawer
         storeId={storeId}
-        storeSlug={storeSlug}
         wholesaleConfig={resolvedConfig}
         summary={cart.summary}
-        finalTotal={catalog.total}
+        finalTotal={finalTotal}
         isOpen={cart.isOpen}
         primaryColor={primaryColor}
         option1Label={opt1}
         option2Label={opt2}
+        loyalty={loyalty}
+        customerName={customerName}
+        onCustomerNameChange={handleCustomerNameChange}
+        customerPhone={customerPhone}
+        onCustomerPhoneChange={handleCustomerPhoneChange}
+        matchedCustomer={matchedCustomer}
+        isLookingUp={isLookingUp}
+        isNewLoyaltyPhone={isNewLoyaltyPhone}
+        redeemLoyaltyReward={redeemLoyaltyReward}
+        onRedeemLoyaltyRewardChange={handleRedeemLoyaltyRewardChange}
+        loyaltyDiscountAmount={loyaltyDiscountAmount}
         customerNote={cart.customerNote}
         onCustomerNoteChange={cart.setCustomerNote}
         canOrder={schedule.canOrder}

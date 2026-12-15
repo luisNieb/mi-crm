@@ -1,17 +1,16 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 
 import { Button } from '@/src/components/ui/Button'
 import { createPendingOrderAction } from '@/src/modules/orders/order.actions'
+import type { CheckoutCustomerMatch } from '@/src/modules/loyalty/useCheckoutCustomerLookup'
 import {
-  useCheckoutCustomerLookup,
-  type CheckoutCustomerMatch,
-} from '@/src/modules/loyalty/useCheckoutCustomerLookup'
-import {
-  normalizePhone,
-  splitDeliveryAddressForCheckout,
-} from '@/src/modules/loyalty/loyalty.phone'
+  calculateLoyaltyProgress,
+  getRewardSummary,
+  loyaltyUnitLabel,
+} from '@/src/modules/loyalty/loyalty.progress'
+import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
 import {
   DeliveryDetailsSchema,
   formatDeliveryStreet,
@@ -39,7 +38,6 @@ function isDeliveryFieldKey(value: string): value is DeliveryFieldKey {
 
 interface CartDrawerProps {
   storeId: string
-  storeSlug: string
   wholesaleConfig: StoreWholesaleConfig
   summary: CartSummary
   finalTotal: number
@@ -47,6 +45,17 @@ interface CartDrawerProps {
   primaryColor: string
   option1Label: string
   option2Label: string
+  loyalty: LoyaltyProgramConfig
+  customerName: string
+  onCustomerNameChange: (value: string) => void
+  customerPhone: string
+  onCustomerPhoneChange: (value: string) => void
+  matchedCustomer: CheckoutCustomerMatch | null
+  isLookingUp: boolean
+  isNewLoyaltyPhone: boolean
+  redeemLoyaltyReward: boolean
+  onRedeemLoyaltyRewardChange: (value: boolean) => void
+  loyaltyDiscountAmount: number
   customerNote: string
   onCustomerNoteChange: (val: string) => void
   canOrder: boolean
@@ -88,7 +97,6 @@ interface CartDrawerProps {
 
 export function CartDrawer({
   storeId,
-  storeSlug,
   wholesaleConfig,
   summary,
   finalTotal,
@@ -96,6 +104,17 @@ export function CartDrawer({
   primaryColor,
   option1Label,
   option2Label,
+  loyalty,
+  customerName,
+  onCustomerNameChange,
+  customerPhone,
+  onCustomerPhoneChange,
+  matchedCustomer,
+  isLookingUp,
+  isNewLoyaltyPhone,
+  redeemLoyaltyReward,
+  onRedeemLoyaltyRewardChange,
+  loyaltyDiscountAmount,
   customerNote,
   onCustomerNoteChange,
   canOrder,
@@ -129,50 +148,10 @@ export function CartDrawer({
   onUpdateQuantity,
   onClear,
 }: CartDrawerProps) {
-  const [customerName, setCustomerName] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
   const [deliveryFieldErrors, setDeliveryFieldErrors] =
     useState<DeliveryFieldErrors>({})
-
-  const applyMatchedCustomer = useCallback(
-    (customer: CheckoutCustomerMatch) => {
-      setCustomerName(customer.name)
-      if (!hasDelivery) return
-
-      onDeliveryRecipientChange(customer.name)
-      onDeliveryPhoneChange(normalizePhone(customer.phone))
-
-      if (customer.deliveryAddress) {
-        const parsed = splitDeliveryAddressForCheckout(
-          customer.deliveryAddress
-        )
-        onStreetNameChange(parsed.streetName)
-        onExteriorNumberChange(parsed.exteriorNumber)
-        if (parsed.deliveryCity) {
-          onDeliveryCityChange(parsed.deliveryCity)
-        }
-      }
-
-      onDeliveryReferencesChange(customer.deliveryReferences ?? '')
-      setDeliveryFieldErrors({})
-    },
-    [
-      hasDelivery,
-      onDeliveryRecipientChange,
-      onDeliveryPhoneChange,
-      onStreetNameChange,
-      onExteriorNumberChange,
-      onDeliveryCityChange,
-      onDeliveryReferencesChange,
-    ]
-  )
-
-  const { matchedCustomer, isLookingUp, lookup } = useCheckoutCustomerLookup({
-    storeSlug,
-    onMatch: applyMatchedCustomer,
-  })
 
   const clearDeliveryFieldError = (field: DeliveryFieldKey) => {
     setDeliveryFieldErrors((previous) => {
@@ -188,6 +167,23 @@ export function CartDrawer({
   const wholesaleLabel = wholesaleConfig.wholesalePriceLabel || 'Mayoreo'
   const isFood = wholesaleConfig.businessType === 'FOOD'
   const trimmedNote = wholesaleConfig.enableOrderNotes ? customerNote.trim() : ''
+
+  const loyaltyProgress = matchedCustomer
+    ? calculateLoyaltyProgress({
+        loyaltyType: loyalty.loyaltyType,
+        target: loyalty.loyaltyTarget,
+        stampsCount: matchedCustomer.stampsCount,
+        pointsBalance: matchedCustomer.pointsBalance,
+      })
+    : null
+  const rewardSummary = getRewardSummary({
+    loyaltyType: loyalty.loyaltyType,
+    rewardDescription: loyalty.loyaltyRewardDescription,
+    rewardDiscount: loyalty.loyaltyRewardDiscount,
+  })
+  const loyaltyRewardActive = Boolean(
+    loyalty.loyaltyEnabled && redeemLoyaltyReward && matchedCustomer?.canRedeem
+  )
 
   const handleSendWhatsAppOrder = async () => {
     setOrderError(null)
@@ -272,6 +268,7 @@ export function CartDrawer({
         isWholesale,
         totalAmount: total,
         couponCode: couponCodeToSend,
+        redeemReward: loyaltyRewardActive,
         fulfillmentType: deliveryDetails.fulfillmentType,
         deliveryRecipient: deliveryDetails.deliveryRecipient ?? null,
         deliveryPhone: deliveryDetails.deliveryPhone ?? null,
@@ -309,17 +306,29 @@ export function CartDrawer({
       })
 
       const summaryLines: string[] = []
-      if (couponDiscount > 0 && appliedCouponCode) {
+      const hasCouponDiscount = couponDiscount > 0 && Boolean(appliedCouponCode)
+      if (hasCouponDiscount || loyaltyRewardActive || shippingFee > 0) {
         summaryLines.push(
-          `*Subtotal:* $${summary.finalTotal.toLocaleString('es-MX')} MXN`,
+          `*Subtotal:* $${summary.finalTotal.toLocaleString('es-MX')} MXN`
+        )
+      }
+      if (hasCouponDiscount) {
+        summaryLines.push(
           `*Cupón (${appliedCouponCode}):* -$${couponDiscount.toLocaleString(
             'es-MX'
           )} MXN`
         )
-      } else if (shippingFee > 0) {
-        summaryLines.push(
-          `*Subtotal:* $${summary.finalTotal.toLocaleString('es-MX')} MXN`
-        )
+      }
+      if (loyaltyRewardActive) {
+        if (loyaltyDiscountAmount > 0) {
+          summaryLines.push(
+            `*Descuento lealtad:* -$${loyaltyDiscountAmount.toLocaleString(
+              'es-MX'
+            )} MXN`
+          )
+        } else {
+          summaryLines.push(`*Premio:* ${rewardSummary}`)
+        }
       }
       if (shippingFee > 0) {
         summaryLines.push(
@@ -807,6 +816,172 @@ export function CartDrawer({
                   </p>
                 )}
               </div>
+
+              {/* Tarjeta de lealtad */}
+              {loyalty.loyaltyEnabled && (
+                <div className="mt-3 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/70 via-white to-white p-3.5 shadow-2xs">
+                  <div className="flex items-start gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-base">
+                      🎁
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-extrabold text-gray-900">
+                        ¿Tienes tu tarjeta de lealtad? Pon tu número aquí
+                      </h3>
+                      <p className="mt-0.5 text-[11px] text-gray-500">
+                        Acumula sellos/puntos con tu compra o canjea tu premio
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="cart-loyalty-name"
+                        className="mb-1 block text-[11px] font-semibold text-gray-600"
+                      >
+                        Nombre *
+                      </label>
+                      <input
+                        id="cart-loyalty-name"
+                        type="text"
+                        autoComplete="name"
+                        value={customerName}
+                        onChange={(e) =>
+                          onCustomerNameChange(e.target.value)
+                        }
+                        placeholder="Ej. Ana Pérez"
+                        className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="cart-loyalty-phone"
+                        className="mb-1 block text-[11px] font-semibold text-gray-600"
+                      >
+                        Teléfono (10 dígitos)
+                      </label>
+                      <input
+                        id="cart-loyalty-phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={customerPhone}
+                        onChange={(e) =>
+                          onCustomerPhoneChange(e.target.value)
+                        }
+                        placeholder="Ej. 5512345678"
+                        className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {isLookingUp && (
+                    <p className="mt-2 text-[11px] font-medium text-gray-500">
+                      Buscando tu tarjeta de lealtad...
+                    </p>
+                  )}
+
+                  {!isLookingUp && matchedCustomer && loyaltyProgress && (
+                    <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-emerald-900">
+                          ✓ Tarjeta encontrada · {matchedCustomer.name}
+                        </span>
+                        <span className="font-extrabold text-emerald-800">
+                          {Math.min(
+                            loyaltyProgress.current,
+                            loyaltyProgress.target
+                          )}{' '}
+                          / {loyaltyProgress.target}{' '}
+                          {loyaltyUnitLabel(
+                            loyaltyProgress.type,
+                            loyaltyProgress.target
+                          )}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-emerald-100">
+                        <div
+                          className="h-full rounded-full bg-emerald-600"
+                          style={{
+                            width: `${Math.round(
+                              loyaltyProgress.ratio * 100
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                      <p className="mt-1.5 text-[10px] font-medium text-emerald-700">
+                        Datos de tu pedido autollenados con tu tarjeta.
+                      </p>
+
+                      {matchedCustomer.canRedeem && (
+                        <div className="mt-2.5 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 p-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-[11px] font-extrabold text-amber-950">
+                                ¡Felicidades! Ya tienes tu premio disponible
+                              </p>
+                              <p className="mt-0.5 text-[10px] font-semibold text-amber-800">
+                                {rewardSummary}
+                              </p>
+                            </div>
+                            <span className="text-base">✨</span>
+                          </div>
+
+                          <div className="mt-2 flex items-center justify-between gap-3 border-t border-amber-200 pt-2">
+                            <span className="text-[11px] font-bold text-amber-950">
+                              Canjear recompensa en este pedido
+                            </span>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={redeemLoyaltyReward}
+                              aria-label="Canjear recompensa en este pedido"
+                              onClick={() =>
+                                onRedeemLoyaltyRewardChange(
+                                  !redeemLoyaltyReward
+                                )
+                              }
+                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                redeemLoyaltyReward
+                                  ? 'bg-amber-500'
+                                  : 'bg-gray-300'
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                  redeemLoyaltyReward
+                                    ? 'translate-x-6'
+                                    : 'translate-x-1'
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          {redeemLoyaltyReward && (
+                            <p className="mt-1.5 text-[10px] font-semibold text-amber-800">
+                              {loyalty.loyaltyRewardDiscount > 0
+                                ? `Se aplicará un descuento de -$${loyalty.loyaltyRewardDiscount.toLocaleString(
+                                    'es-MX'
+                                  )} en este pedido.`
+                                : `Se aplicará tu premio: ${rewardSummary}.`}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {!isLookingUp &&
+                    !matchedCustomer &&
+                    isNewLoyaltyPhone && (
+                      <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-medium text-sky-800">
+                        Número nuevo: registraremos tu tarjeta de lealtad
+                        automáticamente con este pedido
+                      </p>
+                    )}
+                </div>
+              )}
             </div>
 
             {/* Resumen de totales y botón de WhatsApp */}
@@ -831,6 +1006,21 @@ export function CartDrawer({
                   <span>-${couponDiscount.toLocaleString('es-MX')} MXN</span>
                 </div>
               )}
+
+              {loyaltyRewardActive &&
+                (loyaltyDiscountAmount > 0 ? (
+                  <div className="mb-1 flex items-center justify-between text-xs font-semibold text-amber-700">
+                    <span>Descuento lealtad:</span>
+                    <span>
+                      -${loyaltyDiscountAmount.toLocaleString('es-MX')} MXN
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mb-1 flex items-center justify-between gap-2 text-xs font-semibold text-amber-700">
+                    <span>Premio:</span>
+                    <span className="text-right">{rewardSummary}</span>
+                  </div>
+                ))}
 
               {deliveryFeeAmount > 0 && (
                 <div className="mb-1 flex items-center justify-between text-xs text-gray-600">
@@ -859,31 +1049,36 @@ export function CartDrawer({
 
               {/* Datos del cliente para registrar el pedido */}
               <div className="flex flex-col gap-2 border-t border-gray-100 pt-3">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <input
-                    type="text"
-                    placeholder="Tu nombre *"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400"
-                  />
-                  <input
-                    type="tel"
-                    placeholder="Tu WhatsApp (opcional)"
-                    value={customerPhone}
-                    onChange={(e) => {
-                      setCustomerPhone(e.target.value)
-                      lookup(e.target.value)
-                    }}
-                    className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400"
-                  />
-                </div>
-                {(isLookingUp || matchedCustomer) && (
-                  <p className="text-[11px] font-semibold text-emerald-700">
-                    {isLookingUp
-                      ? 'Buscando cliente registrado...'
-                      : `✓ ${matchedCustomer?.name}: datos cargados desde tu tarjeta.`}
-                  </p>
+                {!loyalty.loyaltyEnabled && (
+                  <>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        placeholder="Tu nombre *"
+                        value={customerName}
+                        onChange={(e) =>
+                          onCustomerNameChange(e.target.value)
+                        }
+                        className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400"
+                      />
+                      <input
+                        type="tel"
+                        placeholder="Tu WhatsApp (opcional)"
+                        value={customerPhone}
+                        onChange={(e) =>
+                          onCustomerPhoneChange(e.target.value)
+                        }
+                        className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400"
+                      />
+                    </div>
+                    {(isLookingUp || matchedCustomer) && (
+                      <p className="text-[11px] font-semibold text-emerald-700">
+                        {isLookingUp
+                          ? 'Buscando cliente registrado...'
+                          : `✓ ${matchedCustomer?.name}: datos cargados desde tu tarjeta.`}
+                      </p>
+                    )}
+                  </>
                 )}
                 {orderError && (
                   <p className="text-[11px] font-medium text-red-600">

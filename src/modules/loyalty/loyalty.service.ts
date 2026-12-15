@@ -3,7 +3,11 @@ import {
   calculateEarnedUnits,
   loyaltyUnitLabel,
 } from './loyalty.progress'
-import type { CustomerSnapshot, LoyaltyType } from './loyalty.types'
+import type {
+  CustomerLoyaltySnapshot,
+  CustomerSnapshot,
+  LoyaltyType,
+} from './loyalty.types'
 import { formatPhone } from './loyalty.phone'
 
 export const customerSnapshotSelect = {
@@ -57,6 +61,31 @@ export function serializeCustomerSnapshot(
     ordersCount: customer.ordersCount,
     lastVisitAt: customer.lastVisitAt ? customer.lastVisitAt.toISOString() : null,
     createdAt: customer.createdAt.toISOString(),
+  }
+}
+
+export function augmentCustomerSnapshotWithLoyalty(
+  customer: CustomerSnapshot,
+  store: {
+    loyaltyEnabled: boolean
+    loyaltyType: string
+    loyaltyTarget: number
+    loyaltyRewardDescription: string | null
+    loyaltyRewardDiscount: number
+  }
+): CustomerLoyaltySnapshot {
+  const loyaltyType = normalizeLoyaltyType(store.loyaltyType)
+  const loyaltyTarget = Math.max(1, Math.floor(store.loyaltyTarget || 1))
+  const balance =
+    loyaltyType === 'STAMPS' ? customer.stampsCount : customer.pointsBalance
+
+  return {
+    ...customer,
+    canRedeem: store.loyaltyEnabled && balance >= loyaltyTarget,
+    loyaltyType,
+    loyaltyTarget,
+    loyaltyRewardDescription: store.loyaltyRewardDescription,
+    loyaltyRewardDiscount: store.loyaltyRewardDiscount,
   }
 }
 

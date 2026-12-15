@@ -231,10 +231,10 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         finalTotal = couponValidation.finalTotal
       }
 
-      // El cupón se aplicó solo sobre productos; el envío se suma al final.
-      finalTotal =
-        Math.round((finalTotal + deliveryFeeAmount + Number.EPSILON) * 100) /
-        100
+      // El cupón se aplicó solo sobre productos; el envío y el canje de
+      // lealtad se resuelven abajo con el cliente ya identificado.
+      const productsSubtotal = finalTotal
+      const couponDiscountAmount = discountAmount
 
       // 2. Calcular folio consecutivo de la tienda
       const lastOrder = await tx.order.findFirst({
@@ -280,7 +280,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         })
       }
 
-      if (!customer && hasValidPhone) {
+      if (!customer && hasValidPhone && store.loyaltyEnabled) {
         const savedAddress =
           requestedFulfillment === 'DELIVERY' && deliveryStreet
             ? `${deliveryStreet}${deliveryCity ? `, ${deliveryCity}` : ''}`
@@ -299,8 +299,48 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         })
       }
 
+      if (parsed.data.redeemReward && !store.loyaltyEnabled) {
+        throw new Error(
+          'El programa de lealtad no está activo en esta tienda.'
+        )
+      }
+      if (parsed.data.redeemReward && !customer) {
+        throw new Error(
+          'Ingresa el teléfono de tu tarjeta de lealtad para canjear tu recompensa.'
+        )
+      }
+
+      const redeemRequested = Boolean(parsed.data.redeemReward && customer)
+      const expectedRewardDiscount = redeemRequested
+        ? Math.min(
+            productsSubtotal,
+            Math.max(0, Number(store.loyaltyRewardDiscount) || 0)
+          )
+        : 0
+      finalTotal = roundMoney(
+        Math.max(0, productsSubtotal - expectedRewardDiscount) +
+          deliveryFeeAmount
+      )
+      let combinedDiscountAmount = roundMoney(
+        couponDiscountAmount + expectedRewardDiscount
+      )
+      const baseNotes = parsed.data.notes ?? null
+      let finalNotes = baseNotes
+
+      const orderSelect = {
+        id: true,
+        folio: true,
+        customerName: true,
+        totalAmount: true,
+        couponCode: true,
+        discountAmount: true,
+        fulfillmentType: true,
+        deliveryFee: true,
+        notes: true,
+      } as const
+
       // 4. Crear la orden con el estado que dicta el giro de la tienda.
-      const order = await tx.order.create({
+      let order = await tx.order.create({
         data: {
           folio: nextFolio,
           storeId: store.id,
@@ -312,7 +352,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           isWholesale: quoted.pricing.isWholesale,
           totalAmount: finalTotal,
           couponCode,
-          discountAmount,
+          discountAmount: combinedDiscountAmount,
           fulfillmentType: requestedFulfillment,
           deliveryRecipient,
           deliveryPhone,
@@ -320,22 +360,48 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           deliveryCity,
           deliveryReferences,
           deliveryFee: deliveryFeeAmount,
-          notes: parsed.data.notes ?? null,
+          notes: baseNotes,
           items: {
             create: quoted.items,
           },
         },
-        select: {
-          id: true,
-          folio: true,
-          customerName: true,
-          totalAmount: true,
-          couponCode: true,
-          discountAmount: true,
-          fulfillmentType: true,
-          deliveryFee: true,
-        },
+        select: orderSelect,
       })
+
+      // 4.5 Canjear recompensa de lealtad dentro de la misma transacción.
+      if (redeemRequested && customer) {
+        const redemption = await redeemLoyaltyRewardInTx(tx, {
+          storeId: store.id,
+          customerId: customer.id,
+          orderId: order.id,
+          orderSubtotal: productsSubtotal,
+          loyaltyEnabled: store.loyaltyEnabled,
+          loyaltyType: store.loyaltyType,
+          loyaltyTarget: store.loyaltyTarget,
+          loyaltyRewardDiscount: store.loyaltyRewardDiscount,
+          loyaltyRewardDescription: store.loyaltyRewardDescription,
+        })
+
+        finalTotal = roundMoney(
+          Math.max(0, productsSubtotal - redemption.discountAmount) +
+            deliveryFeeAmount
+        )
+        combinedDiscountAmount = roundMoney(
+          couponDiscountAmount + redemption.discountAmount
+        )
+        finalNotes =
+          [baseNotes, redemption.ledgerNote].filter(Boolean).join(' | ') || null
+
+        order = await tx.order.update({
+          where: { id: order.id },
+          data: {
+            totalAmount: finalTotal,
+            discountAmount: combinedDiscountAmount,
+            notes: finalNotes,
+          },
+          select: orderSelect,
+        })
+      }
 
       // 5. En alimentos la comanda entra directo a cocina: reservamos los
       //    insumos desde este momento para no sobrevender.

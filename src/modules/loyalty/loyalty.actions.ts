@@ -20,6 +20,7 @@ import {
   type UpdateLoyaltySettingsInput,
 } from './loyalty.schema'
 import {
+  augmentCustomerSnapshotWithLoyalty,
   customerSnapshotSelect,
   normalizeLoyaltyType,
   serializeCustomerSnapshot,
@@ -27,6 +28,7 @@ import {
 import { loyaltyUnitLabel } from './loyalty.progress'
 import type {
   AdjustCustomerLoyaltyResult,
+  CheckoutCustomerLookupCustomer,
   LookupOrRegisterCustomerResult,
   LoyaltySettingsActionResult,
   QuickCreateCustomerResult,
@@ -111,6 +113,10 @@ export async function lookupOrRegisterCustomerAction(
         id: true,
         hasDelivery: true,
         loyaltyEnabled: true,
+        loyaltyType: true,
+        loyaltyTarget: true,
+        loyaltyRewardDescription: true,
+        loyaltyRewardDiscount: true,
       },
     })
 
@@ -134,7 +140,10 @@ export async function lookupOrRegisterCustomerAction(
       return {
         success: true,
         found: true,
-        customer: serializeCustomerSnapshot(existing),
+        customer: augmentCustomerSnapshotWithLoyalty(
+          serializeCustomerSnapshot(existing),
+          store
+        ),
       }
     }
 
@@ -162,7 +171,10 @@ export async function lookupOrRegisterCustomerAction(
     return {
       success: true,
       found: true,
-      customer: serializeCustomerSnapshot(customer),
+      customer: augmentCustomerSnapshotWithLoyalty(
+        serializeCustomerSnapshot(customer),
+        store
+      ),
     }
   } catch (error) {
     return {
@@ -261,16 +273,7 @@ export async function lookupCustomerForCheckoutAction(
   storeSlug: string,
   rawPhone: string
 ): Promise<
-  | {
-      found: true
-      customer: {
-        id: string
-        name: string
-        phone: string
-        deliveryAddress: string | null
-        deliveryReferences: string | null
-      }
-    }
+  | { found: true; customer: CheckoutCustomerLookupCustomer }
   | { found: false }
   | { error: string }
 > {
@@ -283,7 +286,14 @@ export async function lookupCustomerForCheckoutAction(
 
     const store = await prisma.store.findUnique({
       where: { slug: parsed.data.storeSlug },
-      select: { id: true },
+      select: {
+        id: true,
+        loyaltyEnabled: true,
+        loyaltyType: true,
+        loyaltyTarget: true,
+        loyaltyRewardDescription: true,
+        loyaltyRewardDiscount: true,
+      },
     })
     if (!store) return { found: false }
 
@@ -300,16 +310,35 @@ export async function lookupCustomerForCheckoutAction(
         phone: true,
         deliveryAddress: true,
         deliveryReferences: true,
+        stampsCount: true,
+        pointsBalance: true,
       },
     })
 
     if (!customer) return { found: false }
 
+    const loyaltyType = normalizeLoyaltyType(store.loyaltyType)
+    const loyaltyTarget = Math.max(1, Math.floor(store.loyaltyTarget || 1))
+    const balance =
+      loyaltyType === 'STAMPS'
+        ? customer.stampsCount
+        : customer.pointsBalance
+
     return {
       found: true,
       customer: {
-        ...customer,
+        id: customer.id,
+        name: customer.name,
         phone: formatPhone(customer.phone),
+        deliveryAddress: customer.deliveryAddress,
+        deliveryReferences: customer.deliveryReferences,
+        stampsCount: customer.stampsCount,
+        pointsBalance: customer.pointsBalance,
+        canRedeem: store.loyaltyEnabled && balance >= loyaltyTarget,
+        loyaltyType,
+        loyaltyTarget,
+        loyaltyRewardDescription: store.loyaltyRewardDescription,
+        loyaltyRewardDiscount: store.loyaltyRewardDiscount,
       },
     }
   } catch {
