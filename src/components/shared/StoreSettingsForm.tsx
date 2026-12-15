@@ -21,6 +21,7 @@ import type { StoreTableSetupItem } from '@/src/modules/tables/table.types'
 import { LoyaltySettingsCard } from '@/src/modules/loyalty/LoyaltySettingsCard'
 import type { LoyaltySettings } from '@/src/modules/loyalty/loyalty.types'
 import { CardVariantSelector } from '@/src/modules/catalog/components/CardVariantSelector'
+import { BackgroundPatternSelector } from '@/src/modules/catalog/components/BackgroundPatternSelector'
 
 
 interface StoreSettingsFormProps {
@@ -145,6 +146,15 @@ export function StoreSettingsForm({
             value={s.cardVariant}
             onChange={s.setCardVariant}
             businessType={s.businessType}
+          />
+
+          <BackgroundPatternSelector
+            pattern={s.bgPattern}
+            color={s.bgPatternColor}
+            intensity={s.bgPatternIntensity}
+            onChangePattern={s.setBgPattern}
+            onChangeColor={s.setBgPatternColor}
+            onChangeIntensity={s.setBgPatternIntensity}
           />
 
           <div className="grid grid-cols-2 gap-3">

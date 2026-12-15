@@ -6,6 +6,16 @@ import {
   normalizeCardVariant,
   type CardVariant,
 } from '../modules/catalog/card-variants'
+import {
+  DEFAULT_BG_PATTERN,
+  DEFAULT_BG_PATTERN_COLOR,
+  DEFAULT_BG_PATTERN_INTENSITY,
+  normalizeCatalogPattern,
+  normalizePatternHexColor,
+  normalizePatternIntensity,
+  type CatalogPattern,
+  type PatternIntensity,
+} from '../modules/catalog/background-patterns'
 import { uploadProductPhoto } from '../lib/cloudinary-upload'
 import {
   updateDeliverySettingsAction,
@@ -85,6 +95,9 @@ export interface StoreSettingsInitialData {
   whatsappClicks: number
   headerBanner: string
   cardVariant?: CardVariant
+  bgPattern?: CatalogPattern
+  bgPatternColor?: string
+  bgPatternIntensity?: PatternIntensity
   trackStock: boolean
   businessHours?: unknown | null
   acceptOrdersWhenClosed?: boolean
@@ -116,6 +129,20 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
   const [cardVariant, setCardVariant] = useState<CardVariant>(() =>
     normalizeCardVariant(initial.cardVariant)
   )
+  const [bgPattern, setBgPattern] = useState<CatalogPattern>(() =>
+    normalizeCatalogPattern(initial.bgPattern ?? DEFAULT_BG_PATTERN)
+  )
+  const [bgPatternColor, setBgPatternColor] = useState(() =>
+    normalizePatternHexColor(
+      initial.bgPatternColor ?? DEFAULT_BG_PATTERN_COLOR
+    )
+  )
+  const [bgPatternIntensity, setBgPatternIntensity] =
+    useState<PatternIntensity>(() =>
+      normalizePatternIntensity(
+        initial.bgPatternIntensity ?? DEFAULT_BG_PATTERN_INTENSITY
+      )
+    )
 
   const [wholesaleRuleType, setWholesaleRuleType] = useState<WholesaleRuleType>(
     initial.wholesaleRuleType
@@ -379,6 +406,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         enableOrderNotes,
         headerBanner,
         cardVariant,
+        bgPattern,
+        bgPatternColor,
+        bgPatternIntensity,
         trackStock,
         businessHours: businessHoursEnabled ? businessHours : null,
         acceptOrdersWhenClosed,
@@ -450,6 +480,12 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setHeaderBanner,
     cardVariant,
     setCardVariant,
+    bgPattern,
+    setBgPattern,
+    bgPatternColor,
+    setBgPatternColor,
+    bgPatternIntensity,
+    setBgPatternIntensity,
     trackStock,
     setTrackStock,
     businessHoursEnabled,

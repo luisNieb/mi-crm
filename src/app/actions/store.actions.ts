@@ -57,6 +57,33 @@ const UpdateStoreSettingsSchema = z.object({
   cardVariant: z
     .enum(['classic', 'premium', 'compact', 'editorial'])
     .default('classic'),
+  bgPattern: z
+    .enum([
+      'none',
+      'dots',
+      'grid',
+      'diagonal',
+      'zigzag',
+      'rhombus',
+      'waves',
+      'cubes',
+      'checkerboard',
+      'stripes',
+      'polka',
+      'cross',
+      'houndstooth',
+      'terrazzo',
+      'blueprint',
+      'diamonds',
+    ])
+    .default('none'),
+  bgPatternColor: z
+    .string()
+    .regex(/^#[0-9A-Fa-f]{6}$/, 'Color de patrón inválido')
+    .default('#0f172a'),
+  bgPatternIntensity: z
+    .enum(['subtle', 'medium', 'bold'])
+    .default('subtle'),
   trackStock: z.boolean().optional(),
   businessHours: z.unknown().optional().nullable(),
   acceptOrdersWhenClosed: z.boolean().optional(),
@@ -119,6 +146,9 @@ export async function updateStoreSettingsAction(
       enableOrderNotes: data.enableOrderNotes ?? false,
       headerBanner: data.headerBanner || null,
       cardVariant: data.cardVariant,
+      bgPattern: data.bgPattern,
+      bgPatternColor: data.bgPatternColor,
+      bgPatternIntensity: data.bgPatternIntensity,
       trackStock: data.trackStock ?? false,
       businessHours: parsedBusinessHours
         ? (parsedBusinessHours as unknown as Prisma.InputJsonValue)

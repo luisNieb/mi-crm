@@ -196,7 +196,7 @@ export function PublicCatalogClient({
   return (
     <div className="pb-28">
       {/* Barra sticky con buscador instantáneo y categorías */}
-      <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-gray-200/80 bg-gray-50/95 px-4 pb-2.5 pt-2 backdrop-blur-sm">
+      <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-gray-200 bg-white px-4 pb-2.5 pt-2 shadow-xs">
         <input
           type="search"
           placeholder="Buscar por nombre o descripción..."

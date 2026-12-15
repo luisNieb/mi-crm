@@ -652,7 +652,7 @@ function EditorialProductCard(props: ProductCardProps) {
   } = state
 
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200/80 bg-stone-50/40">
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200/80 bg-stone-50">
       <button
         type="button"
         onClick={openDetail}

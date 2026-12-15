@@ -6,6 +6,11 @@ import { guardStorePage } from '@/src/modules/auth/store-permissions'
 import type { TeamMemberItem } from '@/src/modules/team/team.types'
 import { listStoreTablesForSetup } from '@/src/modules/tables/table.queries'
 import { normalizeCardVariant } from '@/src/modules/catalog/card-variants'
+import {
+  normalizeCatalogPattern,
+  normalizePatternHexColor,
+  normalizePatternIntensity,
+} from '@/src/modules/catalog/background-patterns'
 
 // Depende de la sesión y de la configuración de la tienda: render por request
 export const instant = false
@@ -105,6 +110,11 @@ export default async function ConfiguracionPage() {
           whatsappClicks: store.whatsappClicks,
           headerBanner: store.headerBanner || '',
           cardVariant: normalizeCardVariant(store.cardVariant),
+          bgPattern: normalizeCatalogPattern(store.bgPattern),
+          bgPatternColor: normalizePatternHexColor(store.bgPatternColor),
+          bgPatternIntensity: normalizePatternIntensity(
+            store.bgPatternIntensity
+          ),
           trackStock: store.trackStock,
           businessHours: store.businessHours,
           acceptOrdersWhenClosed: store.acceptOrdersWhenClosed,

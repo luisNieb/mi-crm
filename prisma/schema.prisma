@@ -154,6 +154,9 @@ model Store {
   primaryColor       String             @default("#111827")
   headerBanner       String?
   cardVariant        String             @default("classic") // classic | premium | compact | editorial
+  bgPattern          String             @default("none")
+  bgPatternColor     String             @default("#0f172a")
+  bgPatternIntensity String             @default("subtle")
   address            String?
   shippingInfo       String?
   instagramUrl       String?

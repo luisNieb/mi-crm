@@ -4,6 +4,7 @@ import { prisma } from '@/src/lib/prisma'
 import { trackStoreEventAction } from '../actions/store.actions'
 import type { PublicProduct } from '@/src/modules/catalog/product.types'
 import { normalizeCardVariant } from '@/src/modules/catalog/card-variants'
+import { getCatalogBackgroundStyle } from '@/src/modules/catalog/background-patterns'
 import { PublicCatalogClient } from '@/src/components/shared/PublicCatalogClient'
 import { getHeaderPreset } from '@/src/lib/header-presets'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
@@ -141,8 +142,14 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
             store.wholesaleMinAmount ?? 0
           ).toLocaleString('es-MX')} MXN`
 
+  const catalogBackgroundStyle = getCatalogBackgroundStyle(
+    store.bgPattern,
+    store.bgPatternColor,
+    store.bgPatternIntensity
+  )
+
   return (
-    <div className="min-h-dvh bg-gray-50">
+    <div className="min-h-screen" style={catalogBackgroundStyle}>
       <header
         style={{ backgroundColor: store.primaryColor }}
         className="relative overflow-hidden text-white shadow-xs"
