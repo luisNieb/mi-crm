@@ -3,6 +3,19 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
+import {
+  ClipboardList,
+  ExternalLink,
+  Package,
+  ReceiptText,
+  Settings,
+  ShoppingCart,
+  Sparkles,
+  Users,
+  UtensilsCrossed,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import type { StoreRole } from '@/src/generated/prisma'
 import {
   canManageCatalog,
@@ -22,7 +35,7 @@ interface DesktopNavProps {
 interface NavItem {
   href: string
   label: string
-  icon: string
+  icon: LucideIcon
   badge?: number
 }
 
@@ -53,29 +66,33 @@ export function DesktopNav({
   }
 
   const navItems: NavItem[] = [
-    { href: '/vender', label: 'Vender', icon: '🛒' },
+    { href: '/vender', label: 'Vender', icon: ShoppingCart },
     ...(hasTables
-      ? [{ href: '/mesas', label: 'Mesas', icon: '🪑' }]
+      ? [{ href: '/mesas', label: 'Mesas', icon: UtensilsCrossed }]
       : []),
     ...(loyaltyEnabled
-      ? [{ href: '/clientes', label: 'Clientes', icon: '👥' }]
+      ? [{ href: '/clientes', label: 'Clientes', icon: Users }]
       : []),
     {
       href: '/pedidos',
       label: 'Pedidos',
-      icon: '🍳',
+      icon: ClipboardList,
       badge: ordersBadgeCount,
     },
-    { href: '/inventario', label: 'Inventario', icon: '📦' },
-    { href: '/ventas', label: 'Ventas', icon: '✨' },
-    { href: '/caja', label: 'Caja', icon: '💰' },
+    { href: '/inventario', label: 'Inventario', icon: Package },
+    { href: '/ventas', label: 'Ventas', icon: ReceiptText },
+    { href: '/caja', label: 'Caja', icon: Wallet },
   ]
 
   if (canCatalog) {
-    navItems.push({ href: '/nuevo', label: 'Subir IA', icon: '➕' })
+    navItems.push({ href: '/nuevo', label: 'Subir IA', icon: Sparkles })
   }
   if (canSettings) {
-    navItems.push({ href: '/configuracion', label: 'Ajustes', icon: '⚙️' })
+    navItems.push({
+      href: '/configuracion',
+      label: 'Ajustes',
+      icon: Settings,
+    })
   }
 
   return (
@@ -97,25 +114,33 @@ export function DesktopNav({
         {navItems.map((item) => {
           const isActive =
             pathname === item.href || pathname.startsWith(`${item.href}/`)
+          const Icon = item.icon
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+              className={`group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm transition-colors ${
                 isActive
-                  ? 'bg-gray-900 font-bold text-white'
-                  : 'font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                  ? 'bg-slate-900 font-bold text-white'
+                  : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
               <span className="flex min-w-0 items-center gap-2.5">
-                <span className="text-base leading-none">{item.icon}</span>
+                <Icon
+                  className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                    isActive
+                      ? 'text-white'
+                      : 'text-slate-500 group-hover:text-slate-900'
+                  }`}
+                  aria-hidden
+                />
                 <span className="truncate">{item.label}</span>
               </span>
               {item.badge != null && item.badge > 0 && (
                 <span
                   className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
                     isActive
-                      ? 'bg-white text-gray-900'
+                      ? 'bg-white text-slate-900'
                       : 'bg-amber-500 text-white'
                   }`}
                 >
@@ -129,11 +154,12 @@ export function DesktopNav({
         <button
           type="button"
           onClick={handleCopyLink}
-          className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 cursor-pointer"
+          className="group flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
         >
-          <span className="text-base leading-none">
-            {copied ? '✅' : '🔗'}
-          </span>
+          <ExternalLink
+            className="h-[18px] w-[18px] shrink-0 text-slate-500 transition-colors group-hover:text-slate-900"
+            aria-hidden
+          />
           <span>{copied ? '¡Copiado!' : 'Mi Link'}</span>
         </button>
       </nav>
@@ -142,9 +168,13 @@ export function DesktopNav({
         <Link
           href={`/${storeSlug}`}
           target="_blank"
-          className="inline-flex h-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs font-bold text-gray-800 transition-colors hover:bg-gray-100"
+          className="group inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-100"
         >
-          Ver catálogo ↗
+          Ver catálogo
+          <ExternalLink
+            className="h-4 w-4 shrink-0 text-slate-500 transition-colors group-hover:text-slate-900"
+            aria-hidden
+          />
         </Link>
         <form action={logoutAction}>
           <button

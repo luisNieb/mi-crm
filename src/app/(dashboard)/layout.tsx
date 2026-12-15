@@ -49,7 +49,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   const storeRole = user.storeRole ?? 'STAFF'
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-24 lg:flex lg:pb-0">
+    <div className="min-h-screen bg-gray-50 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:flex lg:pb-0">
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-gray-200 lg:bg-white">
         <DesktopNav
           storeName={user.store.name}
@@ -102,6 +102,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
         <MobileNav
           ordersBadgeCount={ordersBadgeCount}
           storeRole={storeRole}
+          storeSlug={user.store.slug}
           hasTables={user.store.hasTables}
           loyaltyEnabled={user.store.loyaltyEnabled}
         />
