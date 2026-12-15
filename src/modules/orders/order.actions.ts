@@ -37,6 +37,11 @@ import { sendPushToStore } from '../notifications/push.service'
 import { evaluateStoreSchedule } from '../storefront/business-hours'
 import { validateAndCalculateCoupon } from '../coupons/coupon.calculations'
 import { formatDeliveryStreet } from './delivery.schema'
+import { isValidPhone, normalizePhone } from '../loyalty/loyalty.phone'
+import {
+  applyLoyaltyEarnInTx,
+  reverseLoyaltyForCancelledOrderInTx,
+} from '../loyalty/loyalty.service'
 
 // Helper exclusivo de acciones de venta: dueño autenticado + tienda operativa.
 async function getAuthorizedStore() {
@@ -234,21 +239,57 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
       })
       const nextFolio = (lastOrder?.folio ?? 0) + 1
 
-      // 3. Buscar o crear cliente en el directorio de la tienda
+      // 3. Buscar o crear cliente en el directorio de la tienda.
+      //    El teléfono se normaliza a 10 dígitos; sin teléfono válido no se
+      //    crea cliente para respetar la unicidad (storeId, phone).
       const normalizedName = parsed.data.customerName.trim()
-      let customer = await tx.customer.findFirst({
-        where: {
-          storeId: store.id,
-          name: { equals: normalizedName, mode: 'insensitive' },
-        },
-      })
+      const rawPhone = parsed.data.customerPhone?.trim() || ''
+      const normalizedPhone = rawPhone ? normalizePhone(rawPhone) : ''
+      const hasValidPhone = isValidPhone(normalizedPhone)
+      const customerPhoneStored = hasValidPhone
+        ? normalizedPhone
+        : rawPhone || null
 
-      if (!customer) {
+      let customer = null
+
+      if (parsed.data.customerId) {
+        const candidate = await tx.customer.findFirst({
+          where: { id: parsed.data.customerId, storeId: store.id },
+        })
+        if (
+          candidate &&
+          (!hasValidPhone || candidate.phone === normalizedPhone)
+        ) {
+          customer = candidate
+        }
+      }
+
+      if (!customer && hasValidPhone) {
+        customer = await tx.customer.findUnique({
+          where: {
+            storeId_phone: {
+              storeId: store.id,
+              phone: normalizedPhone,
+            },
+          },
+        })
+      }
+
+      if (!customer && hasValidPhone) {
+        const savedAddress =
+          requestedFulfillment === 'DELIVERY' && deliveryStreet
+            ? `${deliveryStreet}${deliveryCity ? `, ${deliveryCity}` : ''}`
+            : null
         customer = await tx.customer.create({
           data: {
             storeId: store.id,
             name: normalizedName,
-            phone: parsed.data.customerPhone || null,
+            phone: normalizedPhone,
+            deliveryAddress: store.hasDelivery ? savedAddress : null,
+            deliveryReferences:
+              store.hasDelivery && requestedFulfillment === 'DELIVERY'
+                ? deliveryReferences
+                : null,
           },
         })
       }
@@ -258,9 +299,9 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         data: {
           folio: nextFolio,
           storeId: store.id,
-          customerId: customer.id,
+          customerId: customer?.id ?? null,
           customerName: normalizedName,
-          customerPhone: parsed.data.customerPhone || null,
+          customerPhone: customerPhoneStored,
           status: initialStatus,
           source: 'CATALOG',
           isWholesale: quoted.pricing.isWholesale,
@@ -654,10 +695,20 @@ async function finalizeOrder(
         await tx.customer.update({
           where: { id: order.customerId },
           data: {
-            totalOrders: { increment: 1 },
-            totalSpent: { increment: order.totalAmount },
-            lastOrderAt: now,
+            ordersCount: { increment: 1 },
+            totalSpent: { increment: Number(order.totalAmount) },
+            lastVisitAt: now,
           },
+        })
+
+        await applyLoyaltyEarnInTx(tx, {
+          storeId: store.id,
+          customerId: order.customerId,
+          orderId: order.id,
+          orderFolio: order.folio,
+          totalAmount: Number(order.totalAmount),
+          loyaltyEnabled: store.loyaltyEnabled,
+          loyaltyType: store.loyaltyType,
         })
       }
 
@@ -756,9 +807,16 @@ export async function cancelOrderAction(orderId: string) {
         await tx.customer.update({
           where: { id: order.customerId },
           data: {
-            totalOrders: { decrement: 1 },
-            totalSpent: { decrement: order.totalAmount },
+            ordersCount: { decrement: 1 },
+            totalSpent: { decrement: Number(order.totalAmount) },
           },
+        })
+
+        await reverseLoyaltyForCancelledOrderInTx(tx, {
+          storeId: store.id,
+          customerId: order.customerId,
+          orderId: order.id,
+          loyaltyType: store.loyaltyType,
         })
       }
 

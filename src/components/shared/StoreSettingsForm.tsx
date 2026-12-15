@@ -18,6 +18,8 @@ import { TeamMembersCard } from '@/src/modules/team/TeamMembersCard'
 import type { TeamMemberItem } from '@/src/modules/team/team.types'
 import { TablesSetupCard } from '@/src/modules/tables/TablesSetupCard'
 import type { StoreTableSetupItem } from '@/src/modules/tables/table.types'
+import { LoyaltySettingsCard } from '@/src/modules/loyalty/LoyaltySettingsCard'
+import type { LoyaltySettings } from '@/src/modules/loyalty/loyalty.types'
 
 
 interface StoreSettingsFormProps {
@@ -26,8 +28,16 @@ interface StoreSettingsFormProps {
   initialCoupons?: CouponAdminItem[]
   initialTeamMembers?: TeamMemberItem[]
   initialTables?: StoreTableSetupItem[]
+  initialLoyalty?: LoyaltySettings
 }
 
+const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
+  loyaltyEnabled: false,
+  loyaltyType: 'STAMPS',
+  loyaltyTarget: 5,
+  loyaltyRewardDescription: '',
+  loyaltyRewardDiscount: 0,
+}
 
 export function StoreSettingsForm({
   initialData,
@@ -35,6 +45,7 @@ export function StoreSettingsForm({
   initialCoupons = [],
   initialTeamMembers = [],
   initialTables = [],
+  initialLoyalty = DEFAULT_LOYALTY_SETTINGS,
 }: StoreSettingsFormProps) {
   const s = useStoreSettings(initialData)
 
@@ -438,6 +449,8 @@ export function StoreSettingsForm({
             s.setAcceptOrdersWhenClosed(!s.acceptOrdersWhenClosed)
           }
         />
+
+        <LoyaltySettingsCard initialSettings={initialLoyalty} />
 
         <StoreBrandingCard
           storeName={s.name}

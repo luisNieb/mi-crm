@@ -23,7 +23,7 @@ export default async function PedidosPage() {
 
   const orderInclude = {
     items: true,
-    customer: { select: { totalOrders: true, totalSpent: true } },
+    customer: { select: { ordersCount: true, totalSpent: true } },
   } as const
 
   const [
@@ -133,7 +133,7 @@ export default async function PedidosPage() {
     updatedAt: order.updatedAt.toISOString(),
     customerStats: order.customer
       ? {
-          totalOrders: order.customer.totalOrders,
+          totalOrders: order.customer.ordersCount,
           totalSpent: Number(order.customer.totalSpent),
         }
       : null,

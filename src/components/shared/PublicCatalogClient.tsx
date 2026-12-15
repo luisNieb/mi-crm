@@ -167,6 +167,7 @@ export function PublicCatalogClient({
 
       <CartDrawer
         storeId={storeId}
+        storeSlug={storeSlug}
         wholesaleConfig={resolvedConfig}
         summary={cart.summary}
         finalTotal={catalog.total}

@@ -113,6 +113,13 @@ export default async function ConfiguracionPage() {
         cloudBanners={cloudBanners}
         initialTeamMembers={initialTeamMembers}
         initialTables={tables}
+        initialLoyalty={{
+          loyaltyEnabled: store.loyaltyEnabled,
+          loyaltyType: store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS',
+          loyaltyTarget: store.loyaltyTarget,
+          loyaltyRewardDescription: store.loyaltyRewardDescription ?? '',
+          loyaltyRewardDiscount: store.loyaltyRewardDiscount ?? 0,
+        }}
         initialCoupons={coupons.map((coupon) => ({
           id: coupon.id,
           code: coupon.code,
