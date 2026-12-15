@@ -10,6 +10,8 @@ import {
 import { PaymentMethodSelector } from '@/src/modules/orders/PaymentMethodSelector'
 import { ReceiptPreviewModal } from '@/src/modules/receipt/ReceiptPreviewModal'
 import type { ReceiptStoreInfo } from '@/src/modules/receipt/teceipt.generator'
+import { CustomerQuickPicker } from '@/src/modules/loyalty/CustomerQuickPicker'
+import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
 import { useTableCheckout, type TableTipOption } from './useTableCheckout'
 import type {
   CheckoutTableSessionResult,
@@ -23,6 +25,7 @@ interface TableCheckoutDrawerProps {
   session: TableSessionDTO
   coupons: TableBoardCoupon[]
   storeInfo: ReceiptStoreInfo
+  loyalty: LoyaltyProgramConfig
   onClose: () => void
   onCompleted: (
     result: Extract<CheckoutTableSessionResult, { success: true }>
@@ -51,6 +54,7 @@ export function TableCheckoutDrawer({
   session,
   coupons,
   storeInfo,
+  loyalty,
   onClose,
   onCompleted,
 }: TableCheckoutDrawerProps) {
@@ -58,6 +62,7 @@ export function TableCheckoutDrawer({
     table,
     session,
     coupons,
+    loyalty,
     onCompleted,
   })
   const [isReceiptOpen, setIsReceiptOpen] = useState(false)
@@ -120,10 +125,12 @@ export function TableCheckoutDrawer({
                       Propina incluida: ${formatMoney(receipt.tipAmount)} MXN
                     </p>
                   )}
-                  {receipt.couponCode && receipt.discountAmount > 0 && (
+                  {receipt.discountAmount > 0 && (
                     <p className="mt-1 text-[11px] text-emerald-700">
-                      Cupón {receipt.couponCode} · Descuento -$
-                      {formatMoney(receipt.discountAmount)} MXN
+                      {receipt.couponCode
+                        ? `Cupón ${receipt.couponCode}`
+                        : 'Descuento lealtad'}{' '}
+                      · Descuento -${formatMoney(receipt.discountAmount)} MXN
                     </p>
                   )}
                 </div>
@@ -317,6 +324,20 @@ export function TableCheckoutDrawer({
                   </div>
                 )}
 
+                {loyalty.loyaltyEnabled && (
+                  <div className="mt-4 border-t border-gray-100 pt-4">
+                    <CustomerQuickPicker
+                      primaryColor={storeInfo.brandColor || '#111827'}
+                      loyalty={loyalty}
+                      selectedCustomer={checkout.selectedCustomer}
+                      onSelectCustomer={checkout.setSelectedCustomer}
+                      redeemReward={checkout.redeemReward}
+                      onRedeemChange={checkout.setRedeemReward}
+                      disabled={checkout.isSubmitting}
+                    />
+                  </div>
+                )}
+
                 <div className="mt-4 border-t border-gray-100 pt-4">
                   <PaymentMethodSelector
                     value={checkout.paymentMethod}
@@ -423,6 +444,14 @@ export function TableCheckoutDrawer({
                       <span>Descuento cupón</span>
                       <span className="font-semibold">
                         -${formatMoney(checkout.discountAmount)}
+                      </span>
+                    </div>
+                  )}
+                  {checkout.loyaltyDiscountAmount > 0 && (
+                    <div className="mt-1 flex items-center justify-between text-xs text-amber-700">
+                      <span>Descuento lealtad</span>
+                      <span className="font-semibold">
+                        -${formatMoney(checkout.loyaltyDiscountAmount)}
                       </span>
                     </div>
                   )}

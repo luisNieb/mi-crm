@@ -11,9 +11,14 @@ import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { notifyLowStockIfNeeded } from '@/src/modules/notifications/low-stock.service'
 import {
+  awardLoyaltyInTx,
+  redeemLoyaltyRewardInTx,
+} from '@/src/modules/loyalty/loyalty.service'
+import {
   calculateSessionTotal,
   calculateTableCheckout,
   generateNextTableNames,
+  roundCurrency,
   serializeSession,
   splitVariantLabel,
 } from './table.service'
@@ -937,6 +942,46 @@ export async function checkoutTableSessionAction(
         }
       }
 
+      let customer: { id: string; name: string; phone: string } | null = null
+      if (data.customerId) {
+        customer = await tx.customer.findFirst({
+          where: { id: data.customerId, storeId: store.id },
+          select: { id: true, name: true, phone: true },
+        })
+        if (!customer) {
+          throw new Error('Cliente no encontrado.')
+        }
+      }
+
+      if (data.redeemReward && !customer) {
+        throw new Error('Selecciona un cliente para canjear la recompensa.')
+      }
+      if (data.redeemReward && !store.loyaltyEnabled) {
+        throw new Error(
+          'El programa de lealtad no está activo en esta tienda.'
+        )
+      }
+
+      const redeemRequested = Boolean(data.redeemReward && customer)
+      const discountedBase = roundCurrency(
+        Math.max(0, calculation.subtotal - calculation.discountAmount)
+      )
+      const expectedRewardDiscount = redeemRequested
+        ? roundCurrency(
+            Math.min(
+              discountedBase,
+              Math.max(0, Number(store.loyaltyRewardDiscount) || 0)
+            )
+          )
+        : 0
+      let finalTotalAmount = roundCurrency(
+        Math.max(0, discountedBase - expectedRewardDiscount) +
+          calculation.tipAmount
+      )
+      let combinedDiscountAmount = roundCurrency(
+        calculation.discountAmount + expectedRewardDiscount
+      )
+
       const lastOrder = await tx.order.findFirst({
         where: { storeId: store.id },
         orderBy: { folio: 'desc' },
@@ -944,11 +989,14 @@ export async function checkoutTableSessionAction(
       })
       const nextFolio = (lastOrder?.folio ?? 0) + 1
 
-      const customerName =
-        data.customerName?.trim() ||
-        session.guestName?.trim() ||
-        'Consumo en mesa'
-      const notes = data.notes?.trim() || session.notes || null
+      const customerName = customer
+        ? customer.name
+        : data.customerName?.trim() ||
+          session.guestName?.trim() ||
+          'Consumo en mesa'
+      const customerPhone = customer?.phone ?? null
+      const baseNotes = data.notes?.trim() || session.notes || null
+      let finalNotes = baseNotes
 
       const lineProductIds = Array.from(
         new Set(calculation.lines.map((line) => line.productId))
@@ -967,20 +1015,20 @@ export async function checkoutTableSessionAction(
         data: {
           folio: nextFolio,
           storeId: store.id,
-          customerId: null,
+          customerId: customer?.id ?? null,
           customerName,
-          customerPhone: null,
+          customerPhone,
           status: 'COMPLETED',
           source: 'POS',
           paymentMethod: data.paymentMethod,
           isWholesale: false,
-          totalAmount: calculation.totalAmount,
+          totalAmount: finalTotalAmount,
           couponCode: calculation.couponCode,
-          discountAmount: calculation.discountAmount,
+          discountAmount: combinedDiscountAmount,
           tipAmount: calculation.tipAmount,
           tableSessionId: session.id,
           tableName: session.table.name,
-          notes,
+          notes: baseNotes,
           confirmedAt: now,
           items: {
             create: calculation.lines.map((line) => {
@@ -1005,6 +1053,51 @@ export async function checkoutTableSessionAction(
           createdAt: true,
         },
       })
+
+      if (redeemRequested && customer) {
+        const redemption = await redeemLoyaltyRewardInTx(tx, {
+          storeId: store.id,
+          customerId: customer.id,
+          orderId: createdOrder.id,
+          orderSubtotal: discountedBase,
+          loyaltyEnabled: store.loyaltyEnabled,
+          loyaltyType: store.loyaltyType,
+          loyaltyTarget: store.loyaltyTarget,
+          loyaltyRewardDiscount: store.loyaltyRewardDiscount,
+          loyaltyRewardDescription: store.loyaltyRewardDescription,
+        })
+
+        finalTotalAmount = roundCurrency(
+          Math.max(0, discountedBase - redemption.discountAmount) +
+            calculation.tipAmount
+        )
+        combinedDiscountAmount = roundCurrency(
+          calculation.discountAmount + redemption.discountAmount
+        )
+        finalNotes =
+          [baseNotes, redemption.ledgerNote].filter(Boolean).join(' | ') || null
+
+        await tx.order.update({
+          where: { id: createdOrder.id },
+          data: {
+            notes: finalNotes,
+            discountAmount: combinedDiscountAmount,
+            totalAmount: finalTotalAmount,
+          },
+        })
+      }
+
+      if (customer) {
+        await awardLoyaltyInTx(tx, {
+          storeId: store.id,
+          customerId: customer.id,
+          orderId: createdOrder.id,
+          orderFolio: createdOrder.folio,
+          orderTotal: finalTotalAmount,
+          loyaltyEnabled: store.loyaltyEnabled,
+          loyaltyType: store.loyaltyType,
+        })
+      }
 
       const paidByItem = new Map<string, number>()
       for (const line of calculation.lines) {
@@ -1063,8 +1156,11 @@ export async function checkoutTableSessionAction(
         remainingBalance,
         calculation,
         customerName,
-        notes,
+        customerPhone,
+        notes: finalNotes,
         now,
+        totalAmount: finalTotalAmount,
+        discountAmount: combinedDiscountAmount,
       }
     })
 
@@ -1085,8 +1181,11 @@ export async function checkoutTableSessionAction(
       remainingBalance,
       calculation,
       customerName,
+      customerPhone,
       notes,
       now,
+      totalAmount,
+      discountAmount,
     } = result
 
     return {
@@ -1095,14 +1194,14 @@ export async function checkoutTableSessionAction(
         id: createdOrder.id,
         folio: createdOrder.folio,
         customerName,
-        customerPhone: null,
+        customerPhone,
         status: 'COMPLETED',
         source: 'POS',
         paymentMethod: data.paymentMethod,
         isWholesale: false,
-        totalAmount: calculation.totalAmount,
+        totalAmount,
         couponCode: calculation.couponCode,
-        discountAmount: calculation.discountAmount,
+        discountAmount,
         tipAmount: calculation.tipAmount,
         tableSessionId: updatedSession.id,
         tableName,

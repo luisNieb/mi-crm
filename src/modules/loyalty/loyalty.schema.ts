@@ -83,3 +83,39 @@ export const UpdateCustomerProfileSchema = z.object({
 export type UpdateCustomerProfileInput = z.input<
   typeof UpdateCustomerProfileSchema
 >
+
+export const SearchCustomersForPosSchema = z
+  .string()
+  .trim()
+  .max(80, 'La búsqueda es demasiado larga.')
+
+export const QuickCreateCustomerSchema = z.object({
+  phone: PhoneSchema,
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Escribe el nombre del cliente (mínimo 2 caracteres).')
+    .max(80, 'El nombre es demasiado largo.'),
+})
+
+export type QuickCreateCustomerInput = z.input<
+  typeof QuickCreateCustomerSchema
+>
+
+export const AdjustCustomerLoyaltySchema = z.object({
+  customerId: z.string().trim().min(1, 'Cliente inválido.'),
+  delta: z.coerce
+    .number('Ingresa un ajuste válido.')
+    .int('El ajuste debe ser un número entero.')
+    .refine((value) => value !== 0, 'El ajuste no puede ser 0.'),
+  notes: z
+    .string()
+    .trim()
+    .max(200, 'La nota es demasiado larga.')
+    .optional()
+    .nullable(),
+})
+
+export type AdjustCustomerLoyaltyInput = z.input<
+  typeof AdjustCustomerLoyaltySchema
+>

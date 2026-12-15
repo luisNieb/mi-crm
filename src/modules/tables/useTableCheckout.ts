@@ -4,6 +4,10 @@ import { useMemo, useState } from 'react'
 
 import { validateAndCalculateCoupon } from '@/src/modules/coupons/coupon.calculations'
 import type { PaymentMethod } from '@/src/modules/orders/payment-method'
+import type {
+  CustomerSnapshot,
+  LoyaltyProgramConfig,
+} from '@/src/modules/loyalty/loyalty.types'
 import { checkoutTableSessionAction } from './table.actions'
 import {
   buildTableCheckoutLines,
@@ -24,6 +28,7 @@ interface UseTableCheckoutOptions {
   table: TableBoardTable
   session: TableSessionDTO
   coupons: TableBoardCoupon[]
+  loyalty: LoyaltyProgramConfig
   onCompleted: (
     result: Extract<CheckoutTableSessionResult, { success: true }>
   ) => void
@@ -33,10 +38,14 @@ export function useTableCheckout({
   table,
   session,
   coupons,
+  loyalty,
   onCompleted,
 }: UseTableCheckoutOptions) {
   const [mode, setModeState] = useState<TableCheckoutMode>('FULL')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH')
+  const [selectedCustomer, setSelectedCustomerState] =
+    useState<CustomerSnapshot | null>(null)
+  const [redeemReward, setRedeemRewardState] = useState(false)
   const [couponCode, setCouponCodeState] = useState('')
   const [tipOption, setTipOptionState] = useState<TableTipOption>('0')
   const [customTip, setCustomTipState] = useState('')
@@ -150,12 +159,43 @@ export function useTableCheckout({
           ? roundCurrency(discountedBase * 0.15)
           : parsedCustomTip ?? 0
 
-  const totalAmount = roundCurrency(discountedBase + tipAmount)
+  const canRedeemReward = Boolean(
+    loyalty.loyaltyEnabled &&
+      selectedCustomer &&
+      (loyalty.loyaltyType === 'STAMPS'
+        ? selectedCustomer.stampsCount >= loyalty.loyaltyTarget
+        : selectedCustomer.pointsBalance >= loyalty.loyaltyTarget)
+  )
+  const loyaltyDiscountAmount =
+    redeemReward && canRedeemReward
+      ? roundCurrency(
+          Math.min(
+            discountedBase,
+            Math.max(0, Number(loyalty.loyaltyRewardDiscount) || 0)
+          )
+        )
+      : 0
+  const totalAmount = roundCurrency(
+    Math.max(0, discountedBase - loyaltyDiscountAmount) + tipAmount
+  )
   const canSubmit =
     linesResult.success &&
     !couponValidation.couponError &&
     isCustomTipValid &&
+    !(redeemReward && !canRedeemReward) &&
     !isSubmitting
+
+  const setSelectedCustomer = (customer: CustomerSnapshot | null) => {
+    setError(null)
+    setSelectedCustomerState(customer)
+    setRedeemRewardState(false)
+  }
+
+  const setRedeemReward = (value: boolean) => {
+    setError(null)
+    if (!canRedeemReward) return
+    setRedeemRewardState(value)
+  }
 
   const setMode = (next: TableCheckoutMode) => {
     setError(null)
@@ -220,6 +260,8 @@ export function useTableCheckout({
         tipAmount,
         splitItems:
           mode === 'SPLIT_ITEMS' ? selectedSplitItems : undefined,
+        customerId: selectedCustomer?.id ?? null,
+        redeemReward: redeemReward && canRedeemReward,
       })
 
       if ('error' in result) {
@@ -245,6 +287,12 @@ export function useTableCheckout({
     setMode,
     paymentMethod,
     setPaymentMethod,
+    selectedCustomer,
+    setSelectedCustomer,
+    redeemReward,
+    setRedeemReward,
+    canRedeemReward,
+    loyaltyDiscountAmount,
     couponCode,
     setCouponCode,
     couponError: couponValidation.couponError,

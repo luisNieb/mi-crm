@@ -39,9 +39,14 @@ import { validateAndCalculateCoupon } from '../coupons/coupon.calculations'
 import { formatDeliveryStreet } from './delivery.schema'
 import { isValidPhone, normalizePhone } from '../loyalty/loyalty.phone'
 import {
-  applyLoyaltyEarnInTx,
+  awardLoyaltyInTx,
+  redeemLoyaltyRewardInTx,
   reverseLoyaltyForCancelledOrderInTx,
 } from '../loyalty/loyalty.service'
+
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100
+}
 
 // Helper exclusivo de acciones de venta: dueño autenticado + tienda operativa.
 async function getAuthorizedStore() {
@@ -422,9 +427,7 @@ export async function createManualOrderAction(
     }
 
     const initialStatus = getInitialOrderStatus(store, 'POS')
-    const customerName =
-      parsed.data.customerName?.trim() || 'Venta en mostrador'
-    const notes = parsed.data.notes?.trim() || null
+    const baseNotes = parsed.data.notes?.trim() || null
     const paymentMethod = parsed.data.paymentMethod ?? 'CASH'
 
     const result = await prisma.$transaction(async (tx) => {
@@ -456,6 +459,43 @@ export async function createManualOrderAction(
         throw new Error(quoted.error)
       }
 
+      // 1.5 Resolver cliente de lealtad y posible canje dentro de la venta.
+      let customer: { id: string; name: string; phone: string } | null = null
+      if (parsed.data.customerId) {
+        customer = await tx.customer.findFirst({
+          where: { id: parsed.data.customerId, storeId: store.id },
+          select: { id: true, name: true, phone: true },
+        })
+        if (!customer) {
+          throw new Error('Cliente no encontrado.')
+        }
+      }
+
+      if (parsed.data.redeemReward && !customer) {
+        throw new Error('Selecciona un cliente para canjear la recompensa.')
+      }
+      if (parsed.data.redeemReward && !store.loyaltyEnabled) {
+        throw new Error(
+          'El programa de lealtad no está activo en esta tienda.'
+        )
+      }
+
+      const redeemRequested = Boolean(parsed.data.redeemReward && customer)
+      const customerName = customer
+        ? customer.name
+        : parsed.data.customerName?.trim() || 'Venta en mostrador'
+      const customerPhone = customer?.phone ?? null
+      const baseTotal = roundMoney(quoted.pricing.totalAmount)
+      let rewardDiscount = redeemRequested
+        ? roundMoney(
+            Math.min(
+              baseTotal,
+              Math.max(0, Number(store.loyaltyRewardDiscount) || 0)
+            )
+          )
+        : 0
+      let finalTotalAmount = roundMoney(Math.max(0, baseTotal - rewardDiscount))
+
       // 2. Folio consecutivo por tienda.
       const lastOrder = await tx.order.findFirst({
         where: { storeId: store.id },
@@ -465,21 +505,21 @@ export async function createManualOrderAction(
       const nextFolio = (lastOrder?.folio ?? 0) + 1
       const now = new Date()
 
-      // 3. No creamos cliente de directorio para no mezclar "Venta en
-      //    mostrador" con los clientes reales del catálogo.
+      // 3. Crear orden vinculada al cliente seleccionado (si existe).
       const created = await tx.order.create({
         data: {
           folio: nextFolio,
           storeId: store.id,
-          customerId: null,
+          customerId: customer?.id ?? null,
           customerName,
-          customerPhone: null,
+          customerPhone,
           status: initialStatus,
           source: 'POS',
           paymentMethod,
           isWholesale: quoted.pricing.isWholesale,
-          totalAmount: quoted.pricing.totalAmount,
-          notes,
+          totalAmount: finalTotalAmount,
+          discountAmount: rewardDiscount,
+          notes: baseNotes,
           // En alimentos la venta aún no se considera realizada hasta que
           // cocina/barra marca la comanda como terminada.
           confirmedAt: initialStatus === 'COMPLETED' ? now : null,
@@ -494,7 +534,49 @@ export async function createManualOrderAction(
         },
       })
 
-      // 4. Descontar existencias de las variantes si la tienda las controla.
+      // 4. Canje de recompensa y acumulación de lealtad en la misma transacción.
+      let finalNotes = baseNotes
+      if (redeemRequested && customer) {
+        const redemption = await redeemLoyaltyRewardInTx(tx, {
+          storeId: store.id,
+          customerId: customer.id,
+          orderId: created.id,
+          orderSubtotal: baseTotal,
+          loyaltyEnabled: store.loyaltyEnabled,
+          loyaltyType: store.loyaltyType,
+          loyaltyTarget: store.loyaltyTarget,
+          loyaltyRewardDiscount: store.loyaltyRewardDiscount,
+          loyaltyRewardDescription: store.loyaltyRewardDescription,
+        })
+
+        rewardDiscount = redemption.discountAmount
+        finalTotalAmount = roundMoney(Math.max(0, baseTotal - rewardDiscount))
+        finalNotes =
+          [baseNotes, redemption.ledgerNote].filter(Boolean).join(' | ') || null
+
+        await tx.order.update({
+          where: { id: created.id },
+          data: {
+            notes: finalNotes,
+            discountAmount: rewardDiscount,
+            totalAmount: finalTotalAmount,
+          },
+        })
+      }
+
+      if (customer && initialStatus === 'COMPLETED') {
+        await awardLoyaltyInTx(tx, {
+          storeId: store.id,
+          customerId: customer.id,
+          orderId: created.id,
+          orderFolio: created.folio,
+          orderTotal: finalTotalAmount,
+          loyaltyEnabled: store.loyaltyEnabled,
+          loyaltyType: store.loyaltyType,
+        })
+      }
+
+      // 5. Descontar existencias de las variantes si la tienda las controla.
       let deductedItems: StockDeductionItem[] = []
       if (store.trackStock) {
         deductedItems = await applyStockDeltaInTx(
@@ -509,7 +591,17 @@ export async function createManualOrderAction(
         )
       }
 
-      return { created, now, pricing: quoted.pricing, deductedItems }
+      return {
+        created,
+        now,
+        pricing: quoted.pricing,
+        deductedItems,
+        customerName,
+        customerPhone,
+        finalTotalAmount,
+        rewardDiscount,
+        finalNotes,
+      }
     })
 
     revalidatePath('/pedidos')
@@ -533,14 +625,15 @@ export async function createManualOrderAction(
       order: {
         id: result.created.id,
         folio: result.created.folio,
-        customerName,
-        customerPhone: null,
+        customerName: result.customerName,
+        customerPhone: result.customerPhone,
         // En el POS el estado inicial solo puede ser PREPARING o COMPLETED.
         status: initialStatus === 'COMPLETED' ? 'COMPLETED' : 'PREPARING',
         source: 'POS',
         isWholesale: result.pricing.isWholesale,
-        totalAmount: result.pricing.totalAmount,
-        notes,
+        totalAmount: result.finalTotalAmount,
+        discountAmount: result.rewardDiscount,
+        notes: result.finalNotes,
         confirmedAt:
           initialStatus === 'COMPLETED' ? result.now.toISOString() : null,
         createdAt: result.created.createdAt.toISOString(),
@@ -692,21 +785,12 @@ async function finalizeOrder(
       })
 
       if (order.customerId) {
-        await tx.customer.update({
-          where: { id: order.customerId },
-          data: {
-            ordersCount: { increment: 1 },
-            totalSpent: { increment: Number(order.totalAmount) },
-            lastVisitAt: now,
-          },
-        })
-
-        await applyLoyaltyEarnInTx(tx, {
+        await awardLoyaltyInTx(tx, {
           storeId: store.id,
           customerId: order.customerId,
           orderId: order.id,
           orderFolio: order.folio,
-          totalAmount: Number(order.totalAmount),
+          orderTotal: Number(order.totalAmount),
           loyaltyEnabled: store.loyaltyEnabled,
           loyaltyType: store.loyaltyType,
         })

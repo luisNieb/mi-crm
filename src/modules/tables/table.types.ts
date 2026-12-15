@@ -6,6 +6,7 @@ import type {
 } from '@/src/generated/prisma'
 import type { ColorVariant } from '@/src/types/catalog'
 import type { PaymentMethod } from '@/src/modules/orders/payment-method'
+import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
 
 /** Mesa serializada para la tarjeta de configuración de salón. */
 export interface StoreTableSetupItem {
@@ -91,6 +92,7 @@ export interface TablesBoardData {
   businessType: BusinessType
   whatsappNumber: string
   trackStock: boolean
+  loyalty: LoyaltyProgramConfig
   labels: TableBoardLabels
   coupons: TableBoardCoupon[]
   tables: TableBoardTable[]
@@ -217,7 +219,9 @@ export interface CheckoutTableSessionInput {
   couponCode?: string | null
   tipAmount?: number
   splitItems?: Array<{ itemId: string; quantityToPay: number }>
+  customerId?: string | null
   customerName?: string | null
+  redeemReward?: boolean
   notes?: string | null
 }
 

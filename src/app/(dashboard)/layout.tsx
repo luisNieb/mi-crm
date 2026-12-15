@@ -57,6 +57,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
           storeRole={storeRole}
           ordersBadgeCount={ordersBadgeCount}
           hasTables={user.store.hasTables}
+          loyaltyEnabled={user.store.loyaltyEnabled}
         />
       </aside>
 
@@ -102,6 +103,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
           ordersBadgeCount={ordersBadgeCount}
           storeRole={storeRole}
           hasTables={user.store.hasTables}
+          loyaltyEnabled={user.store.loyaltyEnabled}
         />
       </div>
     </div>

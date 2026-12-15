@@ -12,12 +12,14 @@ interface MobileNavProps {
   ordersBadgeCount: number
   storeRole: StoreRole
   hasTables?: boolean
+  loyaltyEnabled?: boolean
 }
 
 export function MobileNav({
   ordersBadgeCount,
   storeRole,
   hasTables = false,
+  loyaltyEnabled = false,
 }: MobileNavProps) {
   const pathname = usePathname()
   const canSettings = canManageSettings(storeRole)
@@ -67,6 +69,20 @@ export function MobileNav({
           >
             <span className="text-lg leading-none">🪑</span>
             <span>Mesas</span>
+          </Link>
+        )}
+
+        {loyaltyEnabled && (
+          <Link
+            href="/clientes"
+            className={`flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
+              pathname === '/clientes' || pathname.startsWith('/clientes/')
+                ? 'text-gray-900 font-semibold'
+                : 'text-gray-500'
+            }`}
+          >
+            <span className="text-lg leading-none">👥</span>
+            <span>Clientes</span>
           </Link>
         )}
 

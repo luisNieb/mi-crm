@@ -5,6 +5,11 @@ import type { OrderPricingResult } from '@/src/modules/orders/order-pricing'
 import type { ManualOrderReceipt } from '@/src/modules/orders/order.schema'
 import type { PaymentMethod } from '@/src/modules/orders/payment-method'
 import { PaymentMethodSelector } from '@/src/modules/orders/PaymentMethodSelector'
+import { CustomerQuickPicker } from '@/src/modules/loyalty/CustomerQuickPicker'
+import type {
+  CustomerSnapshot,
+  LoyaltyProgramConfig,
+} from '@/src/modules/loyalty/loyalty.types'
 
 export interface PosCartLine {
   key: string
@@ -30,6 +35,11 @@ interface PosCartContentProps {
   wholesaleLabel: string
   primaryColor: string
   enableOrderNotes: boolean
+  loyalty: LoyaltyProgramConfig
+  selectedCustomer: CustomerSnapshot | null
+  redeemReward: boolean
+  loyaltyDiscountAmount: number
+  finalTotal: number
   customerName: string
   notes: string
   paymentMethod: PaymentMethod
@@ -40,6 +50,8 @@ interface PosCartContentProps {
   onUpdateQuantity: (key: string, delta: number) => void
   onRemoveItem: (key: string) => void
   onCustomerNameChange: (value: string) => void
+  onSelectCustomer: (customer: CustomerSnapshot | null) => void
+  onRedeemRewardChange: (value: boolean) => void
   onNotesChange: (value: string) => void
   onClear: () => void
   onRegister: () => void
@@ -65,6 +77,11 @@ export function PosCartContent({
   wholesaleLabel,
   primaryColor,
   enableOrderNotes,
+  loyalty,
+  selectedCustomer,
+  redeemReward,
+  loyaltyDiscountAmount,
+  finalTotal,
   customerName,
   notes,
   paymentMethod,
@@ -75,6 +92,8 @@ export function PosCartContent({
   onUpdateQuantity,
   onRemoveItem,
   onCustomerNameChange,
+  onSelectCustomer,
+  onRedeemRewardChange,
   onNotesChange,
   onClear,
   onRegister,
@@ -257,18 +276,32 @@ export function PosCartContent({
         )}
 
         <div className="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-3">
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-gray-600">
-              Nombre del cliente (opcional)
-            </label>
-            <input
-              type="text"
-              value={customerName}
-              onChange={(event) => onCustomerNameChange(event.target.value)}
-              placeholder="Venta en mostrador"
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400"
+          {loyalty.loyaltyEnabled && (
+            <CustomerQuickPicker
+              primaryColor={primaryColor}
+              loyalty={loyalty}
+              selectedCustomer={selectedCustomer}
+              onSelectCustomer={onSelectCustomer}
+              redeemReward={redeemReward}
+              onRedeemChange={onRedeemRewardChange}
+              disabled={isSubmitting || items.length === 0}
             />
-          </div>
+          )}
+
+          {(!loyalty.loyaltyEnabled || !selectedCustomer) && (
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                Nombre del cliente (opcional)
+              </label>
+              <input
+                type="text"
+                value={customerName}
+                onChange={(event) => onCustomerNameChange(event.target.value)}
+                placeholder="Venta en mostrador"
+                className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400"
+              />
+            </div>
+          )}
 
           {enableOrderNotes && (
             <div>
@@ -303,10 +336,17 @@ export function PosCartContent({
           </div>
         )}
 
+        {loyaltyDiscountAmount > 0 && (
+          <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-amber-700">
+            <span>Recompensa de lealtad:</span>
+            <span>-${loyaltyDiscountAmount.toLocaleString('es-MX')} MXN</span>
+          </div>
+        )}
+
         <div className="mb-3 flex items-center justify-between">
           <span className="text-sm font-semibold text-gray-700">Total:</span>
           <span className="text-2xl font-extrabold text-gray-900">
-            ${pricing.totalAmount.toLocaleString('es-MX')} MXN
+            ${finalTotal.toLocaleString('es-MX')} MXN
           </span>
         </div>
 

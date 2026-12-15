@@ -1277,6 +1277,7 @@ export function TablesBoardClient({
           session={checkoutTarget.session}
           coupons={data.coupons}
           storeInfo={receiptStore}
+          loyalty={data.loyalty}
           onClose={() => setCheckoutTarget(null)}
           onCompleted={(result) => board.applyCheckoutResult(result)}
         />

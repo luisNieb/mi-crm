@@ -146,6 +146,11 @@ export async function getTablesBoardData(
         retailPriceLabel: true,
         wholesalePriceLabel: true,
         trackStock: true,
+        loyaltyEnabled: true,
+        loyaltyType: true,
+        loyaltyTarget: true,
+        loyaltyRewardDescription: true,
+        loyaltyRewardDiscount: true,
       },
     }),
     prisma.product.findMany({
@@ -232,6 +237,13 @@ export async function getTablesBoardData(
     businessType: store.businessType,
     whatsappNumber: store.whatsappNumber,
     trackStock: store.trackStock,
+    loyalty: {
+      loyaltyEnabled: store.loyaltyEnabled,
+      loyaltyType: store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS',
+      loyaltyTarget: store.loyaltyTarget,
+      loyaltyRewardDescription: store.loyaltyRewardDescription,
+      loyaltyRewardDiscount: store.loyaltyRewardDiscount,
+    },
     labels: {
       opt1: labels.opt1,
       opt2: labels.opt2,

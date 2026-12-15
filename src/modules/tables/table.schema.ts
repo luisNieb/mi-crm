@@ -35,12 +35,14 @@ export const CheckoutTableSessionSchema = z.object({
     .array(TableCheckoutSplitItemSchema)
     .max(200, 'Demasiadas partidas en un solo cobro.')
     .optional(),
+  customerId: z.string().trim().min(1).optional().nullable(),
   customerName: z
     .string()
     .trim()
     .max(80, 'El nombre es demasiado largo.')
     .optional()
     .nullable(),
+  redeemReward: z.boolean().optional(),
   notes: z
     .string()
     .trim()

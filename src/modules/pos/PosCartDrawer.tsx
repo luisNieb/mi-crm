@@ -3,6 +3,10 @@
 import type { OrderPricingResult } from '@/src/modules/orders/order-pricing'
 import type { ManualOrderReceipt } from '@/src/modules/orders/order.schema'
 import type { PaymentMethod } from '@/src/modules/orders/payment-method'
+import type {
+  CustomerSnapshot,
+  LoyaltyProgramConfig,
+} from '@/src/modules/loyalty/loyalty.types'
 import { PosCartContent, type PosCartLine } from './PosCartContent'
 
 export type { PosCartLine } from './PosCartContent'
@@ -16,6 +20,11 @@ interface PosCartDrawerProps {
   wholesaleLabel: string
   primaryColor: string
   enableOrderNotes: boolean
+  loyalty: LoyaltyProgramConfig
+  selectedCustomer: CustomerSnapshot | null
+  redeemReward: boolean
+  loyaltyDiscountAmount: number
+  finalTotal: number
   customerName: string
   notes: string
   paymentMethod: PaymentMethod
@@ -27,6 +36,8 @@ interface PosCartDrawerProps {
   onUpdateQuantity: (key: string, delta: number) => void
   onRemoveItem: (key: string) => void
   onCustomerNameChange: (value: string) => void
+  onSelectCustomer: (customer: CustomerSnapshot | null) => void
+  onRedeemRewardChange: (value: boolean) => void
   onNotesChange: (value: string) => void
   onClear: () => void
   onRegister: () => void
@@ -43,6 +54,11 @@ export function PosCartDrawer({
   wholesaleLabel,
   primaryColor,
   enableOrderNotes,
+  loyalty,
+  selectedCustomer,
+  redeemReward,
+  loyaltyDiscountAmount,
+  finalTotal,
   customerName,
   notes,
   paymentMethod,
@@ -54,6 +70,8 @@ export function PosCartDrawer({
   onUpdateQuantity,
   onRemoveItem,
   onCustomerNameChange,
+  onSelectCustomer,
+  onRedeemRewardChange,
   onNotesChange,
   onClear,
   onRegister,
@@ -98,6 +116,11 @@ export function PosCartDrawer({
           wholesaleLabel={wholesaleLabel}
           primaryColor={primaryColor}
           enableOrderNotes={enableOrderNotes}
+          loyalty={loyalty}
+          selectedCustomer={selectedCustomer}
+          redeemReward={redeemReward}
+          loyaltyDiscountAmount={loyaltyDiscountAmount}
+          finalTotal={finalTotal}
           customerName={customerName}
           notes={notes}
           paymentMethod={paymentMethod}
@@ -108,6 +131,8 @@ export function PosCartDrawer({
           onUpdateQuantity={onUpdateQuantity}
           onRemoveItem={onRemoveItem}
           onCustomerNameChange={onCustomerNameChange}
+          onSelectCustomer={onSelectCustomer}
+          onRedeemRewardChange={onRedeemRewardChange}
           onNotesChange={onNotesChange}
           onClear={onClear}
           onRegister={onRegister}

@@ -8,6 +8,14 @@ export interface LoyaltySettings {
   loyaltyRewardDiscount: number
 }
 
+export interface LoyaltyProgramConfig {
+  loyaltyEnabled: boolean
+  loyaltyType: LoyaltyType
+  loyaltyTarget: number
+  loyaltyRewardDescription: string | null
+  loyaltyRewardDiscount: number
+}
+
 export interface CustomerSnapshot {
   id: string
   name: string
@@ -43,5 +51,17 @@ export type LookupOrRegisterCustomerResult =
   | { error: string }
 
 export type UpdateCustomerProfileResult =
+  | { success: true; customer: CustomerSnapshot }
+  | { error: string }
+
+export type SearchCustomersForPosResult =
+  | { success: true; customers: CustomerSnapshot[] }
+  | { error: string }
+
+export type QuickCreateCustomerResult =
+  | { success: true; customer: CustomerSnapshot; existing: boolean }
+  | { error: string }
+
+export type AdjustCustomerLoyaltyResult =
   | { success: true; customer: CustomerSnapshot }
   | { error: string }

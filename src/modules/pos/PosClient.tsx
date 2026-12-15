@@ -15,6 +15,11 @@ import { PosCartContent } from './PosCartContent'
 import type { ColorVariant } from '@/src/types/catalog'
 import { ReceiptPreviewModal } from '@/src/modules/receipt/ReceiptPreviewModal'
 import type { ReceiptStoreInfo } from '@/src/modules/receipt/teceipt.generator'
+import { calculateLoyaltyProgress } from '@/src/modules/loyalty/loyalty.progress'
+import type {
+  CustomerSnapshot,
+  LoyaltyProgramConfig,
+} from '@/src/modules/loyalty/loyalty.types'
 
 export interface PosProduct {
   id: string
@@ -42,6 +47,7 @@ interface PosClientProps {
   primaryColor: string
   storeInfo: ReceiptStoreInfo
   pricingStore: OrderPricingStoreConfig
+  loyalty: LoyaltyProgramConfig
 }
 
 interface PosCombo {
@@ -53,6 +59,10 @@ interface PosCombo {
 
 function buildLineKey(productId: string, color: string, size: string) {
   return `${productId}::${color.trim().toLowerCase()}::${size.trim().toLowerCase()}`
+}
+
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
 function isSizeAvailable(
@@ -244,6 +254,7 @@ export function PosClient({
   primaryColor,
   storeInfo,
   pricingStore,
+  loyalty,
 }: PosClientProps) {
   const [cart, setCart] = useState<PosCartLine[]>([])
   const [isCartOpen, setIsCartOpen] = useState(false)
@@ -251,6 +262,9 @@ export function PosClient({
     null
   )
   const [customerName, setCustomerName] = useState('')
+  const [selectedCustomer, setSelectedCustomer] =
+    useState<CustomerSnapshot | null>(null)
+  const [redeemReward, setRedeemReward] = useState(false)
   const [notes, setNotes] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH')
   const [error, setError] = useState<string | null>(null)
@@ -325,6 +339,53 @@ export function PosClient({
       ),
     [cart, pricingStore]
   )
+
+  const selectedProgress = useMemo(
+    () =>
+      selectedCustomer
+        ? calculateLoyaltyProgress({
+            loyaltyType: loyalty.loyaltyType,
+            target: loyalty.loyaltyTarget,
+            stampsCount: selectedCustomer.stampsCount,
+            pointsBalance: selectedCustomer.pointsBalance,
+          })
+        : null,
+    [selectedCustomer, loyalty]
+  )
+  const canRedeemReward = Boolean(
+    loyalty.loyaltyEnabled && selectedCustomer && selectedProgress?.isRewardReady
+  )
+  const loyaltyDiscountAmount =
+    redeemReward && canRedeemReward
+      ? roundMoney(
+          Math.min(
+            pricing.totalAmount,
+            Math.max(0, Number(loyalty.loyaltyRewardDiscount) || 0)
+          )
+        )
+      : 0
+  const finalTotal = roundMoney(
+    Math.max(0, pricing.totalAmount - loyaltyDiscountAmount)
+  )
+
+  const handleSelectCustomer = (customer: CustomerSnapshot | null) => {
+    setSelectedCustomer(customer)
+    setRedeemReward(false)
+    setError(null)
+    if (customer) {
+      setCustomerName(customer.name)
+    } else {
+      setCustomerName('')
+    }
+  }
+
+  const handleCustomerNameChange = (value: string) => {
+    setCustomerName(value)
+    if (selectedCustomer) {
+      setSelectedCustomer(null)
+      setRedeemReward(false)
+    }
+  }
 
   const addCombo = (product: PosProduct, combo: PosCombo) => {
     // Si la venta anterior ya se registró, tocar el catálogo inicia una nueva.
@@ -431,8 +492,11 @@ export function PosClient({
           size: line.size,
           quantity: line.quantity,
         })),
-        customerName: customerName.trim() || undefined,
+        customerId: selectedCustomer?.id ?? undefined,
+        customerName:
+          selectedCustomer?.name || customerName.trim() || undefined,
         notes: enableOrderNotes ? notes.trim() || undefined : undefined,
+        redeemReward: redeemReward && canRedeemReward,
         paymentMethod,
       })
 
@@ -444,6 +508,8 @@ export function PosClient({
       setSuccessOrder(result.order)
       setCart([])
       setCustomerName('')
+      setSelectedCustomer(null)
+      setRedeemReward(false)
       setNotes('')
       setPaymentMethod('CASH')
       setIsCartOpen(true)
@@ -470,6 +536,9 @@ export function PosClient({
     setSearch('')
     setSelectedCategory('ALL')
     setPaymentMethod('CASH')
+    setSelectedCustomer(null)
+    setRedeemReward(false)
+    setCustomerName('')
   }
 
   return (
@@ -721,6 +790,11 @@ export function PosClient({
             wholesaleLabel={labels.wholesaleLabel}
             primaryColor={primaryColor}
             enableOrderNotes={enableOrderNotes}
+            loyalty={loyalty}
+            selectedCustomer={selectedCustomer}
+            redeemReward={redeemReward}
+            loyaltyDiscountAmount={loyaltyDiscountAmount}
+            finalTotal={finalTotal}
             customerName={customerName}
             notes={notes}
             paymentMethod={paymentMethod}
@@ -730,7 +804,9 @@ export function PosClient({
             onPaymentMethodChange={setPaymentMethod}
             onUpdateQuantity={handleUpdateQuantity}
             onRemoveItem={handleRemoveItem}
-            onCustomerNameChange={setCustomerName}
+            onCustomerNameChange={handleCustomerNameChange}
+            onSelectCustomer={handleSelectCustomer}
+            onRedeemRewardChange={setRedeemReward}
             onNotesChange={setNotes}
             onClear={handleClear}
             onRegister={handleRegister}
@@ -756,7 +832,7 @@ export function PosClient({
               <span className="text-sm font-bold">Ver venta</span>
             </span>
             <span className="text-base font-extrabold">
-              ${pricing.totalAmount.toLocaleString('es-MX')} MXN
+              ${finalTotal.toLocaleString('es-MX')} MXN
             </span>
           </button>
         </div>
@@ -793,6 +869,11 @@ export function PosClient({
         wholesaleLabel={labels.wholesaleLabel}
         primaryColor={primaryColor}
         enableOrderNotes={enableOrderNotes}
+        loyalty={loyalty}
+        selectedCustomer={selectedCustomer}
+        redeemReward={redeemReward}
+        loyaltyDiscountAmount={loyaltyDiscountAmount}
+        finalTotal={finalTotal}
         customerName={customerName}
         notes={notes}
         paymentMethod={paymentMethod}
@@ -806,7 +887,9 @@ export function PosClient({
         }}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
-        onCustomerNameChange={setCustomerName}
+        onCustomerNameChange={handleCustomerNameChange}
+        onSelectCustomer={handleSelectCustomer}
+        onRedeemRewardChange={setRedeemReward}
         onNotesChange={setNotes}
         onClear={handleClear}
         onRegister={handleRegister}

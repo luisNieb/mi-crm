@@ -7,34 +7,33 @@ import { prisma } from '@/src/lib/prisma'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 import {
+  AdjustCustomerLoyaltySchema,
   LookupOrRegisterCustomerSchema,
+  QuickCreateCustomerSchema,
+  SearchCustomersForPosSchema,
   UpdateCustomerProfileSchema,
   UpdateLoyaltySettingsSchema,
+  type AdjustCustomerLoyaltyInput,
   type LookupOrRegisterCustomerInput,
+  type QuickCreateCustomerInput,
   type UpdateCustomerProfileInput,
   type UpdateLoyaltySettingsInput,
 } from './loyalty.schema'
-import { serializeCustomerSnapshot } from './loyalty.service'
+import {
+  customerSnapshotSelect,
+  normalizeLoyaltyType,
+  serializeCustomerSnapshot,
+} from './loyalty.service'
+import { loyaltyUnitLabel } from './loyalty.progress'
 import type {
+  AdjustCustomerLoyaltyResult,
   LookupOrRegisterCustomerResult,
   LoyaltySettingsActionResult,
+  QuickCreateCustomerResult,
+  SearchCustomersForPosResult,
   UpdateCustomerProfileResult,
 } from './loyalty.types'
 import { formatPhone } from './loyalty.phone'
-
-const customerSnapshotSelect = {
-  id: true,
-  name: true,
-  phone: true,
-  deliveryAddress: true,
-  deliveryReferences: true,
-  stampsCount: true,
-  pointsBalance: true,
-  totalSpent: true,
-  ordersCount: true,
-  lastVisitAt: true,
-  createdAt: true,
-} as const
 
 function actionErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message.trim()) {
@@ -315,5 +314,219 @@ export async function lookupCustomerForCheckoutAction(
     }
   } catch {
     return { found: false }
+  }
+}
+
+/**
+ * Búsqueda de clientes para el selector rápido de POS/mesas (por nombre o
+ * teléfono). Requiere rol operativo y acota siempre a la tienda de la sesión.
+ */
+export async function searchCustomersForPosAction(
+  query: string
+): Promise<SearchCustomersForPosResult> {
+  try {
+    const user = await getCurrentUser()
+    if (!user || !user.store) {
+      return { error: 'No autorizado.' }
+    }
+    assertStorePermission(user.storeRole, 'operate_pos')
+
+    const parsed = SearchCustomersForPosSchema.safeParse(query)
+    if (!parsed.success) {
+      return {
+        error: parsed.error.issues[0]?.message ?? 'Búsqueda inválida.',
+      }
+    }
+
+    const { store } = await assertStoreOperational(user.store.id)
+    const trimmed = parsed.data
+    const digits = trimmed.replace(/\D/g, '')
+
+    const customers = await prisma.customer.findMany({
+      where: {
+        storeId: store.id,
+        ...(trimmed
+          ? {
+              OR: [
+                {
+                  name: { contains: trimmed, mode: 'insensitive' as const },
+                },
+                ...(digits ? [{ phone: { contains: digits } }] : []),
+              ],
+            }
+          : {}),
+      },
+      orderBy: trimmed
+        ? [{ name: 'asc' }]
+        : [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }],
+      take: 12,
+      select: customerSnapshotSelect,
+    })
+
+    return {
+      success: true,
+      customers: customers.map(serializeCustomerSnapshot),
+    }
+  } catch (error) {
+    return {
+      error: actionErrorMessage(
+        error,
+        'No se pudieron buscar clientes. Intenta de nuevo.'
+      ),
+    }
+  }
+}
+
+/**
+ * Alta rápida de cliente desde POS/mesas con teléfono y nombre.
+ */
+export async function quickCreateCustomerAction(
+  input: QuickCreateCustomerInput
+): Promise<QuickCreateCustomerResult> {
+  try {
+    const user = await getCurrentUser()
+    if (!user || !user.store) {
+      return { error: 'No autorizado.' }
+    }
+    assertStorePermission(user.storeRole, 'operate_pos')
+
+    const parsed = QuickCreateCustomerSchema.safeParse(input)
+    if (!parsed.success) {
+      return {
+        error: parsed.error.issues[0]?.message ?? 'Revisa los datos del cliente.',
+      }
+    }
+
+    const { store } = await assertStoreOperational(user.store.id)
+
+    const existing = await prisma.customer.findUnique({
+      where: {
+        storeId_phone: {
+          storeId: store.id,
+          phone: parsed.data.phone,
+        },
+      },
+      select: customerSnapshotSelect,
+    })
+
+    if (existing) {
+      return {
+        success: true,
+        existing: true,
+        customer: serializeCustomerSnapshot(existing),
+      }
+    }
+
+    const created = await prisma.customer.create({
+      data: {
+        storeId: store.id,
+        phone: parsed.data.phone,
+        name: parsed.data.name,
+      },
+      select: customerSnapshotSelect,
+    })
+
+    revalidatePath('/clientes')
+
+    return {
+      success: true,
+      existing: false,
+      customer: serializeCustomerSnapshot(created),
+    }
+  } catch (error) {
+    return {
+      error: actionErrorMessage(
+        error,
+        'No se pudo crear el cliente. Intenta de nuevo.'
+      ),
+    }
+  }
+}
+
+/**
+ * Ajuste manual de sellos/puntos con auditoría. Exclusivo del propietario.
+ */
+export async function adjustCustomerLoyaltyAction(
+  input: AdjustCustomerLoyaltyInput
+): Promise<AdjustCustomerLoyaltyResult> {
+  try {
+    const user = await getCurrentUser()
+    if (!user || !user.store) {
+      return { error: 'No autorizado.' }
+    }
+
+    assertStorePermission(user.storeRole, 'manage_settings')
+
+    const parsed = AdjustCustomerLoyaltySchema.safeParse(input)
+    if (!parsed.success) {
+      return {
+        error: parsed.error.issues[0]?.message ?? 'Ajuste inválido.',
+      }
+    }
+
+    const { store } = await assertStoreOperational(user.store.id)
+    const loyaltyType = normalizeLoyaltyType(store.loyaltyType)
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const customer = await tx.customer.findFirst({
+        where: { id: parsed.data.customerId, storeId: store.id },
+        select: { id: true, stampsCount: true, pointsBalance: true },
+      })
+      if (!customer) {
+        throw new Error('Cliente no encontrado.')
+      }
+
+      const current =
+        loyaltyType === 'STAMPS'
+          ? customer.stampsCount
+          : customer.pointsBalance
+      const next = current + parsed.data.delta
+      if (next < 0) {
+        throw new Error(
+          'El ajuste no puede dejar un saldo negativo para el cliente.'
+        )
+      }
+
+      const saved = await tx.customer.update({
+        where: { id: customer.id },
+        data:
+          loyaltyType === 'STAMPS'
+            ? { stampsCount: next }
+            : { pointsBalance: next },
+        select: customerSnapshotSelect,
+      })
+
+      const manualNote =
+        parsed.data.notes?.trim() ||
+        `Ajuste manual (${parsed.data.delta > 0 ? '+' : ''}${
+          parsed.data.delta
+        } ${loyaltyUnitLabel(loyaltyType, Math.abs(parsed.data.delta))})`
+
+      await tx.loyaltyTransaction.create({
+        data: {
+          storeId: store.id,
+          customerId: customer.id,
+          type: 'ADJUST',
+          delta: parsed.data.delta,
+          notes: manualNote,
+        },
+      })
+
+      return saved
+    })
+
+    revalidatePath('/clientes')
+
+    return {
+      success: true,
+      customer: serializeCustomerSnapshot(updated),
+    }
+  } catch (error) {
+    return {
+      error: actionErrorMessage(
+        error,
+        'No se pudo aplicar el ajuste de lealtad.'
+      ),
+    }
   }
 }
