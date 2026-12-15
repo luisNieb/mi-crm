@@ -71,6 +71,108 @@ function parseDeliveryFee(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
 }
 
+function cleanInitialPhone(value: string): string {
+  return value.startsWith('521') && value.length === 13
+    ? value.slice(3)
+    : value
+}
+
+function getInitialDeliveryFee(initial: StoreSettingsInitialData): number {
+  return typeof initial.deliveryFee === 'number' &&
+    Number.isFinite(initial.deliveryFee)
+    ? initial.deliveryFee
+    : 0
+}
+
+interface SettingsSnapshot {
+  name: string
+  businessType: BusinessType
+  whatsappNumber: string
+  primaryColor: string
+  logoUrl: string | null
+  address: string
+  shippingInfo: string
+  instagramUrl: string
+  facebookUrl: string
+  tiktokUrl: string
+  headerBanner: string
+  cardVariant: CardVariant
+  bgPattern: CatalogPattern
+  bgPatternColor: string
+  bgPatternIntensity: PatternIntensity
+  wholesaleRuleType: WholesaleRuleType
+  wholesaleMinPieces: number
+  wholesaleMinAmount: number
+  option1Label: string
+  option2Label: string
+  retailPriceLabel: string
+  wholesalePriceLabel: string
+  enableOrderNotes: boolean
+  trackStock: boolean
+  businessHoursEnabled: boolean
+  businessHours: WeeklyBusinessHours
+  acceptOrdersWhenClosed: boolean
+  hasDelivery: boolean
+  deliveryFee: string
+  hasTables: boolean
+}
+
+function createSettingsSnapshot(
+  initial: StoreSettingsInitialData
+): SettingsSnapshot {
+  const initialDeliveryFee = getInitialDeliveryFee(initial)
+  return {
+    name: initial.name,
+    businessType: initial.businessType,
+    whatsappNumber: cleanInitialPhone(initial.whatsappNumber),
+    primaryColor: initial.primaryColor,
+    logoUrl: initial.logoUrl,
+    address: initial.address || '',
+    shippingInfo: initial.shippingInfo || '',
+    instagramUrl: initial.instagramUrl || '',
+    facebookUrl: initial.facebookUrl || '',
+    tiktokUrl: initial.tiktokUrl || '',
+    headerBanner: initial.headerBanner || 'boutique-waves',
+    cardVariant: normalizeCardVariant(initial.cardVariant),
+    bgPattern: normalizeCatalogPattern(initial.bgPattern ?? DEFAULT_BG_PATTERN),
+    bgPatternColor: normalizePatternHexColor(
+      initial.bgPatternColor ?? DEFAULT_BG_PATTERN_COLOR
+    ),
+    bgPatternIntensity: normalizePatternIntensity(
+      initial.bgPatternIntensity ?? DEFAULT_BG_PATTERN_INTENSITY
+    ),
+    wholesaleRuleType: initial.wholesaleRuleType,
+    wholesaleMinPieces: initial.wholesaleMinPieces || 6,
+    wholesaleMinAmount: initial.wholesaleMinAmount ?? 1500,
+    option1Label: initial.option1Label || 'Color',
+    option2Label: initial.option2Label || 'Talla',
+    retailPriceLabel: initial.retailPriceLabel || 'Menudeo',
+    wholesalePriceLabel: initial.wholesalePriceLabel || 'Mayoreo',
+    enableOrderNotes: initial.enableOrderNotes ?? false,
+    trackStock: initial.trackStock ?? false,
+    businessHoursEnabled: parseWeeklyBusinessHours(initial.businessHours) !== null,
+    businessHours: normalizeWeeklyBusinessHours(initial.businessHours),
+    acceptOrdersWhenClosed: initial.acceptOrdersWhenClosed ?? true,
+    hasDelivery: initial.hasDelivery ?? false,
+    deliveryFee: finalizeDeliveryFeeInput(String(initialDeliveryFee)),
+    hasTables: initial.hasTables ?? false,
+  }
+}
+
+function cloneBusinessHours(
+  hours: WeeklyBusinessHours
+): WeeklyBusinessHours {
+  return {
+    '0': { ...hours['0'] },
+    '1': { ...hours['1'] },
+    '2': { ...hours['2'] },
+    '3': { ...hours['3'] },
+    '4': { ...hours['4'] },
+    '5': { ...hours['5'] },
+    '6': { ...hours['6'] },
+  }
+}
+
 export interface StoreSettingsInitialData {
   name: string
   slug: string
@@ -107,14 +209,15 @@ export interface StoreSettingsInitialData {
 }
 
 export function useStoreSettings(initial: StoreSettingsInitialData) {
-  const cleanInitialPhone =
-    initial.whatsappNumber.startsWith('521') && initial.whatsappNumber.length === 13
-      ? initial.whatsappNumber.slice(3)
-      : initial.whatsappNumber
+  const [savedSnapshot, setSavedSnapshot] = useState<SettingsSnapshot>(() =>
+    createSettingsSnapshot(initial)
+  )
 
   const [name, setName] = useState(initial.name)
   const [businessType, setBusinessType] = useState<BusinessType>(initial.businessType)
-  const [whatsappNumber, setWhatsappNumber] = useState(cleanInitialPhone)
+  const [whatsappNumber, setWhatsappNumber] = useState(() =>
+    cleanInitialPhone(initial.whatsappNumber)
+  )
   const [primaryColor, setPrimaryColor] = useState(initial.primaryColor)
   const [logoUrl, setLogoUrl] = useState<string | null>(initial.logoUrl)
   const [address, setAddress] = useState(initial.address || '')
@@ -177,11 +280,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
   const [acceptOrdersWhenClosed, setAcceptOrdersWhenClosed] = useState(
     initial.acceptOrdersWhenClosed ?? true
   )
-  const initialDeliveryFee =
-    typeof initial.deliveryFee === 'number' &&
-    Number.isFinite(initial.deliveryFee)
-      ? initial.deliveryFee
-      : 0
+  const initialDeliveryFee = getInitialDeliveryFee(initial)
   const [hasDelivery, setHasDeliveryState] = useState(
     initial.hasDelivery ?? false
   )
@@ -223,6 +322,41 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     !isDeliveryFeeValid ||
     effectiveDeliveryFee !== savedDeliveryFee
 
+  const currentSnapshot: SettingsSnapshot = {
+    name,
+    businessType,
+    whatsappNumber,
+    primaryColor,
+    logoUrl,
+    address,
+    shippingInfo,
+    instagramUrl,
+    facebookUrl,
+    tiktokUrl,
+    headerBanner,
+    cardVariant,
+    bgPattern,
+    bgPatternColor,
+    bgPatternIntensity,
+    wholesaleRuleType,
+    wholesaleMinPieces,
+    wholesaleMinAmount,
+    option1Label,
+    option2Label,
+    retailPriceLabel,
+    wholesalePriceLabel,
+    enableOrderNotes,
+    trackStock,
+    businessHoursEnabled,
+    businessHours,
+    acceptOrdersWhenClosed,
+    hasDelivery,
+    deliveryFee: finalizeDeliveryFeeInput(deliveryFee),
+    hasTables,
+  }
+  const isDirty =
+    JSON.stringify(currentSnapshot) !== JSON.stringify(savedSnapshot)
+
   const setHasDelivery = (next: boolean) => {
     setHasDeliveryState(next)
     setDeliverySaveError(null)
@@ -256,6 +390,11 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
       setSavedHasDelivery(nextHasDelivery)
       setSavedDeliveryFee(nextFee)
       setDeliveryFeeState(String(nextFee))
+      setSavedSnapshot((previous) => ({
+        ...previous,
+        hasDelivery: nextHasDelivery,
+        deliveryFee: finalizeDeliveryFeeInput(String(nextFee)),
+      }))
     } catch {
       setDeliverySaveError(
         'No se pudo guardar el costo de envío. Revisa tu conexión.'
@@ -306,6 +445,10 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
       }
       setSavedHasTables(next)
       setHasTablesState(next)
+      setSavedSnapshot((previous) => ({
+        ...previous,
+        hasTables: next,
+      }))
     } catch {
       setTablesSaveError(
         'No se pudo guardar la configuración de mesas. Revisa tu conexión.'
@@ -383,6 +526,11 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
       return
     }
 
+    const snapshotToSave: SettingsSnapshot = {
+      ...currentSnapshot,
+      deliveryFee: finalizedDeliveryFee,
+    }
+
     startTransition(async () => {
       const result = await updateStoreSettingsAction({
         name,
@@ -428,9 +576,51 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
       setDeliverySaveError(null)
       setSavedHasTables(hasTables)
       setTablesSaveError(null)
+      setSavedSnapshot(snapshotToSave)
       setSavedSuccess(true)
       setTimeout(() => setSavedSuccess(false), 3000)
     })
+  }
+
+  const discardChanges = () => {
+    const saved = savedSnapshot
+    setName(saved.name)
+    setBusinessType(saved.businessType)
+    setWhatsappNumber(saved.whatsappNumber)
+    setPrimaryColor(saved.primaryColor)
+    setLogoUrl(saved.logoUrl)
+    setAddress(saved.address)
+    setShippingInfo(saved.shippingInfo)
+    setInstagramUrl(saved.instagramUrl)
+    setFacebookUrl(saved.facebookUrl)
+    setTiktokUrl(saved.tiktokUrl)
+    setHeaderBanner(saved.headerBanner)
+    setCardVariant(saved.cardVariant)
+    setBgPattern(saved.bgPattern)
+    setBgPatternColor(saved.bgPatternColor)
+    setBgPatternIntensity(saved.bgPatternIntensity)
+    setWholesaleRuleType(saved.wholesaleRuleType)
+    setWholesaleMinPieces(saved.wholesaleMinPieces)
+    setWholesaleMinAmount(saved.wholesaleMinAmount)
+    setOption1Label(saved.option1Label)
+    setOption2Label(saved.option2Label)
+    setRetailPriceLabel(saved.retailPriceLabel)
+    setWholesalePriceLabel(saved.wholesalePriceLabel)
+    setEnableOrderNotes(saved.enableOrderNotes)
+    setTrackStock(saved.trackStock)
+    setBusinessHoursEnabled(saved.businessHoursEnabled)
+    setBusinessHours(cloneBusinessHours(saved.businessHours))
+    setAcceptOrdersWhenClosed(saved.acceptOrdersWhenClosed)
+    setHasDeliveryState(saved.hasDelivery)
+    setDeliveryFeeState(saved.deliveryFee)
+    setSavedHasDelivery(saved.hasDelivery)
+    setSavedDeliveryFee(parseDeliveryFee(saved.deliveryFee) ?? 0)
+    setHasTablesState(saved.hasTables)
+    setSavedHasTables(saved.hasTables)
+    setError(null)
+    setSavedSuccess(false)
+    setDeliverySaveError(null)
+    setTablesSaveError(null)
   }
 
   return {
@@ -475,7 +665,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     error,
     savedSuccess,
     isPending,
+    isDirty,
     handleSaveSettings,
+    discardChanges,
     headerBanner,
     setHeaderBanner,
     cardVariant,

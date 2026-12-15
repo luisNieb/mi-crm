@@ -5,6 +5,7 @@ import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
 import { LandingNavbar } from '@/src/modules/landing/components/LandingNavbar'
 import { HeroSection } from '@/src/modules/landing/components/HeroSection'
 import { HowItWorksSection } from '@/src/modules/landing/components/HowItWorksSection'
+import { CatalogCustomizationSection } from '@/src/modules/landing/components/CatalogCustomizationSection'
 import { BusinessVerticalsSection } from '@/src/modules/landing/components/BusinessVerticalsSection'
 import { FeaturesGridSection } from '@/src/modules/landing/components/FeaturesGridSection'
 import { PricingSection } from '@/src/modules/landing/components/PricingSection'
@@ -224,6 +225,7 @@ export default async function Home() {
       <main>
         <HeroSection demoStores={demoStores} />
         <HowItWorksSection />
+        <CatalogCustomizationSection />
         <BusinessVerticalsSection demoStores={demoStores} />
         <FeaturesGridSection />
         <PricingSection />
