@@ -2,10 +2,9 @@
 
 import { useCallback, useMemo, useState } from 'react'
 
-import {
-  PublicProductCard,
-  PublicProduct,
-} from '@/src/components/shared/PublicProductCard'
+import { ProductCard } from '@/src/modules/catalog/ProductCard'
+import type { PublicProduct } from '@/src/modules/catalog/product.types'
+import type { CardVariant } from '@/src/modules/catalog/card-variants'
 import { CartDrawer } from '@/src/components/shared/CartDrawer'
 import { ProductDetailModal } from '@/src/modules/catalog/components/ProductDetailModal'
 import { StoreWholesaleConfig } from '@/src/lib/watsapp'
@@ -28,6 +27,7 @@ interface PublicCatalogClientProps {
   storeId: string
   storeSlug: string
   primaryColor: string
+  cardVariant: CardVariant
   wholesaleConfig: StoreWholesaleConfig
   trackStock: boolean
   products: PublicProduct[]
@@ -37,10 +37,18 @@ interface PublicCatalogClientProps {
   loyalty: LoyaltyProgramConfig
 }
 
+const CATALOG_GRID_CLASSES: Record<CardVariant, string> = {
+  classic: 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4',
+  premium: 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4',
+  compact: 'grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3',
+  editorial: 'grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3',
+}
+
 export function PublicCatalogClient({
   storeId,
   storeSlug,
   primaryColor,
+  cardVariant,
   wholesaleConfig,
   trackStock,
   products,
@@ -245,11 +253,12 @@ export function PublicCatalogClient({
           No encontramos modelos disponibles con ese filtro.
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className={CATALOG_GRID_CLASSES[cardVariant]}>
           {catalog.filteredProducts.map((product) => (
-            <PublicProductCard
+            <ProductCard
               key={product.id}
               product={product}
+              cardVariant={cardVariant}
               primaryColor={primaryColor}
               option1Label={opt1}
               option2Label={opt2}

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 
-import type { PublicProduct } from '@/src/components/shared/PublicProductCard'
+import type { PublicProduct } from '@/src/modules/catalog/product.types'
 import { validateCouponForCartAction } from '@/src/modules/coupons/coupon.actions'
 import { validateAndCalculateCoupon } from '@/src/modules/coupons/coupon.calculations'
 import type { CouponSnapshot } from '@/src/modules/coupons/coupon.types'

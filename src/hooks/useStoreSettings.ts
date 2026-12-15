@@ -2,6 +2,10 @@
 
 import { useRef, useState, useTransition } from 'react'
 import { BusinessType, WholesaleRuleType } from '../generated/prisma'
+import {
+  normalizeCardVariant,
+  type CardVariant,
+} from '../modules/catalog/card-variants'
 import { uploadProductPhoto } from '../lib/cloudinary-upload'
 import {
   updateDeliverySettingsAction,
@@ -80,6 +84,7 @@ export interface StoreSettingsInitialData {
   viewsCount: number
   whatsappClicks: number
   headerBanner: string
+  cardVariant?: CardVariant
   trackStock: boolean
   businessHours?: unknown | null
   acceptOrdersWhenClosed?: boolean
@@ -107,6 +112,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
   const [tiktokUrl, setTiktokUrl] = useState(initial.tiktokUrl || '')
   const [headerBanner, setHeaderBanner] = useState<string>(
     initial.headerBanner || 'boutique-waves'
+  )
+  const [cardVariant, setCardVariant] = useState<CardVariant>(() =>
+    normalizeCardVariant(initial.cardVariant)
   )
 
   const [wholesaleRuleType, setWholesaleRuleType] = useState<WholesaleRuleType>(
@@ -370,6 +378,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         wholesalePriceLabel,
         enableOrderNotes,
         headerBanner,
+        cardVariant,
         trackStock,
         businessHours: businessHoursEnabled ? businessHours : null,
         acceptOrdersWhenClosed,
@@ -439,6 +448,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     handleSaveSettings,
     headerBanner,
     setHeaderBanner,
+    cardVariant,
+    setCardVariant,
     trackStock,
     setTrackStock,
     businessHoursEnabled,

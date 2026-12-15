@@ -2,7 +2,8 @@ import { notFound } from 'next/navigation'
 import { Metadata } from 'next'
 import { prisma } from '@/src/lib/prisma'
 import { trackStoreEventAction } from '../actions/store.actions'
-import { PublicProduct } from '@/src/components/shared/PublicProductCard'
+import type { PublicProduct } from '@/src/modules/catalog/product.types'
+import { normalizeCardVariant } from '@/src/modules/catalog/card-variants'
 import { PublicCatalogClient } from '@/src/components/shared/PublicCatalogClient'
 import { getHeaderPreset } from '@/src/lib/header-presets'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
@@ -283,6 +284,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
           storeId={store.id}
           storeSlug={store.slug}
           primaryColor={store.primaryColor}
+          cardVariant={normalizeCardVariant(store.cardVariant)}
           wholesaleConfig={{
             storeName: store.name,
             businessType: store.businessType,

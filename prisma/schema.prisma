@@ -153,6 +153,7 @@ model Store {
   logoUrl            String?
   primaryColor       String             @default("#111827")
   headerBanner       String?
+  cardVariant        String             @default("classic") // classic | premium | compact | editorial
   address            String?
   shippingInfo       String?
   instagramUrl       String?

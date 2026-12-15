@@ -20,6 +20,7 @@ import { TablesSetupCard } from '@/src/modules/tables/TablesSetupCard'
 import type { StoreTableSetupItem } from '@/src/modules/tables/table.types'
 import { LoyaltySettingsCard } from '@/src/modules/loyalty/LoyaltySettingsCard'
 import type { LoyaltySettings } from '@/src/modules/loyalty/loyalty.types'
+import { CardVariantSelector } from '@/src/modules/catalog/components/CardVariantSelector'
 
 
 interface StoreSettingsFormProps {
@@ -138,6 +139,12 @@ export function StoreSettingsForm({
           <BusinessTypeSelector
             value={s.businessType}
             onChange={s.handleBusinessTypeChange}
+          />
+
+          <CardVariantSelector
+            value={s.cardVariant}
+            onChange={s.setCardVariant}
+            businessType={s.businessType}
           />
 
           <div className="grid grid-cols-2 gap-3">

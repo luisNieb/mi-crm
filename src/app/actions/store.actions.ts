@@ -54,6 +54,9 @@ const UpdateStoreSettingsSchema = z.object({
   wholesalePriceLabel: z.string().min(1).max(30).default('Mayoreo'),
   enableOrderNotes: z.boolean().optional(),
   headerBanner: z.string().max(50).optional().nullable(),
+  cardVariant: z
+    .enum(['classic', 'premium', 'compact', 'editorial'])
+    .default('classic'),
   trackStock: z.boolean().optional(),
   businessHours: z.unknown().optional().nullable(),
   acceptOrdersWhenClosed: z.boolean().optional(),
@@ -115,6 +118,7 @@ export async function updateStoreSettingsAction(
       wholesalePriceLabel: data.wholesalePriceLabel,
       enableOrderNotes: data.enableOrderNotes ?? false,
       headerBanner: data.headerBanner || null,
+      cardVariant: data.cardVariant,
       trackStock: data.trackStock ?? false,
       businessHours: parsedBusinessHours
         ? (parsedBusinessHours as unknown as Prisma.InputJsonValue)

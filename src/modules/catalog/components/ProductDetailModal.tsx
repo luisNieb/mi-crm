@@ -7,7 +7,7 @@ import { Chip } from '@/src/components/ui/Chip'
 import type {
   PublicAddToCart,
   PublicProduct,
-} from '@/src/components/shared/PublicProductCard'
+} from '@/src/modules/catalog/product.types'
 import type { SizeVariant } from '@/src/types/catalog'
 import { getEffectiveBasePrice } from '@/src/lib/pricing'
 
