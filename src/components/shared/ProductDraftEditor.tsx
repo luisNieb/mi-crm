@@ -22,7 +22,7 @@ interface ProductDraftEditorProps {
   onChange: (updated: ParsedProduct) => void
   onBack: () => void
   /** Recibe el borrador final, ya con la variante pendiente incluida. */
-  onPublish: (finalDraft: ParsedProduct) => void
+  onPublish: (finalDraft: ParsedProduct, trackStock: boolean) => void
 }
 
 export function ProductDraftEditor({
@@ -55,11 +55,31 @@ export function ProductDraftEditor({
   // así el valor sugerido por defecto no crea una variante fantasma.
   const [sizesTouched, setSizesTouched] = useState(false)
   const [variantError, setVariantError] = useState<string | null>(null)
+  const [productTrackStock, setProductTrackStock] = useState(true)
+  const [hasVariantPrices, setHasVariantPrices] = useState(() =>
+    draft.variants.some((variant) =>
+      variant.sizes.some(
+        (sizeObj) =>
+          typeof sizeObj.priceOverride === 'number' &&
+          sizeObj.priceOverride > 0
+      )
+    )
+  )
 
-  const buildSize = (size: string) =>
-    trackStock
+  const effectiveTrackStock = trackStock && productTrackStock
+
+  const buildSize = (size: string) => {
+    const baseSize = effectiveTrackStock
       ? { size, available: true, stock: 1 }
-      : { size, available: true }
+      : productTrackStock
+        ? { size, available: true }
+        : { size, available: true, stock: 0 }
+
+    return {
+      ...baseSize,
+      priceOverride: hasVariantPrices ? draft.retailPrice : null,
+    }
+  }
 
   const parseSizesInput = (value: string) =>
     value
@@ -141,16 +161,31 @@ export function ProductDraftEditor({
       if (allowsEmptyVariants(storeInfo?.businessType)) {
         // Giro sin opciones obligatorias (alimentos, belleza, general):
         // publicamos con una variante neutra en lugar de bloquear el guardado.
-        variants = [createDefaultVariant({ withStock: trackStock })]
+        variants = [
+          createDefaultVariant({ withStock: effectiveTrackStock }),
+        ]
       } else {
         setVariantError(missingVariantMessage(opt1, storeInfo?.businessType))
         return
       }
     }
 
+    variants = variants.map((variant) => ({
+      ...variant,
+      sizes: variant.sizes.map((sizeObj) => ({
+        ...sizeObj,
+        priceOverride: hasVariantPrices
+          ? typeof sizeObj.priceOverride === 'number' &&
+            sizeObj.priceOverride > 0
+            ? sizeObj.priceOverride
+            : draft.retailPrice
+          : null,
+      })),
+    }))
+
     const finalDraft: ParsedProduct = { ...draft, variants }
     onChange(finalDraft)
-    onPublish(finalDraft)
+    onPublish(finalDraft, productTrackStock)
   }
 
   const handleUpdateVariantHex = (color: string, hex: string) => {
@@ -167,6 +202,51 @@ export function ProductDraftEditor({
     })
   }
   
+
+  const handleToggleVariantPrices = (next: boolean) => {
+    setHasVariantPrices(next)
+    onChange({
+      ...draft,
+      variants: draft.variants.map((variant) => ({
+        ...variant,
+        sizes: variant.sizes.map((sizeObj) => ({
+          ...sizeObj,
+          priceOverride: next
+            ? typeof sizeObj.priceOverride === 'number' &&
+              sizeObj.priceOverride > 0
+              ? sizeObj.priceOverride
+              : draft.retailPrice
+            : null,
+        })),
+      })),
+    })
+  }
+
+  const handleUpdateSizePriceOverride = (
+    variantIndex: number,
+    sizeIndex: number,
+    rawValue: string
+  ) => {
+    const parsed = Number(rawValue.replace(',', '.'))
+    const priceOverride =
+      rawValue.trim() === '' || !Number.isFinite(parsed) || parsed <= 0
+        ? null
+        : parsed
+
+    onChange({
+      ...draft,
+      variants: draft.variants.map((variant, vIndex) => {
+        if (vIndex !== variantIndex) return variant
+        return {
+          ...variant,
+          sizes: variant.sizes.map((sizeObj, sIndex) => {
+            if (sIndex !== sizeIndex) return sizeObj
+            return { ...sizeObj, priceOverride }
+          }),
+        }
+      }),
+    })
+  }
 
   const handleUpdateSizeStock = (
     variantIndex: number,
@@ -266,6 +346,41 @@ export function ProductDraftEditor({
           />
         </div>
 
+        <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold text-gray-900">
+                Controlar existencias (Stock)
+              </p>
+              <p className="mt-0.5 text-[11px] text-gray-500">
+                Desactívalo para platillos o bebidas preparadas al momento
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={productTrackStock}
+              aria-label="Controlar existencias (Stock)"
+              onClick={() => setProductTrackStock((previous) => !previous)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                productTrackStock ? 'bg-gray-900' : 'bg-gray-200'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  productTrackStock ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+          {!productTrackStock && (
+            <p className="mt-2 rounded-lg bg-emerald-50 px-2.5 py-2 text-[11px] font-semibold text-emerald-700">
+              Sin control de stock: la cantidad inicial se guarda en 0 y el
+              producto siempre estará disponible mientras esté activo.
+            </p>
+          )}
+        </div>
+
         {/* Variantes extraídas */}
         <div
           className={`flex flex-col gap-2.5 pt-3 ${
@@ -319,7 +434,27 @@ export function ProductDraftEditor({
                       label={sizeObj.size}
                       active={sizeObj.available}
                     />
-                    {trackStock && (
+                    {hasVariantPrices && (
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-gray-500">
+                        $
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={sizeObj.priceOverride ?? draft.retailPrice}
+                          onChange={(e) =>
+                            handleUpdateSizePriceOverride(
+                              variantIndex,
+                              sizeIndex,
+                              e.target.value
+                            )
+                          }
+                          className="w-14 rounded-lg border border-gray-300 bg-white px-1.5 py-1 text-center text-xs font-semibold text-gray-900"
+                          aria-label={`Precio ${opt1.toLowerCase()} ${variant.color} ${opt2.toLowerCase()} ${sizeObj.size}`}
+                        />
+                      </span>
+                    )}
+                    {effectiveTrackStock && (
                       <input
                         type="number"
                         min={0}
@@ -347,6 +482,42 @@ export function ProductDraftEditor({
               </button>
             </div>
           ))}
+
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold text-gray-900">
+                  Precios distintos por tamaño / variante
+                </p>
+                <p className="mt-0.5 text-[11px] text-gray-500">
+                  Actívalo si cada tamaño o presentación tiene un precio
+                  diferente al precio general.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hasVariantPrices}
+                aria-label="Precios distintos por tamaño / variante"
+                onClick={() => handleToggleVariantPrices(!hasVariantPrices)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  hasVariantPrices ? 'bg-gray-900' : 'bg-gray-200'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    hasVariantPrices ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+            {hasVariantPrices && (
+              <p className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[11px] text-gray-500">
+                Captura el precio de cada talla; el precio general se usa como
+                referencia inicial.
+              </p>
+            )}
+          </div>
 
           {/* Agregar opción adicional rápida */}
           <div className="flex flex-col gap-1.5 pt-1">

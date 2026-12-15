@@ -136,7 +136,8 @@ export function useProductCreation(
   // Paso 2 -> Guardar definitivo en Neon y limpiar estado en memoria
   const publishProduct = (
     draftOverride?: ParsedProduct,
-    onSuccessReset?: () => void
+    onSuccessReset?: () => void,
+    productTrackStock = true
   ) => {
     // El editor envía el borrador final con la variante pendiente ya incluida.
     const candidate = draftOverride ?? draft
@@ -151,8 +152,25 @@ export function useProductCreation(
         setError(missingVariantMessage(preset.option1Label, businessType))
         return
       }
-      variants = [createDefaultVariant({ withStock: trackStock })]
+      variants = [
+        createDefaultVariant({
+          withStock: trackStock && productTrackStock,
+        }),
+      ]
     }
+
+    variants = variants.map((variant) => ({
+      ...variant,
+      sizes: variant.sizes.map((sizeObj) => ({
+        ...sizeObj,
+        priceOverride:
+          typeof sizeObj.priceOverride === 'number' &&
+          Number.isFinite(sizeObj.priceOverride) &&
+          sizeObj.priceOverride > 0
+            ? sizeObj.priceOverride
+            : null,
+      })),
+    }))
 
     startSaveTransition(async () => {
       try {
@@ -161,6 +179,7 @@ export function useProductCreation(
           variants,
           originalImage: uploadedUrls.originalImage,
           processedImage: uploadedUrls.processedImage,
+          trackStock: productTrackStock,
         })
 
         if (!result.success) {

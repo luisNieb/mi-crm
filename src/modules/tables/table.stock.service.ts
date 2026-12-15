@@ -2,6 +2,7 @@ import type { Prisma } from '@/src/generated/prisma'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import type { ColorVariant } from '@/src/types/catalog'
 import type { StockDeductionItem } from '../inventory/stock.service'
+import { resolveUnitPrice } from '@/src/lib/pricing'
 import { roundCurrency } from './table.service'
 import type { TableSessionAddItemInput } from './table.types'
 
@@ -54,6 +55,7 @@ export async function prepareTableSessionItemsInTx(
       name: true,
       retailPrice: true,
       variants: true,
+      trackStock: true,
     },
   })
 
@@ -82,6 +84,7 @@ export async function prepareTableSessionItemsInTx(
     const quantity = Math.max(1, Math.floor(input.quantity))
     let variantId: string | null = null
     let variantLabel: string | null = null
+    let variantPriceOverride: number | null = null
 
     if (variants.length > 0) {
       const color = input.color?.trim() || ''
@@ -107,7 +110,7 @@ export async function prepareTableSessionItemsInTx(
       )
       const sizeObj = sizeIndex >= 0 ? variant.sizes[sizeIndex] : undefined
 
-      if (!sizeObj || !sizeObj.available) {
+      if (!sizeObj || (product.trackStock && !sizeObj.available)) {
         throw new Error(
           `La opción ${variant.color} / ${size} de ${product.name} no está disponible.`
         )
@@ -115,8 +118,17 @@ export async function prepareTableSessionItemsInTx(
 
       variantId = `${product.id}:${variant.color}:${sizeObj.size}`
       variantLabel = `${variant.color} · ${sizeObj.size}`
+      variantPriceOverride =
+        typeof sizeObj.priceOverride === 'number' &&
+        sizeObj.priceOverride > 0
+          ? sizeObj.priceOverride
+          : null
 
-      if (trackStock && typeof sizeObj.stock === 'number') {
+      if (
+        trackStock &&
+        product.trackStock &&
+        typeof sizeObj.stock === 'number'
+      ) {
         const key = `${product.id}::${variantIndex}::${sizeIndex}`
         const existing = stockRequests.get(key)
         const requested = (existing?.requested ?? 0) + quantity
@@ -140,7 +152,12 @@ export async function prepareTableSessionItemsInTx(
       productName: product.name,
       variantLabel,
       quantity,
-      unitPrice: roundCurrency(Number(product.retailPrice)),
+      unitPrice: roundCurrency(
+        resolveUnitPrice({
+          basePrice: Number(product.retailPrice),
+          variantPriceOverride,
+        }).unitPrice
+      ),
       notes: input.notes?.trim() || null,
     })
   }
@@ -257,9 +274,9 @@ export async function restoreCancelledTableItemStockInTx(
 
   const product = await tx.product.findFirst({
     where: { id: item.productId, storeId },
-    select: { id: true, variants: true },
+    select: { id: true, variants: true, trackStock: true },
   })
-  if (!product) return false
+  if (!product || !product.trackStock) return false
 
   const variants = normalizeStoredVariants(product.variants)
   if (variants.length === 0) return false

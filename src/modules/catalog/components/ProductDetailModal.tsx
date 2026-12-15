@@ -9,6 +9,7 @@ import type {
   PublicProduct,
 } from '@/src/components/shared/PublicProductCard'
 import type { SizeVariant } from '@/src/types/catalog'
+import { getEffectiveBasePrice } from '@/src/lib/pricing'
 
 interface ProductDetailModalProps {
   product: PublicProduct
@@ -25,11 +26,16 @@ interface ProductDetailModalProps {
   onClose: () => void
 }
 
-function isSizePurchasable(size: SizeVariant, trackStock: boolean): boolean {
-  return (
-    size.available &&
-    (!trackStock || typeof size.stock !== 'number' || size.stock > 0)
-  )
+function isSizePurchasable(
+  size: SizeVariant,
+  trackStock: boolean,
+  productTrackStock: boolean
+): boolean {
+  if (!productTrackStock) return true
+  if (!size.available) return false
+  if (!trackStock) return true
+  if (typeof size.stock !== 'number') return true
+  return size.stock > 0
 }
 
 function formatPrice(value: number): string {
@@ -50,10 +56,13 @@ export function ProductDetailModal({
   onClose,
 }: ProductDetailModalProps) {
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const productTracksStock = trackStock && product.trackStock
+  const canBuySize = (size: SizeVariant) =>
+    isSizePurchasable(size, trackStock, product.trackStock)
 
   const fallbackVariant =
     product.variants.find((variant) =>
-      variant.sizes.some((size) => isSizePurchasable(size, trackStock))
+      variant.sizes.some((size) => canBuySize(size))
     ) || product.variants[0]
 
   const initialVariant =
@@ -63,10 +72,9 @@ export function ProductDetailModal({
   const initialColorValue = initialVariant?.color || 'Único'
   const initialSizeValue =
     initialVariant?.sizes.find(
-      (size) => size.size === initialSize && isSizePurchasable(size, trackStock)
+      (size) => size.size === initialSize && canBuySize(size)
     )?.size ||
-    initialVariant?.sizes.find((size) => isSizePurchasable(size, trackStock))
-      ?.size ||
+    initialVariant?.sizes.find((size) => canBuySize(size))?.size ||
     ''
 
   const [selectedColor, setSelectedColor] = useState(initialColorValue)
@@ -80,8 +88,31 @@ export function ProductDetailModal({
     (size) => size.size === selectedSize
   )
 
+  const variantPrices = product.variants.flatMap((variant) =>
+    variant.sizes.map((size) =>
+      getEffectiveBasePrice(product.retailPrice, size.priceOverride)
+    )
+  )
+  const hasVariantPriceRange =
+    variantPrices.length > 0 &&
+    new Set(variantPrices.map((price) => price.toFixed(2))).size > 1
+  const minVariantPrice =
+    variantPrices.length > 0
+      ? Math.min(...variantPrices)
+      : product.retailPrice
+  const selectedPriceOverride =
+    selectedSizeObj &&
+    typeof selectedSizeObj.priceOverride === 'number' &&
+    selectedSizeObj.priceOverride > 0
+      ? selectedSizeObj.priceOverride
+      : null
+  const selectedUnitPrice = getEffectiveBasePrice(
+    product.retailPrice,
+    selectedPriceOverride
+  )
+
   const hasAvailableSizes = activeVariant
-    ? activeVariant.sizes.some((size) => isSizePurchasable(size, trackStock))
+    ? activeVariant.sizes.some((size) => canBuySize(size))
     : product.variants.length === 0
 
   const imageUrl = product.processedImage || product.originalImage
@@ -115,10 +146,7 @@ export function ProductDetailModal({
   const handleSelectColor = (color: string) => {
     setSelectedColor(color)
     const variant = product.variants.find((v) => v.color === color)
-    setSelectedSize(
-      variant?.sizes.find((size) => isSizePurchasable(size, trackStock))?.size ||
-        ''
-    )
+    setSelectedSize(variant?.sizes.find((size) => canBuySize(size))?.size || '')
     setJustAdded(false)
   }
 
@@ -126,7 +154,9 @@ export function ProductDetailModal({
     if (!hasAvailableSizes || justAdded) return
 
     const maxStock =
-      trackStock && selectedSizeObj && typeof selectedSizeObj.stock === 'number'
+      productTracksStock &&
+      selectedSizeObj &&
+      typeof selectedSizeObj.stock === 'number'
         ? selectedSizeObj.stock
         : undefined
 
@@ -137,6 +167,7 @@ export function ProductDetailModal({
       size: selectedSize || 'Única',
       retailPrice: product.retailPrice,
       wholesalePrice: product.wholesalePrice,
+      variantPriceOverride: selectedPriceOverride,
       maxStock,
     })
 
@@ -206,8 +237,13 @@ export function ProductDetailModal({
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-gray-400">
                 {retailPriceLabel}
               </span>
+              {hasVariantPriceRange && (
+                <span className="block text-[10px] font-semibold text-emerald-600">
+                  Desde {formatPrice(minVariantPrice)}
+                </span>
+              )}
               <span className="text-xl font-extrabold text-gray-900">
-                {formatPrice(product.retailPrice)}
+                {formatPrice(selectedUnitPrice)}
               </span>
             </div>
 
@@ -234,7 +270,7 @@ export function ProductDetailModal({
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {product.variants.map((variant) => {
                     const anyStock = variant.sizes.some((size) =>
-                      isSizePurchasable(size, trackStock)
+                      canBuySize(size)
                     )
 
                     return (
@@ -259,13 +295,15 @@ export function ProductDetailModal({
                   <div className="mt-1.5 flex flex-wrap gap-2">
                     {activeVariant.sizes.map((size) => {
                       const isSoldOut =
-                        trackStock &&
+                        productTracksStock &&
                         typeof size.stock === 'number' &&
                         size.stock <= 0
-                      const isUnavailable = !size.available || isSoldOut
+                      const isUnavailable = product.trackStock
+                        ? !size.available || isSoldOut
+                        : false
                       const isLowStock =
                         !isUnavailable &&
-                        trackStock &&
+                        productTracksStock &&
                         typeof size.stock === 'number' &&
                         size.stock > 0 &&
                         size.stock <= 3

@@ -366,11 +366,12 @@ model Product {
   originalImage  String
   processedImage String
 
-  // Matriz: [{ color: "Negro", sizes: [{ size: "M", available: true }] }]
+  // Matriz: [{ color: "Negro", sizes: [{ size: "M", available: true, stock: 3, priceOverride: null }] }]
   variants       Json     @default("[]")
 
   orderItems OrderItem[]//relacion con items
 
+  trackStock     Boolean  @default(true)
   isActive       Boolean  @default(true)
   sortOrder      Int      @default(0)
   clicksCount    Int      @default(0)

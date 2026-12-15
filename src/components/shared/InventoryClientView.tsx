@@ -59,7 +59,9 @@ export function InventoryClientView({
     error,
     clearError,
     handleToggleActive,
+    handleToggleTrackStock,
     handleToggleSize,
+    handleUpdateVariantPrice,
     handleUpdatePrices,
     handleImageUpdated,
     executeBulkAction,
@@ -169,7 +171,9 @@ export function InventoryClientView({
               isBusy={busyProductId === product.id}
               onToggleSelect={toggleSelect}
               onToggleActive={handleToggleActive}
+              onToggleTrackStock={handleToggleTrackStock}
               onToggleSize={handleToggleSize}
+              onEditVariantPrice={handleUpdateVariantPrice}
               onSavePrices={handleUpdatePrices}
               onOpenStockModal={setStockTarget}
               onOpenCopyModal={setCopyTarget}

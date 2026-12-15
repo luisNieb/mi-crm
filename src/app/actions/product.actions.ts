@@ -3,9 +3,11 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import type { Prisma } from '@/src/generated/prisma'
 import { prisma } from '@/src/lib/prisma'
 import { ColorVariantSchema, ParsedProductSchema } from '@/src/types/catalog'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
+import { normalizePriceOverride } from '@/src/lib/pricing'
 import { deleteCloudinaryImageByUrl } from '@/src/lib/cloudinary'
 import { getCurrentUser } from '@/src/lib/auth'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
@@ -60,6 +62,7 @@ async function getAuthorizedStore() {
 const CreateProductInputSchema = ParsedProductSchema.extend({
   originalImage: z.string().url(),
   processedImage: z.string().url(),
+  trackStock: z.boolean().optional().default(true),
 })
 
 export type CreateProductActionResult = ActionResult<{ productId: string }>
@@ -74,12 +77,27 @@ export async function createProductAction(
 
   try {
     const store = await getAuthorizedStore()
+    const productTrackStock = data.trackStock ?? true
 
     const normalizedVariants = data.variants.map((variant) => ({
       ...variant,
       sizes: variant.sizes.map((sizeObj) => {
+        const priceOverride = normalizePriceOverride(sizeObj.priceOverride)
+
+        if (!productTrackStock) {
+          return {
+            ...sizeObj,
+            stock: 0,
+            available: true,
+            priceOverride,
+          }
+        }
+
         if (!store.trackStock) {
-          return sizeObj
+          return {
+            ...sizeObj,
+            priceOverride,
+          }
         }
 
         const cleanStock =
@@ -91,6 +109,7 @@ export async function createProductAction(
           ...sizeObj,
           stock: cleanStock,
           available: cleanStock > 0,
+          priceOverride,
         }
       }),
     }))
@@ -106,10 +125,13 @@ export async function createProductAction(
         originalImage: data.originalImage,
         processedImage: data.processedImage,
         variants: normalizedVariants,
+        trackStock: productTrackStock,
       },
     })
 
     revalidatePath('/inventario')
+    revalidatePath('/vender')
+    revalidatePath('/mesas')
     revalidatePath('/dashboard')
     revalidatePath(`/${store.slug}`)
     return { success: true, productId: product.id }
@@ -189,6 +211,139 @@ export async function toggleProductActiveAction(
     revalidatePath('/dashboard')
     revalidatePath(`/${store.slug}`)
     return { success: true }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
+// 3.5. Activar/desactivar control de existencias por producto
+export async function toggleProductTrackStockAction(
+  productId: string
+): Promise<ActionResult<{ trackStock: boolean }>> {
+  try {
+    const store = await getAuthorizedStore()
+
+    const product = await prisma.product.findFirst({
+      where: { id: productId, storeId: store.id },
+      select: { id: true, trackStock: true, variants: true },
+    })
+    if (!product) {
+      return { success: false, error: 'Producto no encontrado.' }
+    }
+
+    const nextTrackStock = !product.trackStock
+    let nextVariants: Prisma.InputJsonValue | undefined
+
+    if (!nextTrackStock) {
+      const normalized = normalizeStoredVariants(product.variants).map(
+        (variant) => ({
+          ...variant,
+          sizes: variant.sizes.map((size) => ({
+            ...size,
+            available: true,
+          })),
+        })
+      )
+      nextVariants = normalized as unknown as Prisma.InputJsonValue
+    }
+
+    await prisma.product.update({
+      where: { id: product.id },
+      data: {
+        trackStock: nextTrackStock,
+        ...(nextVariants ? { variants: nextVariants } : {}),
+      },
+    })
+
+    revalidatePath('/inventario')
+    revalidatePath('/vender')
+    revalidatePath('/mesas')
+    revalidatePath('/dashboard')
+    revalidatePath(`/${store.slug}`)
+    return { success: true, trackStock: nextTrackStock }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
+// 3.75. Editar precio específico opcional de una variante/talla
+const UpdateVariantPriceSchema = z.object({
+  productId: z.string().min(1, 'Producto inválido.'),
+  colorName: z.string().trim().min(1, 'Opción inválida.'),
+  sizeName: z.string().trim().min(1, 'Talla inválida.'),
+  priceOverride: z
+    .number()
+    .finite('El precio no es válido.')
+    .nonnegative('El precio no puede ser negativo.')
+    .nullable()
+    .optional(),
+})
+
+export async function updateProductVariantPriceAction(
+  productId: string,
+  colorName: string,
+  sizeName: string,
+  priceOverride: number | null
+): Promise<ActionResult<{ variants: z.infer<typeof ColorVariantSchema>[] }>> {
+  const parsed = UpdateVariantPriceSchema.safeParse({
+    productId,
+    colorName,
+    sizeName,
+    priceOverride,
+  })
+  if (!parsed.success) return validationFailure(parsed.error)
+
+  try {
+    const store = await getAuthorizedStore()
+
+    const product = await prisma.product.findFirst({
+      where: { id: parsed.data.productId, storeId: store.id },
+      select: { id: true, variants: true },
+    })
+    if (!product) {
+      return { success: false, error: 'Producto no encontrado.' }
+    }
+
+    const normalizedColor = parsed.data.colorName.trim().toLowerCase()
+    const normalizedSize = parsed.data.sizeName.trim().toLowerCase()
+    const nextOverride = normalizePriceOverride(parsed.data.priceOverride)
+    let found = false
+
+    const updatedVariants = normalizeStoredVariants(product.variants).map(
+      (variant) => {
+        if (variant.color.trim().toLowerCase() !== normalizedColor) {
+          return variant
+        }
+        return {
+          ...variant,
+          sizes: variant.sizes.map((sizeObj) => {
+            if (sizeObj.size.trim().toLowerCase() !== normalizedSize) {
+              return sizeObj
+            }
+            found = true
+            return { ...sizeObj, priceOverride: nextOverride }
+          }),
+        }
+      }
+    )
+
+    if (!found) {
+      return { success: false, error: 'Variante no encontrada.' }
+    }
+
+    await prisma.product.update({
+      where: { id: product.id },
+      data: {
+        variants: updatedVariants as unknown as Prisma.InputJsonValue,
+      },
+    })
+
+    revalidatePath('/inventario')
+    revalidatePath('/vender')
+    revalidatePath('/mesas')
+    revalidatePath('/pedidos')
+    revalidatePath(`/${store.slug}`)
+    return { success: true, variants: updatedVariants }
   } catch (error) {
     return failure(error)
   }

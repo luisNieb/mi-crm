@@ -23,6 +23,7 @@ export interface PosProduct {
   retailPrice: number
   wholesalePrice: number
   processedImage: string
+  trackStock: boolean
   variants: ColorVariant[]
 }
 
@@ -47,6 +48,7 @@ interface PosCombo {
   color: string
   size: string
   stock?: number
+  priceOverride?: number | null
 }
 
 function buildLineKey(productId: string, color: string, size: string) {
@@ -55,8 +57,10 @@ function buildLineKey(productId: string, color: string, size: string) {
 
 function isSizeAvailable(
   size: { available: boolean; stock?: number },
-  trackStock: boolean
+  trackStock: boolean,
+  productTrackStock: boolean
 ): boolean {
+  if (!productTrackStock) return true
   if (!size.available) return false
   if (!trackStock) return true
   // Una variante sin cantidad numérica se considera vendible (catálogos
@@ -74,17 +78,22 @@ function getAvailableCombos(
     return [{ color: 'Único', size: 'Única' }]
   }
 
+  const productTracksStock = trackStock && product.trackStock
   const combos: PosCombo[] = []
   for (const variant of product.variants) {
     for (const size of variant.sizes) {
-      if (!isSizeAvailable(size, trackStock)) continue
+      if (!isSizeAvailable(size, trackStock, product.trackStock)) continue
       combos.push({
         color: variant.color,
         size: size.size,
         stock:
-          trackStock && typeof size.stock === 'number'
+          productTracksStock && typeof size.stock === 'number'
             ? Math.max(0, size.stock)
             : undefined,
+        priceOverride:
+          typeof size.priceOverride === 'number' && size.priceOverride > 0
+            ? size.priceOverride
+            : null,
       })
     }
   }
@@ -104,10 +113,13 @@ function QuickVariantSelector({
   onPick: (combo: PosCombo) => void
   onClose: () => void
 }) {
+  const productTracksStock = trackStock && product.trackStock
   const availableColors = useMemo(
     () =>
       product.variants.filter((variant) =>
-        variant.sizes.some((size) => isSizeAvailable(size, trackStock))
+        variant.sizes.some((size) =>
+          isSizeAvailable(size, trackStock, product.trackStock)
+        )
       ),
     [product, trackStock]
   )
@@ -121,8 +133,9 @@ function QuickVariantSelector({
     availableColors[0]
 
   const availableSizes =
-    activeVariant?.sizes.filter((size) => isSizeAvailable(size, trackStock)) ??
-    []
+    activeVariant?.sizes.filter((size) =>
+      isSizeAvailable(size, trackStock, product.trackStock)
+    ) ?? []
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4">
@@ -184,17 +197,28 @@ function QuickVariantSelector({
                       onPick({
                         color: activeVariant?.color ?? '',
                         size: size.size,
-                        stock: trackStock ? stock : undefined,
+                        stock: productTracksStock ? stock : undefined,
+                        priceOverride:
+                          typeof size.priceOverride === 'number' &&
+                          size.priceOverride > 0
+                            ? size.priceOverride
+                            : null,
                       })
                     }
                     className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-bold text-gray-800 hover:border-gray-900 hover:bg-gray-50 cursor-pointer"
                   >
                     {size.size}
-                    {trackStock && typeof stock === 'number' && (
+                    {productTracksStock && typeof stock === 'number' && (
                       <span className="ml-1 text-[10px] font-medium text-gray-400">
                         ({stock})
                       </span>
                     )}
+                    {typeof size.priceOverride === 'number' &&
+                      size.priceOverride > 0 && (
+                        <span className="ml-1 text-[10px] font-bold text-gray-500">
+                          ${size.priceOverride.toLocaleString('es-MX')}
+                        </span>
+                      )}
                   </button>
                 )
               })}
@@ -295,6 +319,7 @@ export function PosClient({
           color: line.color,
           size: line.size,
           quantity: line.quantity,
+          variantPriceOverride: line.variantPriceOverride ?? null,
         })),
         pricingStore
       ),
@@ -340,6 +365,7 @@ export function PosClient({
           quantity: 1,
           retailPrice: product.retailPrice,
           wholesalePrice: product.wholesalePrice,
+          variantPriceOverride: combo.priceOverride ?? null,
           maxStock,
         },
       ]

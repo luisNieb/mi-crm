@@ -20,6 +20,14 @@ export const SizeVariantSchema = z.object({
     .describe(
       'Cantidad de piezas disponibles en existencia si el usuario menciona inventario numérico (ej. "tengo 5 piezas"); omitir si no menciona cantidad.'
     ),
+  priceOverride: z
+    .number()
+    .nonnegative()
+    .nullable()
+    .optional()
+    .describe(
+      'Precio específico opcional para esta talla/variante (ej. Grande $80). Null o 0 usa el precio general del producto.'
+    ),
 })
 
 export const ColorVariantSchema = z.object({

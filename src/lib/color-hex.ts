@@ -148,6 +148,11 @@ export function normalizeStoredVariants(raw: unknown): ColorVariant[] {
               size: typeof size.size === 'string' ? size.size : 'Unitalla',
               available: typeof size.available === 'boolean' ? size.available : true,
               ...(typeof size.stock === 'number' ? { stock: size.stock } : {}),
+              ...(typeof size.priceOverride === 'number' &&
+              Number.isFinite(size.priceOverride) &&
+              size.priceOverride > 0
+                ? { priceOverride: size.priceOverride }
+                : {}),
             }))
         : []
 

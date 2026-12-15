@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { useOrdersSync } from '@/src/hooks/useOrdersSync'
+import { resolveUnitPrice } from '@/src/lib/pricing'
 import {
   addItemsToTableSessionAction,
   cancelTableItemAction,
@@ -247,7 +248,13 @@ export function useTablesBoard(data: TablesBoardData) {
         size: combo.size,
         variantLabel,
         quantity: 1,
-        unitPrice: product.retailPrice,
+        unitPrice: resolveUnitPrice({
+          basePrice: product.retailPrice,
+          wholesalePrice: product.wholesalePrice,
+          quantity: 1,
+          variantPriceOverride: combo.priceOverride ?? null,
+          qualifiesWholesale: false,
+        }).unitPrice,
         notes: '',
         maxStock: combo.stock,
       },

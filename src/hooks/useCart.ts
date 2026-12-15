@@ -17,6 +17,7 @@ export function useCart(storeId: string, storeSlug: string, config: StoreWholesa
   const [hydrated, setHydrated] = useState(false)
 
   // Cargar carrito guardado en el dispositivo del comprador
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
       const saved = localStorage.getItem(storageKey)
@@ -39,6 +40,7 @@ export function useCart(storeId: string, storeSlug: string, config: StoreWholesa
       setHydrated(true)
     }
   }, [storageKey])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Sincronizar cambios en localStorage
   useEffect(() => {
@@ -62,7 +64,7 @@ export function useCart(storeId: string, storeSlug: string, config: StoreWholesa
       if (existingIndex > -1) {
         const updated = [...prev]
         const existing = updated[existingIndex]
-        const limit = newItem.maxStock ?? existing.maxStock
+        const limit = newItem.maxStock
 
         updated[existingIndex] = {
           ...existing,

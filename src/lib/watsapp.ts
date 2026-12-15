@@ -1,4 +1,8 @@
 import { BusinessType, WholesaleRuleType } from '../generated/prisma'
+import {
+  getEffectiveBasePrice,
+  resolveUnitPrice,
+} from '@/src/lib/pricing'
 
 export interface CartItem {
   productId: string
@@ -8,6 +12,8 @@ export interface CartItem {
   quantity: number
   retailPrice: number
   wholesalePrice: number
+  /** Precio específico opcional de la variante/talla elegida. */
+  variantPriceOverride?: number | null
   /** Piezas máximas disponibles de esta talla (solo si la tienda controla existencias). */
   maxStock?: number
 }
@@ -56,7 +62,10 @@ export function evaluateCartWholesale(
 
   const totalPieces = validItems.reduce((sum, item) => sum + item.quantity, 0)
   const retailSubtotal = validItems.reduce(
-    (sum, item) => sum + item.retailPrice * item.quantity,
+    (sum, item) =>
+      sum +
+      getEffectiveBasePrice(item.retailPrice, item.variantPriceOverride) *
+        item.quantity,
     0
   )
 
@@ -107,17 +116,19 @@ export function evaluateCartWholesale(
         ? (piecesByModel[item.productId] || 0) >= Math.max(1, config.wholesaleMinPieces)
         : globalWholesale
 
-    // Solo aplica precio secundario si el producto realmente tiene uno configurado (> 0)
-    const hasWholesalePrice = item.wholesalePrice > 0
-    const isWholesaleItem = qualifiesByRule && hasWholesalePrice
-
-    const appliedUnitPrice = isWholesaleItem ? item.wholesalePrice : item.retailPrice
+    const { unitPrice, isWholesale } = resolveUnitPrice({
+      basePrice: item.retailPrice,
+      wholesalePrice: item.wholesalePrice,
+      quantity: item.quantity,
+      variantPriceOverride: item.variantPriceOverride,
+      qualifiesWholesale: qualifiesByRule,
+    })
 
     return {
       ...item,
-      appliedUnitPrice,
-      isWholesaleItem,
-      subtotal: appliedUnitPrice * item.quantity,
+      appliedUnitPrice: unitPrice,
+      isWholesaleItem: isWholesale,
+      subtotal: unitPrice * item.quantity,
     }
   })
 

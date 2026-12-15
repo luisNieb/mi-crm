@@ -3,6 +3,7 @@
 import { getCurrentUser } from '@/src/lib/auth'
 import { ColorVariant } from '@/src/types/catalog'
 import { ensureHex } from '@/src/lib/color-hex'
+import { normalizePriceOverride } from '@/src/lib/pricing'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { assertStoreOperational } from '../subsbriptions/subscription'
@@ -22,6 +23,7 @@ const UpdateProductStockSchema = z.object({
           size: z.string(),
           available: z.boolean(),
           stock: z.number().int().min(0).optional(),
+          priceOverride: z.number().nonnegative().nullable().optional(),
         })
       ),
     })
@@ -50,7 +52,17 @@ export async function updateProductVariantsStockAction(input: {
       return { error: 'Datos de existencias inválidos.' }
     }
 
-    // Sincronizar disponibilidad automática cuando trackStock está activo
+    const product = await prisma.product.findFirst({
+      where: { id: parsed.data.productId, storeId: store.id },
+      select: { id: true, trackStock: true },
+    })
+    if (!product) {
+      return { error: 'Producto no encontrado.' }
+    }
+
+    const effectiveTrackStock = store.trackStock && product.trackStock
+
+    // Sincronizar disponibilidad automática solo si ambos niveles controlan stock
     const normalizedVariants: ColorVariant[] = parsed.data.variants.map((v) => ({
       ...v,
       hex: ensureHex(v.hex, v.color),
@@ -59,7 +71,12 @@ export async function updateProductVariantsStockAction(input: {
         return {
           ...s,
           stock: cleanStock,
-          available: store.trackStock ? cleanStock > 0 : s.available,
+          available: effectiveTrackStock
+            ? cleanStock > 0
+            : product.trackStock
+              ? s.available
+              : true,
+          priceOverride: normalizePriceOverride(s.priceOverride),
         }
       }),
     }))
@@ -79,6 +96,8 @@ export async function updateProductVariantsStockAction(input: {
     }
 
     revalidatePath('/inventario')
+    revalidatePath('/vender')
+    revalidatePath('/mesas')
     revalidatePath(`/${store.slug}`)
     return { success: true }
   } catch (err) {

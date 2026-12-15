@@ -45,6 +45,7 @@ export default async function VenderPage() {
         retailPrice: true,
         wholesalePrice: true,
         processedImage: true,
+        trackStock: true,
         variants: true,
       },
     }),
@@ -60,6 +61,7 @@ export default async function VenderPage() {
     retailPrice: Number(product.retailPrice),
     wholesalePrice: Number(product.wholesalePrice),
     processedImage: product.processedImage,
+    trackStock: product.trackStock,
     variants: normalizeStoredVariants(product.variants),
   }))
 

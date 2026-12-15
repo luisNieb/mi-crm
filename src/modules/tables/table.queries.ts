@@ -158,6 +158,7 @@ export async function getTablesBoardData(
         retailPrice: true,
         wholesalePrice: true,
         processedImage: true,
+        trackStock: true,
         variants: true,
       },
     }),
@@ -254,6 +255,7 @@ export async function getTablesBoardData(
       retailPrice: Number(product.retailPrice),
       wholesalePrice: Number(product.wholesalePrice),
       processedImage: product.processedImage,
+      trackStock: product.trackStock,
       variants: normalizeStoredVariants(product.variants),
     })),
     tables: tables.map((table) => {

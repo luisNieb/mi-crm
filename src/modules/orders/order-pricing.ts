@@ -1,5 +1,12 @@
 import type { BusinessType, WholesaleRuleType } from '@/src/generated/prisma'
 import type { ColorVariant } from '@/src/types/catalog'
+import {
+  getEffectiveBasePrice,
+  getVariantPriceOverride,
+  resolveUnitPrice,
+} from '@/src/lib/pricing'
+
+export { resolveUnitPrice }
 
 /**
  * Lógica pura de precios y disponibilidad para pedidos.
@@ -51,6 +58,8 @@ export interface OrderPricingProduct {
   variants: ColorVariant[]
   /** Si es `false`, el producto ya no puede venderse. */
   isActive?: boolean
+  /** Control de existencias individual del producto. */
+  trackStock?: boolean
 }
 
 export interface OrderPricingLine {
@@ -58,6 +67,8 @@ export interface OrderPricingLine {
   color: string
   size: string
   quantity: number
+  /** Precio específico de la variante/talla elegida (si ya se conoce). */
+  variantPriceOverride?: number | null
 }
 
 export interface EvaluatedOrderItem {
@@ -152,32 +163,6 @@ function getMinQty(config: OrderPricingStoreConfig): number {
   return Math.max(1, toPositiveInteger(candidate) || 1)
 }
 
-/**
- * Resuelve el precio unitario de una partida.
- * El precio secundario solo se aplica si existe (> 0) y la regla de volumen
- * se desbloqueó para esa partida.
- */
-export function resolveUnitPrice(params: {
-  retailPrice: number
-  wholesalePrice: number
-  qualifiesWholesale: boolean
-}): {
-  unitPrice: number
-  isWholesale: boolean
-  savingsPerUnit: number
-} {
-  const normalizedRetail = Math.max(0, params.retailPrice)
-  const hasWholesalePrice = params.wholesalePrice > 0
-  const isWholesale = params.qualifiesWholesale && hasWholesalePrice
-  const unitPrice = isWholesale ? params.wholesalePrice : normalizedRetail
-
-  return {
-    unitPrice: roundCurrency(unitPrice),
-    isWholesale,
-    savingsPerUnit: roundCurrency(Math.max(0, normalizedRetail - unitPrice)),
-  }
-}
-
 /** Calcula el subtotal de una partida con redondeo monetario. */
 export function calculateSubtotal(
   unitPrice: number,
@@ -198,13 +183,29 @@ export function calculateOrderPricing(
   config: OrderPricingStoreConfig
 ): OrderPricingResult {
   const lines = rawLines
-    .map((line) => ({ ...line, quantity: toPositiveInteger(line.quantity) }))
+    .map((line) => ({
+      ...line,
+      quantity: toPositiveInteger(line.quantity),
+      variantPriceOverride:
+        line.variantPriceOverride ??
+        getVariantPriceOverride(
+          line.product.variants,
+          line.color,
+          line.size
+        ),
+    }))
     .filter((line) => line.quantity > 0)
 
   const totalPieces = lines.reduce((sum, line) => sum + line.quantity, 0)
   const retailSubtotal = roundCurrency(
     lines.reduce(
-      (sum, line) => sum + Math.max(0, line.product.retailPrice) * line.quantity,
+      (sum, line) =>
+        sum +
+        getEffectiveBasePrice(
+          line.product.retailPrice,
+          line.variantPriceOverride
+        ) *
+          line.quantity,
       0
     )
   )
@@ -235,8 +236,10 @@ export function calculateOrderPricing(
         : globalWholesale
 
     const { unitPrice, isWholesale, savingsPerUnit } = resolveUnitPrice({
-      retailPrice: line.product.retailPrice,
+      basePrice: line.product.retailPrice,
       wholesalePrice: line.product.wholesalePrice,
+      quantity: line.quantity,
+      variantPriceOverride: line.variantPriceOverride,
       qualifiesWholesale,
     })
 
@@ -380,7 +383,7 @@ export function validateOrderStock(
       continue
     }
 
-    if (!config.trackStock) continue
+    if (!config.trackStock || product.trackStock === false) continue
 
     const variantStock = getAvailableVariantStock(
       product,

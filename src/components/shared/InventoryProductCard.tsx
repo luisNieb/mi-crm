@@ -30,7 +30,14 @@ interface InventoryProductCardProps {
   onOpenImageModal?: (product: InventoryProduct) => void
   onToggleSelect: (id: string) => void
   onToggleActive: (id: string, next: boolean) => void
+  onToggleTrackStock?: (id: string) => void
   onToggleSize: (id: string, color: string, size: string) => void
+  onEditVariantPrice?: (
+    id: string,
+    color: string,
+    size: string,
+    priceOverride: number | null
+  ) => void
   onSavePrices: (id: string, retail: number, wholesale: number) => void
   onOpenStockModal?: (product: InventoryProduct) => void
 }
@@ -45,7 +52,9 @@ export function InventoryProductCard({
   onOpenImageModal,
   onToggleSelect,
   onToggleActive,
+  onToggleTrackStock,
   onToggleSize,
+  onEditVariantPrice,
   onSavePrices,
   onOpenStockModal,
 }: InventoryProductCardProps) {
@@ -59,13 +68,42 @@ export function InventoryProductCard({
     String(product.wholesalePrice)
   )
 
-  const totalStock = trackStock ? getTotalProductStock(product.variants) : null
+  const productTracksStock = trackStock && product.trackStock
+  const totalStock = productTracksStock
+    ? getTotalProductStock(product.variants)
+    : null
 
   const handleSave = () => {
     const r = Math.max(0, Number(retailInput) || 0)
     const w = Math.max(0, Number(wholesaleInput) || 0)
     onSavePrices(product.id, r, w)
     setIsEditingPrice(false)
+  }
+
+  const handleEditVariantPrice = (
+    colorName: string,
+    sizeName: string,
+    currentOverride: number | null
+  ) => {
+    if (!onEditVariantPrice) return
+    const current =
+      currentOverride !== null && currentOverride > 0
+        ? String(currentOverride)
+        : String(product.retailPrice)
+    const raw = window.prompt(
+      `Precio para ${colorName} · ${sizeName} (vacío o 0 usa el precio general):`,
+      current
+    )
+    if (raw === null) return
+    const trimmed = raw.trim().replace(',', '.')
+    const value = trimmed === '' ? 0 : Number(trimmed)
+    if (!Number.isFinite(value) || value < 0) return
+    onEditVariantPrice(
+      product.id,
+      colorName,
+      sizeName,
+      value > 0 ? value : null
+    )
   }
 
   return (
@@ -134,21 +172,47 @@ export function InventoryProductCard({
               </span>
             )}
 
-            {/* Botón de Stock rápido cuando trackStock está activo */}
-            {trackStock && onOpenStockModal && (
+            {!product.trackStock ? (
               <button
                 type="button"
-                disabled={isBusy}
-                onClick={() => onOpenStockModal(product)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${totalStock === 0
-                    ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-                    : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
-                  }`}
+                disabled={isBusy || !onToggleTrackStock}
+                onClick={() => onToggleTrackStock?.(product.id)}
+                title="Activar control de existencias para este producto"
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
               >
-                <span>📦 Stock: {totalStock}</span>
-                <span className="text-[10px] opacity-75">✎</span>
+                <span>∞ Preparado / Sin stock</span>
+                <span className="text-[10px] font-semibold opacity-80">
+                  Activar
+                </span>
               </button>
-            )}
+            ) : trackStock && onOpenStockModal ? (
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onOpenStockModal(product)}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${totalStock === 0
+                      ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                      : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                    }`}
+                >
+                  <span>📦 Stock: {totalStock}</span>
+                  <span className="text-[10px] opacity-75">✎</span>
+                </button>
+                {onToggleTrackStock && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => onToggleTrackStock(product.id)}
+                    title="Desactivar control de stock (platillos o bebidas preparadas)"
+                    aria-label={`Desactivar control de stock de ${product.name}`}
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-gray-200 bg-white text-[11px] font-bold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    ∞
+                  </button>
+                )}
+              </div>
+            ) : null}
 
             {onOpenCopyModal && (
             <button
@@ -231,39 +295,75 @@ export function InventoryProductCard({
           {product.variants.map((variant) =>
             variant.sizes.map((s) => {
               const stockCount = typeof s.stock === 'number' ? s.stock : 0
-              const stockLabel = trackStock ? ` (${stockCount})` : ''
+              const stockLabel = productTracksStock ? ` (${stockCount})` : ''
+              const priceOverride =
+                typeof s.priceOverride === 'number' && s.priceOverride > 0
+                  ? s.priceOverride
+                  : null
+              const priceLabel =
+                priceOverride !== null
+                  ? ` ($${priceOverride.toLocaleString('es-MX')})`
+                  : ''
+              const isAvailable = product.trackStock ? s.available : true
 
               return (
-                <button
+                <span
                   key={`${variant.color}-${s.size}`}
-                  type="button"
-                  onClick={() => {
-                    if (trackStock && onOpenStockModal) {
-                      onOpenStockModal(product)
-                    } else {
-                      onToggleSize(product.id, variant.color, s.size)
-                    }
-                  }}
-                  title={
-                    trackStock
-                      ? `${variant.color} · ${s.size} · ${stockCount} pzas`
-                      : `${variant.color} · ${s.size}`
-                  }
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                    s.available
-                      ? 'border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      : 'border-slate-200 bg-white text-slate-400 line-through'
-                  }`}
+                  className="inline-flex items-center gap-1"
                 >
-                  <span className="font-semibold">{variant.color}</span>
-                  <span aria-hidden className="text-slate-400">
-                    ·
-                  </span>
-                  <span>
-                    {s.size}
-                    {stockLabel}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={!product.trackStock}
+                    onClick={() => {
+                      if (!product.trackStock) return
+                      if (productTracksStock && onOpenStockModal) {
+                        onOpenStockModal(product)
+                      } else {
+                        onToggleSize(product.id, variant.color, s.size)
+                      }
+                    }}
+                    title={
+                      productTracksStock
+                        ? `${variant.color} · ${s.size} · ${stockCount} pzas`
+                        : `${variant.color} · ${s.size}`
+                    }
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+                      product.trackStock ? 'cursor-pointer' : 'cursor-default'
+                    } ${
+                      isAvailable
+                        ? 'border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        : 'border-slate-200 bg-white text-slate-400 line-through'
+                    }`}
+                  >
+                    <span className="font-semibold">{variant.color}</span>
+                    <span aria-hidden className="text-slate-400">
+                      ·
+                    </span>
+                    <span>
+                      {s.size}
+                      {priceLabel}
+                      {stockLabel}
+                    </span>
+                  </button>
+                  {onEditVariantPrice && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        handleEditVariantPrice(
+                          variant.color,
+                          s.size,
+                          priceOverride
+                        )
+                      }
+                      title={`Editar precio de ${variant.color} · ${s.size}`}
+                      aria-label={`Editar precio de ${variant.color} · ${s.size}`}
+                      className="inline-flex h-6 items-center justify-center rounded-md border border-gray-200 bg-white px-1.5 text-[10px] font-bold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                      $
+                    </button>
+                  )}
+                </span>
               )
             })
           )}

@@ -70,11 +70,12 @@ function QuickTableVariantSelector({
   onPick: (combo: TableProductCombo) => void
   onClose: () => void
 }) {
+  const productTracksStock = trackStock && product.trackStock
   const availableColors = useMemo(
     () =>
       product.variants.filter((variant) =>
         variant.sizes.some((size) =>
-          isTableSizeAvailable(size, trackStock)
+          isTableSizeAvailable(size, trackStock, product.trackStock)
         )
       ),
     [product, trackStock]
@@ -90,7 +91,7 @@ function QuickTableVariantSelector({
 
   const availableSizes =
     activeVariant?.sizes.filter((size) =>
-      isTableSizeAvailable(size, trackStock)
+      isTableSizeAvailable(size, trackStock, product.trackStock)
     ) ?? []
 
   return (
@@ -154,19 +155,30 @@ function QuickTableVariantSelector({
                         color: activeVariant?.color ?? '',
                         size: size.size,
                         stock:
-                          trackStock && typeof stock === 'number'
+                          productTracksStock && typeof stock === 'number'
                             ? Math.max(0, stock)
                             : undefined,
+                        priceOverride:
+                          typeof size.priceOverride === 'number' &&
+                          size.priceOverride > 0
+                            ? size.priceOverride
+                            : null,
                       })
                     }
                     className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-bold text-gray-800 hover:border-gray-900 hover:bg-gray-50 cursor-pointer"
                   >
                     {size.size}
-                    {trackStock && typeof stock === 'number' && (
+                    {productTracksStock && typeof stock === 'number' && (
                       <span className="ml-1 text-[10px] font-medium text-gray-400">
                         ({stock})
                       </span>
                     )}
+                    {typeof size.priceOverride === 'number' &&
+                      size.priceOverride > 0 && (
+                        <span className="ml-1 text-[10px] font-bold text-gray-500">
+                          ${size.priceOverride.toLocaleString('es-MX')}
+                        </span>
+                      )}
                   </button>
                 )
               })}

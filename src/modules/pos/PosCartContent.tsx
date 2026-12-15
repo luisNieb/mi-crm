@@ -15,6 +15,7 @@ export interface PosCartLine {
   quantity: number
   retailPrice: number
   wholesalePrice: number
+  variantPriceOverride?: number | null
   maxStock?: number
 }
 

@@ -3,7 +3,14 @@
 import { useEffect, useMemo, useState, useTransition } from 'react'
 
 import { ColorVariant } from '@/src/types/catalog'
-import { bulkUpdateProductsAction, toggleProductActiveAction, toggleVariantSizeAction, updateProductPricesAction } from '../app/actions/product.actions'
+import {
+  bulkUpdateProductsAction,
+  toggleProductActiveAction,
+  toggleProductTrackStockAction,
+  toggleVariantSizeAction,
+  updateProductPricesAction,
+  updateProductVariantPriceAction,
+} from '../app/actions/product.actions'
 
 const NETWORK_ERROR =
   'No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.'
@@ -16,6 +23,7 @@ export interface InventoryProduct {
   wholesalePrice: number
   processedImage: string
   isActive: boolean
+  trackStock: boolean
   variants: ColorVariant[]
 }
 
@@ -95,6 +103,108 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
       }
     } catch {
       // Revertir en caso de fallo de red
+      setProducts(previousProducts)
+      setError(NETWORK_ERROR)
+    } finally {
+      setBusyProductId(null)
+    }
+  }
+
+  // 1.5. Toggle optimista de control de existencias por producto
+  const handleToggleTrackStock = async (productId: string) => {
+    const target = products.find((product) => product.id === productId)
+    if (!target) return
+    const previousProducts = products
+    const nextTrackStock = !target.trackStock
+
+    setError(null)
+    setProducts((prev) =>
+      prev.map((product) =>
+        product.id === productId
+          ? { ...product, trackStock: nextTrackStock }
+          : product
+      )
+    )
+    setBusyProductId(productId)
+
+    try {
+      const result = await toggleProductTrackStockAction(productId)
+      if (!result.success) {
+        setProducts(previousProducts)
+        setError(result.error)
+        return
+      }
+      setProducts((prev) =>
+        prev.map((product) =>
+          product.id === productId
+            ? { ...product, trackStock: result.trackStock }
+            : product
+        )
+      )
+    } catch {
+      setProducts(previousProducts)
+      setError(NETWORK_ERROR)
+    } finally {
+      setBusyProductId(null)
+    }
+  }
+
+  // 1.75. Edición rápida de precio específico por variante/talla
+  const handleUpdateVariantPrice = async (
+    productId: string,
+    colorName: string,
+    sizeName: string,
+    priceOverride: number | null
+  ) => {
+    const previousProducts = products
+    const normalizedOverride =
+      priceOverride !== null && priceOverride > 0 ? priceOverride : null
+    const normalizedColor = colorName.trim().toLowerCase()
+    const normalizedSize = sizeName.trim().toLowerCase()
+
+    setError(null)
+    setProducts((prev) =>
+      prev.map((product) => {
+        if (product.id !== productId) return product
+        return {
+          ...product,
+          variants: product.variants.map((variant) =>
+            variant.color.trim().toLowerCase() !== normalizedColor
+              ? variant
+              : {
+                  ...variant,
+                  sizes: variant.sizes.map((sizeObj) =>
+                    sizeObj.size.trim().toLowerCase() !== normalizedSize
+                      ? sizeObj
+                      : { ...sizeObj, priceOverride: normalizedOverride }
+                  ),
+                }
+          ),
+        }
+      })
+    )
+    setBusyProductId(productId)
+
+    try {
+      const result = await updateProductVariantPriceAction(
+        productId,
+        colorName,
+        sizeName,
+        normalizedOverride
+      )
+      if (!result.success) {
+        setProducts(previousProducts)
+        setError(result.error)
+        return
+      }
+      setProducts((prev) =>
+        prev.map((product) =>
+          product.id === productId
+            ? { ...product, variants: result.variants }
+            : product
+        )
+      )
+    } catch {
       setProducts(previousProducts)
       setError(NETWORK_ERROR)
     } finally {
@@ -266,7 +376,9 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     error,
     clearError,
     handleToggleActive,
+    handleToggleTrackStock,
     handleToggleSize,
+    handleUpdateVariantPrice,
     handleUpdatePrices,
     handleImageUpdated,
     executeBulkAction,

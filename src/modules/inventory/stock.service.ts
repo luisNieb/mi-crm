@@ -80,10 +80,12 @@ export async function applyStockDeltaInTx(
   for (const [productId, productItems] of byProduct.entries()) {
     const product = await tx.product.findUnique({
       where: { id: productId },
-      select: { id: true, name: true, variants: true },
+      select: { id: true, name: true, variants: true, trackStock: true },
     })
 
     if (!product || !Array.isArray(product.variants)) continue
+    // Los productos preparados sin control de stock no descuentan ni reintegran.
+    if (!product.trackStock) continue
 
     const variants = structuredClone(
       product.variants as unknown as ColorVariant[]

@@ -91,7 +91,7 @@ export async function getStoreSalesSnapshot(
     }),
     store.trackStock
       ? prisma.product.findMany({
-          where: { storeId, isActive: true },
+          where: { storeId, isActive: true, trackStock: true },
           select: { name: true, variants: true },
         })
       : Promise.resolve([]),

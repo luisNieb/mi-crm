@@ -96,8 +96,12 @@ export function NuevoProductoClient({
           storeInfo={storeInfo}
           onChange={creation.setDraft}
           onBack={() => creation.setStep('CAPTURE')}
-          onPublish={(finalDraft) =>
-            creation.publishProduct(finalDraft, () => voice.resetAudio())
+          onPublish={(finalDraft, productTrackStock) =>
+            creation.publishProduct(
+              finalDraft,
+              () => voice.resetAudio(),
+              productTrackStock
+            )
           }
         />
       )}

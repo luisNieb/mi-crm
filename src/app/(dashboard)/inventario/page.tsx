@@ -43,6 +43,7 @@ export default async function InventarioPage() {
         wholesalePrice: true,
         processedImage: true,
         isActive: true,
+        trackStock: true,
         variants: true,
       },
     }),
@@ -56,6 +57,7 @@ export default async function InventarioPage() {
     wholesalePrice: Number(p.wholesalePrice),
     processedImage: p.processedImage,
     isActive: p.isActive,
+    trackStock: p.trackStock,
     variants: normalizeStoredVariants(p.variants),
   }))
 

@@ -57,6 +57,7 @@ function toPricingProducts(
     wholesalePrice: unknown
     variants: unknown
     isActive: boolean
+    trackStock?: boolean
   }>
 ): OrderPricingProduct[] {
   return products.map((product) => ({
@@ -66,6 +67,7 @@ function toPricingProducts(
     wholesalePrice: Number(product.wholesalePrice),
     variants: normalizeStoredVariants(product.variants),
     isActive: product.isActive,
+    trackStock: product.trackStock !== false,
   }))
 }
 
@@ -158,6 +160,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
               wholesalePrice: true,
               variants: true,
               isActive: true,
+              trackStock: true,
             },
           })
         : []
@@ -398,6 +401,7 @@ export async function createManualOrderAction(
           wholesalePrice: true,
           variants: true,
           isActive: true,
+          trackStock: true,
         },
       })
 

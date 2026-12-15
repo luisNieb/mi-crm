@@ -63,6 +63,7 @@ export interface TableProduct {
   retailPrice: number
   wholesalePrice: number
   processedImage: string
+  trackStock: boolean
   variants: ColorVariant[]
 }
 

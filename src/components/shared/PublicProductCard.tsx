@@ -6,6 +6,7 @@ import { Search } from 'lucide-react'
 import { Chip } from '@/src/components/ui/Chip'
 import { Button } from '@/src/components/ui/Button'
 import { ColorVariant } from '@/src/types/catalog'
+import { getEffectiveBasePrice } from '@/src/lib/pricing'
 
 export interface PublicProduct {
   id: string
@@ -16,6 +17,7 @@ export interface PublicProduct {
   wholesalePrice: number
   processedImage: string
   originalImage?: string
+  trackStock: boolean
   variants: ColorVariant[]
 }
 
@@ -26,6 +28,7 @@ export interface PublicAddToCartItem {
   size: string
   retailPrice: number
   wholesalePrice: number
+  variantPriceOverride?: number | null
   maxStock?: number
 }
 
@@ -57,11 +60,17 @@ export function PublicProductCard({
   onAddToCart,
   onOpenDetail,
 }: PublicProductCardProps) {
-  // Una talla se puede comprar si está disponible y, con control de
-  // existencias activo, aún tiene piezas (o no reporta stock).
-  const isSizePurchasable = (size: { available: boolean; stock?: number }) =>
-    size.available &&
-    (!trackStock || typeof size.stock !== 'number' || size.stock > 0)
+  const productTracksStock = trackStock && product.trackStock
+
+  // Un producto preparado sin control de stock nunca se marca agotado.
+  // Con control activo, una talla requiere available y piezas (o no reportar stock).
+  const isSizePurchasable = (size: { available: boolean; stock?: number }) => {
+    if (!product.trackStock) return true
+    if (!size.available) return false
+    if (!trackStock) return true
+    if (typeof size.stock !== 'number') return true
+    return size.stock > 0
+  }
 
   const firstAvailableVariant =
     product.variants.find((v) => v.sizes.some(isSizePurchasable)) ||
@@ -78,6 +87,28 @@ export function PublicProductCard({
   const [justAdded, setJustAdded] = useState(false)
 
   const selectedSizeObj = activeVariant?.sizes.find((s) => s.size === selectedSize)
+  const variantPrices = product.variants.flatMap((variant) =>
+    variant.sizes.map((sizeObj) =>
+      getEffectiveBasePrice(product.retailPrice, sizeObj.priceOverride)
+    )
+  )
+  const hasVariantPriceRange =
+    variantPrices.length > 0 &&
+    new Set(variantPrices.map((price) => price.toFixed(2))).size > 1
+  const minVariantPrice =
+    variantPrices.length > 0
+      ? Math.min(...variantPrices)
+      : product.retailPrice
+  const selectedPriceOverride =
+    selectedSizeObj &&
+    typeof selectedSizeObj.priceOverride === 'number' &&
+    selectedSizeObj.priceOverride > 0
+      ? selectedSizeObj.priceOverride
+      : null
+  const selectedUnitPrice = getEffectiveBasePrice(
+    product.retailPrice,
+    selectedPriceOverride
+  )
 
   const handleSelectColor = (color: string) => {
     setSelectedColor(color)
@@ -104,7 +135,7 @@ export function PublicProductCard({
     const sizeToUse = selectedSize || 'Única'
 
     const maxStock =
-      trackStock &&
+      productTracksStock &&
       selectedSizeObj &&
       typeof selectedSizeObj.stock === 'number'
         ? selectedSizeObj.stock
@@ -117,6 +148,7 @@ export function PublicProductCard({
       size: sizeToUse,
       retailPrice: product.retailPrice,
       wholesalePrice: product.wholesalePrice,
+      variantPriceOverride: selectedPriceOverride,
       maxStock,
     })
 
@@ -175,8 +207,13 @@ export function PublicProductCard({
               <span className="block text-[9px] uppercase tracking-wide text-gray-400 sm:text-[10px]">
                 {retailPriceLabel}
               </span>
+              {hasVariantPriceRange && (
+                <span className="block text-[9px] font-semibold text-emerald-600 sm:text-[10px]">
+                  Desde ${minVariantPrice.toLocaleString('es-MX')}
+                </span>
+              )}
               <span className="text-sm font-bold text-gray-900 sm:text-base">
-                ${product.retailPrice.toLocaleString('es-MX')}
+                ${selectedUnitPrice.toLocaleString('es-MX')}
               </span>
             </div>
 
@@ -226,13 +263,15 @@ export function PublicProductCard({
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {activeVariant.sizes.map((s) => {
                     const isSoldOut =
-                      trackStock &&
+                      productTracksStock &&
                       typeof s.stock === 'number' &&
                       s.stock <= 0
-                    const isUnavailable = !s.available || isSoldOut
+                    const isUnavailable = product.trackStock
+                      ? !s.available || isSoldOut
+                      : false
                     const isLowStock =
                       !isUnavailable &&
-                      trackStock &&
+                      productTracksStock &&
                       typeof s.stock === 'number' &&
                       s.stock > 0 &&
                       s.stock <= 3
