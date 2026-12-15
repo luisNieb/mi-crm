@@ -39,7 +39,7 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
 
   const orderInclude = {
     items: true,
-    customer: { select: { totalOrders: true, totalSpent: true } },
+    customer: { select: { ordersCount: true, totalSpent: true } },
   } as const
 
   const [store, kpiOrders, activeOrders, daySales, products, preparingSummary] =
@@ -179,7 +179,7 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
     updatedAt: o.updatedAt.toISOString(),
     customerStats: o.customer
       ? {
-          totalOrders: o.customer.totalOrders,
+          totalOrders: o.customer.ordersCount,
           totalSpent: Number(o.customer.totalSpent),
         }
       : null,

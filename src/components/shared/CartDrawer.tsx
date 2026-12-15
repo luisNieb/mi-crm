@@ -1,9 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { Button } from '@/src/components/ui/Button'
 import { createPendingOrderAction } from '@/src/modules/orders/order.actions'
+import {
+  useCheckoutCustomerLookup,
+  type CheckoutCustomerMatch,
+} from '@/src/modules/loyalty/useCheckoutCustomerLookup'
+import {
+  normalizePhone,
+  splitDeliveryAddressForCheckout,
+} from '@/src/modules/loyalty/loyalty.phone'
 import {
   DeliveryDetailsSchema,
   formatDeliveryStreet,
@@ -31,6 +39,7 @@ function isDeliveryFieldKey(value: string): value is DeliveryFieldKey {
 
 interface CartDrawerProps {
   storeId: string
+  storeSlug: string
   wholesaleConfig: StoreWholesaleConfig
   summary: CartSummary
   finalTotal: number
@@ -79,6 +88,7 @@ interface CartDrawerProps {
 
 export function CartDrawer({
   storeId,
+  storeSlug,
   wholesaleConfig,
   summary,
   finalTotal,
@@ -125,6 +135,44 @@ export function CartDrawer({
   const [orderError, setOrderError] = useState<string | null>(null)
   const [deliveryFieldErrors, setDeliveryFieldErrors] =
     useState<DeliveryFieldErrors>({})
+
+  const applyMatchedCustomer = useCallback(
+    (customer: CheckoutCustomerMatch) => {
+      setCustomerName(customer.name)
+      if (!hasDelivery) return
+
+      onDeliveryRecipientChange(customer.name)
+      onDeliveryPhoneChange(normalizePhone(customer.phone))
+
+      if (customer.deliveryAddress) {
+        const parsed = splitDeliveryAddressForCheckout(
+          customer.deliveryAddress
+        )
+        onStreetNameChange(parsed.streetName)
+        onExteriorNumberChange(parsed.exteriorNumber)
+        if (parsed.deliveryCity) {
+          onDeliveryCityChange(parsed.deliveryCity)
+        }
+      }
+
+      onDeliveryReferencesChange(customer.deliveryReferences ?? '')
+      setDeliveryFieldErrors({})
+    },
+    [
+      hasDelivery,
+      onDeliveryRecipientChange,
+      onDeliveryPhoneChange,
+      onStreetNameChange,
+      onExteriorNumberChange,
+      onDeliveryCityChange,
+      onDeliveryReferencesChange,
+    ]
+  )
+
+  const { matchedCustomer, isLookingUp, lookup } = useCheckoutCustomerLookup({
+    storeSlug,
+    onMatch: applyMatchedCustomer,
+  })
 
   const clearDeliveryFieldError = (field: DeliveryFieldKey) => {
     setDeliveryFieldErrors((previous) => {
@@ -218,6 +266,7 @@ export function CartDrawer({
       //    En alimentos nace "Por preparar"; en retail queda "Por confirmar".
       const res = await createPendingOrderAction({
         storeId,
+        customerId: matchedCustomer?.id ?? undefined,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim() || undefined,
         isWholesale,
@@ -822,10 +871,20 @@ export function CartDrawer({
                     type="tel"
                     placeholder="Tu WhatsApp (opcional)"
                     value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    onChange={(e) => {
+                      setCustomerPhone(e.target.value)
+                      lookup(e.target.value)
+                    }}
                     className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400"
                   />
                 </div>
+                {(isLookingUp || matchedCustomer) && (
+                  <p className="text-[11px] font-semibold text-emerald-700">
+                    {isLookingUp
+                      ? 'Buscando cliente registrado...'
+                      : `✓ ${matchedCustomer?.name}: datos cargados desde tu tarjeta.`}
+                  </p>
+                )}
                 {orderError && (
                   <p className="text-[11px] font-medium text-red-600">
                     {orderError}

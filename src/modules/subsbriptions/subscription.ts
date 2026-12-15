@@ -73,6 +73,11 @@ export async function assertStoreOperational(storeId: string) {
       option2Label: true,
       retailPriceLabel: true,
       wholesalePriceLabel: true,
+      loyaltyEnabled: true,
+      loyaltyType: true,
+      loyaltyTarget: true,
+      loyaltyRewardDescription: true,
+      loyaltyRewardDiscount: true,
     },
   })
 

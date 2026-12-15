@@ -102,6 +102,12 @@ enum StoreRole {
   STAFF
 }
 
+enum LoyaltyTransactionType {
+  EARN
+  REDEEM
+  ADJUST
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -175,14 +181,23 @@ model Store {
   hasDelivery        Boolean            @default(false)
   deliveryFee        Float              @default(0)
   hasTables          Boolean            @default(false)
+
+  // Programa de lealtad y tarjeta digital
+  loyaltyEnabled           Boolean  @default(false)
+  loyaltyType              String   @default("STAMPS") // "STAMPS" | "POINTS"
+  loyaltyTarget            Int      @default(5)
+  loyaltyRewardDescription String?
+  loyaltyRewardDiscount    Float    @default(0)
+
   ownerId            String             @unique
   owner              User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   products           Product[]
 
 
-  orders             Order[]
-  customers          Customer[]
-  pushSubscriptions  PushSubscription[]
+  orders              Order[]
+  customers           Customer[]
+  loyaltyTransactions LoyaltyTransaction[]
+  pushSubscriptions   PushSubscription[]
   cashShifts         CashShift[]
   coupons            Coupon[]
   members            StoreMember[]
@@ -197,19 +212,40 @@ model Store {
 }
 
 model Customer {
-  id           String    @id @default(cuid())
-  storeId      String
-  store        Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  name         String
-  phone        String?
-  totalOrders  Int       @default(0)
-  totalSpent   Decimal   @default(0) @db.Decimal(10, 2)
-  lastOrderAt  DateTime?
-  orders       Order[]
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id                 String                @id @default(cuid())
+  storeId            String
+  store              Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  phone              String                // normalizado a 10 dígitos
+  name               String
+  deliveryAddress    String?
+  deliveryReferences String?
+  stampsCount        Int                   @default(0)
+  pointsBalance      Int                   @default(0)
+  totalSpent         Float                 @default(0)
+  ordersCount        Int                   @default(0)
+  lastVisitAt        DateTime?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  orders             Order[]
+  loyaltyTransactions LoyaltyTransaction[]
 
+  @@unique([storeId, phone])
   @@index([storeId, name])
+}
+
+model LoyaltyTransaction {
+  id         String                  @id @default(cuid())
+  storeId    String
+  store      Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer                @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orderId    String?
+  type       LoyaltyTransactionType
+  delta      Int
+  notes      String?
+  createdAt  DateTime                @default(now())
+
+  @@index([customerId, createdAt])
 }
 
 model Order {

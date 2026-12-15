@@ -1,0 +1,47 @@
+export type LoyaltyType = 'STAMPS' | 'POINTS'
+
+export interface LoyaltySettings {
+  loyaltyEnabled: boolean
+  loyaltyType: LoyaltyType
+  loyaltyTarget: number
+  loyaltyRewardDescription: string
+  loyaltyRewardDiscount: number
+}
+
+export interface CustomerSnapshot {
+  id: string
+  name: string
+  phone: string
+  deliveryAddress: string | null
+  deliveryReferences: string | null
+  stampsCount: number
+  pointsBalance: number
+  totalSpent: number
+  ordersCount: number
+  lastVisitAt: string | null
+  createdAt: string
+}
+
+export interface LoyaltyProgress {
+  type: LoyaltyType
+  current: number
+  target: number
+  remaining: number
+  isRewardReady: boolean
+  /** Porcentaje entre 0 y 1 para barras de progreso. */
+  ratio: number
+}
+
+export interface LoyaltySettingsActionResult {
+  success?: true
+  error?: string
+}
+
+export type LookupOrRegisterCustomerResult =
+  | { success: true; found: true; customer: CustomerSnapshot }
+  | { success: true; found: false }
+  | { error: string }
+
+export type UpdateCustomerProfileResult =
+  | { success: true; customer: CustomerSnapshot }
+  | { error: string }

@@ -12,6 +12,7 @@ export const OrderItemInputSchema = z.object({
 
 const PendingOrderBaseSchema = z.object({
   storeId: z.string().min(1),
+  customerId: z.string().min(1).optional().nullable(),
   customerName: z
     .string()
     .trim()

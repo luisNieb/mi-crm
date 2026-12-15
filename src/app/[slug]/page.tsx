@@ -9,6 +9,7 @@ import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
 import { evaluateStoreSchedule } from '@/src/modules/storefront/business-hours'
+import { CustomerLoyaltyModal } from '@/src/modules/loyalty/CustomerLoyaltyModal'
 
 
 
@@ -212,6 +213,21 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
                 </span>
               )}
             </div>
+
+            {store.loyaltyEnabled && (
+              <CustomerLoyaltyModal
+                storeSlug={store.slug}
+                storeName={store.name}
+                primaryColor={store.primaryColor}
+                loyaltyType={
+                  store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS'
+                }
+                loyaltyTarget={store.loyaltyTarget}
+                rewardDescription={store.loyaltyRewardDescription}
+                rewardDiscount={store.loyaltyRewardDiscount}
+                hasDelivery={store.hasDelivery}
+              />
+            )}
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
