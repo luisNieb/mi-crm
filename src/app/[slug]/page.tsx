@@ -12,12 +12,15 @@ import {
   normalizeSurfaceTheme,
 } from '@/src/modules/catalog/brand-theme'
 import { PublicCatalogClient } from '@/src/components/shared/PublicCatalogClient'
-import { getHeaderPreset } from '@/src/lib/header-presets'
+import { CatalogHeader } from '@/src/modules/catalog/components/CatalogHeader'
+import { normalizeCatalogHeaderStyle } from '@/src/modules/catalog/header-styles'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
-import { evaluateStoreSchedule } from '@/src/modules/storefront/business-hours'
-import { CustomerLoyaltyModal } from '@/src/modules/loyalty/CustomerLoyaltyModal'
+import {
+  evaluateStoreSchedule,
+  parseWeeklyBusinessHours,
+} from '@/src/modules/storefront/business-hours'
 
 
 
@@ -95,24 +98,8 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
     notFound()
   }
 
-  // Resolver si el banner es una plantilla dinámica subida por SuperAdmin a Cloudinary
-  let customCloudBannerUrl: string | null = null
-  if (store.headerBanner?.startsWith('cloud:')) {
-    const bannerId = store.headerBanner.replace('cloud:', '')
-    const template = await prisma.bannerTemplate.findUnique({
-      where: { id: bannerId },
-      select: { imageUrl: true, isActive: true },
-    })
-    if (template?.isActive) {
-      customCloudBannerUrl = template.imageUrl
-    }
-  }
-
-  const bannerPreset = getHeaderPreset(store.headerBanner)
-  const finalBannerImage = customCloudBannerUrl || bannerPreset.imageUrl
-  const finalOverlayClass = customCloudBannerUrl
-    ? 'bg-gradient-to-t from-black/80 via-black/55 to-black/45'
-    : bannerPreset.overlayClass
+  // La portada y el estilo de cabecera ahora viven en la configuración de la
+  // tienda. El banner legado (headerBanner) se conserva solo por compatibilidad.
 
   void trackStoreEventAction(store.id, 'VIEW')
 
@@ -176,141 +163,35 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
           {announcementText}
         </div>
       )}
-      <header
-        style={{ backgroundColor: store.primaryColor }}
-        className="relative overflow-hidden text-white shadow-xs"
-      >
-        {/* Capa 1: Patrón CSS (estático o animado) cuando no hay foto */}
-        {!finalBannerImage && (
-          <div
-            style={bannerPreset.patternStyle}
-            className={`pointer-events-none absolute inset-0 ${
-              bannerPreset.patternClass || ''
-            }`}
-          />
-        )}
-
-        {/* Capa 2: Fotografía de portada (Cloudinary dinámico o preset local) */}
-        {finalBannerImage && (
-          <img
-            src={finalBannerImage}
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-          />
-        )}
-
-        {/* Capa 3: Degradado de contraste para asegurar legibilidad del texto */}
-        <div
-          className={`pointer-events-none absolute inset-0 ${finalOverlayClass}`}
-        />
-
-        {/* Contenido de la tienda */}
-        <div className="relative z-10 mx-auto max-w-2xl px-4 py-6">
-          <div className="flex items-center gap-3.5">
-            {store.logoUrl ? (
-              <img
-                src={store.logoUrl}
-                alt={store.name}
-                className="h-14 w-14 rounded-2xl border-2 border-white/30 object-cover bg-white"
-              />
-            ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-xl font-extrabold uppercase">
-                {store.name.slice(0, 2)}
-              </div>
-            )}
-
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-xl font-extrabold tracking-tight">
-                {store.name}
-              </h1>
-              {store.address && (
-                <p className="mt-0.5 truncate text-xs text-white/85">
-                  📍 {store.address}
-                </p>
-              )}
-              {schedule.hasSchedule && schedule.statusLabel && (
-                <span
-                  className={`mt-1.5 inline-flex max-w-full items-center gap-1 truncate rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                    schedule.isOpen
-                      ? 'bg-emerald-400 text-emerald-950'
-                      : 'bg-amber-300 text-amber-950'
-                  }`}
-                >
-                  <span
-                    aria-hidden
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      schedule.isOpen ? 'bg-emerald-800' : 'bg-amber-800'
-                    }`}
-                  />
-                  {schedule.statusLabel}
-                </span>
-              )}
-            </div>
-
-            {store.loyaltyEnabled && (
-              <CustomerLoyaltyModal
-                storeSlug={store.slug}
-                storeName={store.name}
-                primaryColor={store.primaryColor}
-                loyaltyType={
-                  store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS'
-                }
-                loyaltyTarget={store.loyaltyTarget}
-                rewardDescription={store.loyaltyRewardDescription}
-                rewardDiscount={store.loyaltyRewardDiscount}
-                hasDelivery={store.hasDelivery}
-              />
-            )}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-lg bg-black/25 px-2.5 py-1 font-semibold backdrop-blur-2xs">
-              🏷️ {wholesaleBannerText}
-            </span>
-            {store.shippingInfo && (
-              <span className="rounded-lg bg-white/15 px-2.5 py-1 backdrop-blur-2xs">
-                🚚 {store.shippingInfo}
-              </span>
-            )}
-          </div>
-
-          {(store.instagramUrl || store.facebookUrl || store.tiktokUrl) && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              {store.instagramUrl && (
-                <a
-                  href={store.instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full bg-white/20 px-3 py-1 font-medium text-white hover:bg-white/30 backdrop-blur-2xs"
-                >
-                  Instagram ↗
-                </a>
-              )}
-              {store.facebookUrl && (
-                <a
-                  href={store.facebookUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full bg-white/20 px-3 py-1 font-medium text-white hover:bg-white/30 backdrop-blur-2xs"
-                >
-                  Facebook ↗
-                </a>
-              )}
-              {store.tiktokUrl && (
-                <a
-                  href={store.tiktokUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full bg-white/20 px-3 py-1 font-medium text-white hover:bg-white/30 backdrop-blur-2xs"
-                >
-                  TikTok ↗
-                </a>
-              )}
-            </div>
-          )}
-        </div>
-      </header>
+      <CatalogHeader
+        headerStyle={normalizeCatalogHeaderStyle(store.headerStyle)}
+        coverUrl={store.coverUrl}
+        tagline={store.tagline}
+        surfaceTheme={surfaceTheme}
+        primaryColor={store.primaryColor}
+        storeSlug={store.slug}
+        store={{
+          name: store.name,
+          logoUrl: store.logoUrl,
+          address: store.address,
+          shippingInfo: store.shippingInfo,
+          whatsappNumber: store.whatsappNumber,
+          instagramUrl: store.instagramUrl,
+          facebookUrl: store.facebookUrl,
+          tiktokUrl: store.tiktokUrl,
+          businessHours: parseWeeklyBusinessHours(store.businessHours),
+          schedule,
+          wholesaleBannerText,
+        }}
+        loyalty={{
+          loyaltyEnabled: store.loyaltyEnabled,
+          loyaltyType: store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS',
+          loyaltyTarget: store.loyaltyTarget,
+          loyaltyRewardDescription: store.loyaltyRewardDescription,
+          loyaltyRewardDiscount: store.loyaltyRewardDiscount,
+        }}
+        hasDelivery={store.hasDelivery}
+      />
 
       <main className="mx-auto max-w-4xl px-4 pt-4">
         <PublicCatalogClient

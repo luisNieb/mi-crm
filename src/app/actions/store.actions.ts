@@ -5,6 +5,10 @@ import { z } from 'zod'
 
 import { BusinessType, Prisma, WholesaleRuleType } from '@/src/generated/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
+import {
+  deleteCloudinaryImageByUrl,
+  extractCloudinaryPublicId,
+} from '@/src/lib/cloudinary'
 import { prisma } from '@/src/lib/prisma'
 import { canManageSettings } from '@/src/modules/auth/store-permissions'
 import {
@@ -54,6 +58,18 @@ const UpdateStoreSettingsSchema = z.object({
   wholesalePriceLabel: z.string().min(1).max(30).default('Mayoreo'),
   enableOrderNotes: z.boolean().optional(),
   headerBanner: z.string().max(50).optional().nullable(),
+  coverUrl: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+    z.string().url('La portada no es una URL válida').nullable()
+  ).optional(),
+  headerStyle: z.enum(['minimal', 'floating', 'hero']).default('minimal'),
+  tagline: z
+    .preprocess((value) => {
+      if (typeof value !== 'string') return value ?? null
+      const trimmed = value.trim()
+      return trimmed.length > 0 ? trimmed : null
+    }, z.string().max(120, 'El eslogan debe tener máximo 120 caracteres.').nullable())
+    .optional(),
   cardVariant: z
     .enum([
       'classic',
@@ -142,6 +158,18 @@ export async function updateStoreSettingsAction(
     }
   }
 
+  const currentStore = await prisma.store.findUnique({
+    where: { id: user.store.id },
+    select: { coverUrl: true },
+  })
+
+  if (!currentStore) {
+    return { error: 'No se encontró la tienda.' }
+  }
+
+  const previousCoverUrl = currentStore.coverUrl
+  const nextCoverUrl = data.coverUrl ?? null
+
   const updated = await prisma.store.update({
     where: { id: user.store.id },
     data: {
@@ -165,6 +193,9 @@ export async function updateStoreSettingsAction(
       wholesalePriceLabel: data.wholesalePriceLabel,
       enableOrderNotes: data.enableOrderNotes ?? false,
       headerBanner: data.headerBanner || null,
+      coverUrl: nextCoverUrl,
+      headerStyle: data.headerStyle,
+      tagline: data.tagline ?? null,
       cardVariant: data.cardVariant,
       bgPattern: data.bgPattern,
       bgPatternColor: data.bgPatternColor,
@@ -184,11 +215,59 @@ export async function updateStoreSettingsAction(
     },
   })
 
+  // La portada anterior se libera solo después de persistir la nueva. Si el
+  // usuario descartó cambios, la URL guardada sigue intacta y no se toca.
+  if (previousCoverUrl && previousCoverUrl !== nextCoverUrl) {
+    await deleteCloudinaryImageByUrl(previousCoverUrl)
+  }
+
   revalidatePath('/configuracion')
   revalidatePath('/inventario')
   revalidatePath(`/${updated.slug}`)
 
   return { success: true }
+}
+
+/**
+ * Elimina una portada temporal subida durante una sesión de edición que el
+ * usuario reemplazó o descartó antes de guardar. Nunca elimina la portada que
+ * sigue persistida en la base de datos.
+ */
+export async function discardUnsavedStoreCoverAction(coverUrl: string) {
+  try {
+    const user = await getCurrentUser()
+    if (!user || !user.store) {
+      return { error: 'No autorizado' }
+    }
+    if (!canManageSettings(user.storeRole)) {
+      return { error: 'No tienes permisos para modificar la tienda.' }
+    }
+
+    const store = await prisma.store.findUnique({
+      where: { id: user.store.id },
+      select: { slug: true, coverUrl: true },
+    })
+
+    if (!store) {
+      return { error: 'No se encontró la tienda.' }
+    }
+
+    if (store.coverUrl === coverUrl) {
+      return { success: true }
+    }
+
+    const publicId = extractCloudinaryPublicId(coverUrl)
+    const expectedPrefix = `catalogo-expres/${store.slug}/`
+
+    if (!publicId || !publicId.startsWith(expectedPrefix)) {
+      return { error: 'La portada no pertenece a esta tienda.' }
+    }
+
+    await deleteCloudinaryImageByUrl(coverUrl)
+    return { success: true }
+  } catch {
+    return { error: 'No se pudo limpiar la portada temporal.' }
+  }
 }
 
 const UpdateDeliverySettingsSchema = z.object({

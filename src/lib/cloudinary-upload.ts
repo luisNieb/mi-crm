@@ -4,11 +4,51 @@ export interface UploadedProductImages {
   publicId: string
 }
 
+export interface UploadedCatalogCover {
+  coverUrl: string
+  publicId: string
+}
+
+interface CompressionOptions {
+  maxWidth?: number
+  maxHeight?: number
+  quality?: number
+  mimeType?: string
+}
+
+interface CloudinarySignatureResponse {
+  signature: string
+  timestamp: number
+  folder: string
+  cloudName: string
+  apiKey: string
+}
+
+interface CloudinaryUploadResponse {
+  public_id: string
+  secure_url: string
+  cloudName: string
+}
+
+function getBlobExtension(blob: Blob): string {
+  if (blob.type === 'image/webp') return 'webp'
+  if (blob.type === 'image/png') return 'png'
+  return 'jpg'
+}
+
 /**
- * Comprime la foto tomada desde la cámara del celular antes de subirla
- * para que la subida en 4G tome menos de 2 segundos.
+ * Comprime una imagen en el dispositivo antes de subirla.
+ * Permite reutilizar el pipeline para productos (JPEG) y portadas (WebP).
  */
-async function compressImageForMobile(file: File, maxDimension = 1400): Promise<Blob> {
+async function compressImageForUpload(
+  file: File,
+  {
+    maxWidth = 1400,
+    maxHeight = 1400,
+    quality = 0.8,
+    mimeType = 'image/jpeg',
+  }: CompressionOptions = {}
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     const objectUrl = URL.createObjectURL(file)
@@ -17,14 +57,10 @@ async function compressImageForMobile(file: File, maxDimension = 1400): Promise<
       URL.revokeObjectURL(objectUrl)
 
       let { width, height } = img
-      if (width > maxDimension || height > maxDimension) {
-        if (width > height) {
-          height = Math.round((height * maxDimension) / width)
-          width = maxDimension
-        } else {
-          width = Math.round((width * maxDimension) / height)
-          height = maxDimension
-        }
+      if (width > maxWidth || height > maxHeight) {
+        const scale = Math.min(maxWidth / width, maxHeight / height)
+        width = Math.round(width * scale)
+        height = Math.round(height * scale)
       }
 
       const canvas = document.createElement('canvas')
@@ -38,14 +74,30 @@ async function compressImageForMobile(file: File, maxDimension = 1400): Promise<
       }
 
       ctx.drawImage(img, 0, 0, width, height)
-      canvas.toBlob(
-        (blob) => {
-          if (blob) resolve(blob)
-          else reject(new Error('Error al comprimir la imagen'))
-        },
-        'image/jpeg',
-        0.85
-      )
+
+      const resolveBlob = (blob: Blob | null) => {
+        if (blob) {
+          resolve(blob)
+          return
+        }
+
+        // Algunos navegadores no soportan exportar WebP desde canvas.
+        if (mimeType !== 'image/jpeg') {
+          canvas.toBlob(
+            (jpegBlob) => {
+              if (jpegBlob) resolve(jpegBlob)
+              else reject(new Error('Error al comprimir la imagen'))
+            },
+            'image/jpeg',
+            quality
+          )
+          return
+        }
+
+        reject(new Error('Error al comprimir la imagen'))
+      }
+
+      canvas.toBlob(resolveBlob, mimeType, quality)
     }
 
     img.onerror = () => {
@@ -55,6 +107,58 @@ async function compressImageForMobile(file: File, maxDimension = 1400): Promise<
 
     img.src = objectUrl
   })
+}
+
+async function requestCloudinarySignature(
+  scope?: string
+): Promise<CloudinarySignatureResponse> {
+  const signRes = await fetch('/api/cloudinary/sign', {
+    method: 'POST',
+    headers: scope ? { 'Content-Type': 'application/json' } : undefined,
+    body: scope ? JSON.stringify({ scope }) : undefined,
+  })
+
+  if (!signRes.ok) {
+    throw new Error('No se pudo autorizar la subida de imagen')
+  }
+
+  return signRes.json()
+}
+
+async function uploadBlobToCloudinary(
+  blob: Blob,
+  filename: string,
+  scope?: string
+): Promise<CloudinaryUploadResponse> {
+  const { signature, timestamp, folder, cloudName, apiKey } =
+    await requestCloudinarySignature(scope)
+
+  const formData = new FormData()
+  formData.append('file', blob, filename)
+  formData.append('api_key', apiKey)
+  formData.append('timestamp', String(timestamp))
+  formData.append('signature', signature)
+  formData.append('folder', folder)
+
+  const uploadRes = await fetch(
+    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+    {
+      method: 'POST',
+      body: formData,
+    }
+  )
+
+  if (!uploadRes.ok) {
+    const errBody = await uploadRes.text()
+    throw new Error(`Error al subir imagen a Cloudinary: ${errBody}`)
+  }
+
+  const uploaded = (await uploadRes.json()) as Omit<
+    CloudinaryUploadResponse,
+    'cloudName'
+  >
+
+  return { ...uploaded, cloudName }
 }
 
 /**
@@ -80,46 +184,53 @@ export async function uploadProductPhoto(
   options: { removeBackground?: boolean } = { removeBackground: true }
 ): Promise<UploadedProductImages> {
   // 1. Comprimir en el dispositivo del usuario
-  const compressedBlob = await compressImageForMobile(file)
+  const compressedBlob = await compressImageForUpload(file, {
+    maxWidth: 1400,
+    maxHeight: 1400,
+    quality: 0.85,
+    mimeType: 'image/jpeg',
+  })
 
-  // 2. Obtener firma segura desde Next.js
-  const signRes = await fetch('/api/cloudinary/sign', { method: 'POST' })
-  if (!signRes.ok) {
-    throw new Error('No se pudo autorizar la subida de imagen')
-  }
-
-  const { signature, timestamp, folder, cloudName, apiKey } = await signRes.json()
-
-  // 3. Subir directamente a la API de Cloudinary
-  const formData = new FormData()
-  formData.append('file', compressedBlob, 'producto.jpg')
-  formData.append('api_key', apiKey)
-  formData.append('timestamp', String(timestamp))
-  formData.append('signature', signature)
-  formData.append('folder', folder)
-
-  const uploadRes = await fetch(
-    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    {
-      method: 'POST',
-      body: formData,
-    }
+  // 2. Firmar y subir directamente a Cloudinary
+  const uploaded = await uploadBlobToCloudinary(
+    compressedBlob,
+    `producto.${getBlobExtension(compressedBlob)}`
   )
 
-  if (!uploadRes.ok) {
-    const errBody = await uploadRes.text()
-    throw new Error(`Error al subir imagen a Cloudinary: ${errBody}`)
-  }
-
-  const uploaded = await uploadRes.json()
   const { originalImage, processedImage } = buildCatalogImageUrls(
-    cloudName,
+    uploaded.cloudName,
     uploaded.public_id
   )
 
   return {
     originalImage,
     processedImage: options.removeBackground ? processedImage : originalImage,
+    publicId: uploaded.public_id,
+  }
+}
+
+/**
+ * Sube la portada panorámica del catálogo con compresión WebP (1400 px, 0.8).
+ * Devuelve la URL optimizada y el public_id usado por Cloudinary.
+ */
+export async function uploadCatalogCover(
+  file: File
+): Promise<UploadedCatalogCover> {
+  const compressedBlob = await compressImageForUpload(file, {
+    maxWidth: 1400,
+    maxHeight: 1400,
+    quality: 0.8,
+    mimeType: 'image/webp',
+  })
+
+  const uploaded = await uploadBlobToCloudinary(
+    compressedBlob,
+    `portada.${getBlobExtension(compressedBlob)}`,
+    'store-cover'
+  )
+
+  return {
+    coverUrl: `https://res.cloudinary.com/${uploaded.cloudName}/image/upload/f_auto,q_auto,w_1400/${uploaded.public_id}`,
     publicId: uploaded.public_id,
   }
 }

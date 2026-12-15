@@ -27,7 +27,7 @@ export default async function ConfiguracionPage() {
   }
   guardStorePage(user.storeRole, 'manageSettings')
 
-  const [store, cloudBanners, coupons, tables] = await Promise.all([
+  const [store, coupons, tables] = await Promise.all([
     prisma.store.findUnique({
       where: { id: user.store.id },
       include: {
@@ -42,11 +42,6 @@ export default async function ConfiguracionPage() {
           },
         },
       },
-    }),
-    prisma.bannerTemplate.findMany({
-      where: { isActive: true },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true, name: true, categoryHint: true, imageUrl: true },
     }),
     prisma.coupon.findMany({
       where: { storeId: user.store.id },
@@ -114,6 +109,9 @@ export default async function ConfiguracionPage() {
           viewsCount: store.viewsCount,
           whatsappClicks: store.whatsappClicks,
           headerBanner: store.headerBanner || '',
+          coverUrl: store.coverUrl,
+          headerStyle: store.headerStyle,
+          tagline: store.tagline,
           cardVariant: normalizeCardVariant(store.cardVariant),
           bgPattern: normalizeCatalogPattern(store.bgPattern),
           bgPatternColor: normalizePatternHexColor(store.bgPatternColor),
@@ -131,7 +129,6 @@ export default async function ConfiguracionPage() {
           deliveryFee: store.deliveryFee,
           hasTables: store.hasTables,
         }}
-        cloudBanners={cloudBanners}
         initialTeamMembers={initialTeamMembers}
         initialTables={tables}
         initialLoyalty={{

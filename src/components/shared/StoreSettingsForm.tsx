@@ -11,7 +11,7 @@ import { StoreSettingsInitialData, useStoreSettings } from '@/src/hooks/useStore
 import { Input } from '../ui/Input'
 import { BusinessTypeSelector } from './BusinessTypeSelector'
 import { WholesaleRuleConfigurator } from './WholesaleRuleConfiguration'
-import { CloudBannerOption, StoreBrandingCard } from './StoreBrandingCard'
+import { StoreBrandingCard } from './StoreBrandingCard'
 import { Button } from '../ui/Button'
 import { StoreQrCard } from './StoreQrCard'
 import { SocialLinksCard } from './SocialLinksCard'
@@ -29,10 +29,10 @@ import type { LoyaltySettings } from '@/src/modules/loyalty/loyalty.types'
 import { CardVariantSelector } from '@/src/modules/catalog/components/CardVariantSelector'
 import { BackgroundPatternSelector } from '@/src/modules/catalog/components/BackgroundPatternSelector'
 import { CatalogIdentityCard } from '@/src/modules/catalog/components/CatalogIdentityCard'
+import { HeaderStyleSelector } from '@/src/modules/settings/components/HeaderStyleSelector'
 
 interface StoreSettingsFormProps {
   initialData: StoreSettingsInitialData
-  cloudBanners?: CloudBannerOption[]
   initialCoupons?: CouponAdminItem[]
   initialTeamMembers?: TeamMemberItem[]
   initialTables?: StoreTableSetupItem[]
@@ -58,7 +58,6 @@ type SettingsTabId = (typeof SETTINGS_TABS)[number]['id']
 
 export function StoreSettingsForm({
   initialData,
-  cloudBanners,
   initialCoupons = [],
   initialTeamMembers = [],
   initialTables = [],
@@ -228,6 +227,18 @@ export function StoreSettingsForm({
         aria-labelledby="settings-tab-appearance"
         className={activeTab === 'appearance' ? 'space-y-5' : 'hidden'}
       >
+        <HeaderStyleSelector
+          headerStyle={s.headerStyle}
+          coverUrl={s.coverUrl}
+          tagline={s.tagline}
+          isUploadingCover={s.isUploadingCover}
+          coverUploadError={s.coverUploadError}
+          onChangeHeaderStyle={s.setHeaderStyle}
+          onUploadCover={(file) => void s.handleCoverUpload(file)}
+          onRemoveCover={s.handleRemoveCover}
+          onChangeTagline={s.setTagline}
+        />
+
         <CardVariantSelector
           value={s.cardVariant}
           onChange={s.setCardVariant}
@@ -261,9 +272,6 @@ export function StoreSettingsForm({
           primaryColor={s.primaryColor}
           logoUrl={s.logoUrl}
           isUploadingLogo={s.isUploadingLogo}
-          headerBanner={s.headerBanner}
-          cloudBanners={cloudBanners}
-          onChangeBanner={s.setHeaderBanner}
           onChangeColor={s.setPrimaryColor}
           onUploadLogo={s.handleLogoUpload}
           onRemoveLogo={() => s.setLogoUrl(null)}

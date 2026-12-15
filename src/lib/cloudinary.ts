@@ -45,7 +45,13 @@ export function extractCloudinaryPublicId(
 
   try {
     const url = new URL(imageUrl)
-    if (!url.hostname.endsWith('res.cloudinary.com')) return null
+    if (url.hostname !== 'res.cloudinary.com') return null
+
+    const configuredCloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+    if (configuredCloudName) {
+      const cloudSegment = url.pathname.split('/').filter(Boolean)[0]
+      if (cloudSegment !== configuredCloudName) return null
+    }
 
     const marker = '/image/upload/'
     const markerIndex = url.pathname.indexOf(marker)
@@ -106,9 +112,10 @@ export async function deleteCloudinaryImageByUrl(
 
   try {
     await cloudinary.uploader.destroy(publicId)
-  } catch {
-    // Silencio intencional: la imagen anterior pudo ser externa, haber sido
-    // eliminada ya, o el servicio no estar disponible. La actualización del
-    // producto nunca debe fallar por este motivo.
+  } catch (error) {
+    // La limpieza es best-effort: la imagen anterior pudo ser externa, haber
+    // sido eliminada ya, o el servicio no estar disponible. Registramos el
+    // error sin romper la mutación que originó la limpieza.
+    console.error('No se pudo eliminar la imagen de Cloudinary:', error)
   }
 }

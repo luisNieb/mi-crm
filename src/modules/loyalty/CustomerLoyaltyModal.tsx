@@ -32,6 +32,8 @@ interface CustomerLoyaltyModalProps {
   rewardDescription: string | null
   rewardDiscount: number
   hasDelivery: boolean
+  /** Estilo del botón disparador: sobre foto/degradado oscuro o sobre superficie clara. */
+  triggerVariant?: 'overlay' | 'surface'
 }
 
 export function CustomerLoyaltyModal({
@@ -43,6 +45,7 @@ export function CustomerLoyaltyModal({
   rewardDescription,
   rewardDiscount,
   hasDelivery,
+  triggerVariant = 'overlay',
 }: CustomerLoyaltyModalProps) {
   const l = useCustomerLoyalty({ storeSlug, hasDelivery })
   const [isDownloading, setIsDownloading] = useState(false)
@@ -101,7 +104,11 @@ export function CustomerLoyaltyModal({
         type="button"
         onClick={l.openModal}
         aria-haspopup="dialog"
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/35 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs backdrop-blur-sm transition-colors hover:bg-white/25 cursor-pointer"
+        className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-xs backdrop-blur-sm transition-colors ${
+          triggerVariant === 'surface'
+            ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            : 'border-white/35 bg-white/15 text-white hover:bg-white/25'
+        }`}
       >
         <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
         Mi Tarjeta

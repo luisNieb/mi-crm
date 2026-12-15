@@ -153,6 +153,9 @@ model Store {
   logoUrl            String?
   primaryColor       String             @default("#111827")
   headerBanner       String?
+  coverUrl           String?
+  headerStyle        String             @default("minimal") // minimal | floating | hero
+  tagline            String?
   cardVariant        String             @default("classic") // classic | premium | compact | editorial
   bgPattern          String             @default("none")
   bgPatternColor     String             @default("#0f172a")

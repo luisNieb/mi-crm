@@ -24,8 +24,13 @@ import {
   type MobileColumns,
   type SurfaceTheme,
 } from '../modules/catalog/brand-theme'
-import { uploadProductPhoto } from '../lib/cloudinary-upload'
 import {
+  normalizeCatalogHeaderStyle,
+  type CatalogHeaderStyle,
+} from '../modules/catalog/header-styles'
+import { uploadCatalogCover, uploadProductPhoto } from '../lib/cloudinary-upload'
+import {
+  discardUnsavedStoreCoverAction,
   updateDeliverySettingsAction,
   updateStoreSettingsAction,
   updateTablesEnabledAction,
@@ -85,6 +90,11 @@ function cleanInitialPhone(value: string): string {
     : value
 }
 
+function normalizeCoverUrl(value: string | null | undefined): string | null {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : null
+}
+
 function getInitialDeliveryFee(initial: StoreSettingsInitialData): number {
   return typeof initial.deliveryFee === 'number' &&
     Number.isFinite(initial.deliveryFee)
@@ -104,6 +114,9 @@ interface SettingsSnapshot {
   facebookUrl: string
   tiktokUrl: string
   headerBanner: string
+  coverUrl: string | null
+  headerStyle: CatalogHeaderStyle
+  tagline: string
   cardVariant: CardVariant
   bgPattern: CatalogPattern
   bgPatternColor: string
@@ -145,6 +158,9 @@ function createSettingsSnapshot(
     facebookUrl: initial.facebookUrl || '',
     tiktokUrl: initial.tiktokUrl || '',
     headerBanner: initial.headerBanner || 'boutique-waves',
+    coverUrl: normalizeCoverUrl(initial.coverUrl),
+    headerStyle: normalizeCatalogHeaderStyle(initial.headerStyle),
+    tagline: (initial.tagline || '').trim(),
     cardVariant: normalizeCardVariant(initial.cardVariant),
     bgPattern: normalizeCatalogPattern(initial.bgPattern ?? DEFAULT_BG_PATTERN),
     bgPatternColor: normalizePatternHexColor(
@@ -212,6 +228,9 @@ export interface StoreSettingsInitialData {
   viewsCount: number
   whatsappClicks: number
   headerBanner: string
+  coverUrl?: string | null
+  headerStyle?: string | null
+  tagline?: string | null
   cardVariant?: CardVariant
   bgPattern?: CatalogPattern
   bgPatternColor?: string
@@ -249,6 +268,16 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
   const [headerBanner, setHeaderBanner] = useState<string>(
     initial.headerBanner || 'boutique-waves'
   )
+  const [coverUrl, setCoverUrlState] = useState<string | null>(() =>
+    normalizeCoverUrl(initial.coverUrl)
+  )
+  const coverUrlRef = useRef<string | null>(normalizeCoverUrl(initial.coverUrl))
+  const [headerStyle, setHeaderStyle] = useState<CatalogHeaderStyle>(() =>
+    normalizeCatalogHeaderStyle(initial.headerStyle)
+  )
+  const [tagline, setTagline] = useState(initial.tagline || '')
+  const [isUploadingCover, setIsUploadingCover] = useState(false)
+  const [coverUploadError, setCoverUploadError] = useState<string | null>(null)
   const [cardVariant, setCardVariant] = useState<CardVariant>(() =>
     normalizeCardVariant(initial.cardVariant)
   )
@@ -366,6 +395,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     facebookUrl,
     tiktokUrl,
     headerBanner,
+    coverUrl,
+    headerStyle,
+    tagline: tagline.trim(),
     cardVariant,
     bgPattern,
     bgPatternColor,
@@ -538,6 +570,18 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     })
   }
 
+  const setCoverUrl = (next: string | null) => {
+    coverUrlRef.current = next
+    setCoverUrlState(next)
+  }
+
+  const discardUnsavedCover = (url: string | null) => {
+    if (!url || url === savedSnapshot.coverUrl) return
+    void discardUnsavedStoreCoverAction(url).catch(() => {
+      // La limpieza es best-effort: no debe interrumpir la edición.
+    })
+  }
+
   const handleLogoUpload = async (file: File) => {
     setError(null)
     setIsUploadingLogo(true)
@@ -549,6 +593,32 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     } finally {
       setIsUploadingLogo(false)
     }
+  }
+
+  const handleCoverUpload = async (file: File) => {
+    setError(null)
+    setCoverUploadError(null)
+    setIsUploadingCover(true)
+    const previousCoverUrl = coverUrlRef.current
+
+    try {
+      const uploaded = await uploadCatalogCover(file)
+      setCoverUrl(uploaded.coverUrl)
+      discardUnsavedCover(previousCoverUrl)
+    } catch (err) {
+      setCoverUploadError(
+        err instanceof Error ? err.message : 'No se pudo subir la portada.'
+      )
+    } finally {
+      setIsUploadingCover(false)
+    }
+  }
+
+  const handleRemoveCover = () => {
+    const previousCoverUrl = coverUrlRef.current
+    setCoverUrl(null)
+    discardUnsavedCover(previousCoverUrl)
+    setCoverUploadError(null)
   }
 
   const handleSaveSettings = () => {
@@ -589,6 +659,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         wholesalePriceLabel,
         enableOrderNotes,
         headerBanner,
+        coverUrl: coverUrl || null,
+        headerStyle,
+        tagline: tagline.trim() || null,
         cardVariant,
         bgPattern,
         bgPatternColor,
@@ -615,6 +688,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
       setDeliveryFeeState(finalizedDeliveryFee)
       setDeliverySaveError(null)
       setAnnouncementText(announcementText.trim())
+      setTagline(tagline.trim())
       setSavedHasTables(hasTables)
       setTablesSaveError(null)
       setSavedSnapshot(snapshotToSave)
@@ -625,6 +699,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
 
   const discardChanges = () => {
     const saved = savedSnapshot
+    discardUnsavedCover(coverUrlRef.current)
     setName(saved.name)
     setBusinessType(saved.businessType)
     setWhatsappNumber(saved.whatsappNumber)
@@ -636,6 +711,10 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setFacebookUrl(saved.facebookUrl)
     setTiktokUrl(saved.tiktokUrl)
     setHeaderBanner(saved.headerBanner)
+    setCoverUrl(saved.coverUrl)
+    setHeaderStyle(saved.headerStyle)
+    setTagline(saved.tagline)
+    setCoverUploadError(null)
     setCardVariant(saved.cardVariant)
     setBgPattern(saved.bgPattern)
     setBgPatternColor(saved.bgPatternColor)
@@ -715,6 +794,15 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     discardChanges,
     headerBanner,
     setHeaderBanner,
+    coverUrl,
+    isUploadingCover,
+    coverUploadError,
+    handleCoverUpload,
+    handleRemoveCover,
+    headerStyle,
+    setHeaderStyle,
+    tagline,
+    setTagline,
     cardVariant,
     setCardVariant,
     bgPattern,
