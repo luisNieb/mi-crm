@@ -32,6 +32,9 @@ import {
   type PaymentMethod,
 } from '../payment-method'
 import { PaymentMethodSelector } from '../PaymentMethodSelector'
+import { markTableRoundServedAction } from '@/src/modules/tables/table.actions'
+import { formatMexicoTime } from '@/src/modules/tables/table.service'
+import type { TablePendingRound } from '@/src/modules/tables/table.types'
 
 // La vista operativa se mantiene fresca sin recargar la página.
 const NOTICE_TIMEOUT_MS = 6_000
@@ -43,6 +46,7 @@ type TabKey = 'PREPARING' | 'PENDING' | 'COMPLETED' | 'CANCELLED'
 interface PedidosOperacionesProps {
   orders: SerializedOrder[]
   catalogProducts: CatalogProductOption[]
+  tableRounds?: TablePendingRound[]
   storeInfo: ReceiptStoreInfo
 }
 
@@ -358,6 +362,7 @@ function OrderCard({
 export function PedidosOperaciones({
   orders,
   catalogProducts,
+  tableRounds = [],
   storeInfo,
 }: PedidosOperacionesProps) {
   const router = useRouter()
@@ -372,6 +377,7 @@ export function PedidosOperaciones({
     Record<string, string>
   >({})
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null)
+  const [busyRoundKey, setBusyRoundKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [clockNow, setClockNow] = useState<number | null>(null)
@@ -446,8 +452,20 @@ export function PedidosOperaciones({
         .map((order) => order.id),
     [effectiveOrders]
   )
-  const { isEnabled, toggleSound, playTestBell, needsAudioUnlock } =
-    useOrderBellAlert(activeOrderIds)
+  const activeTableRoundKeys = useMemo(
+    () =>
+      tableRounds.map(
+        (round) => `${round.sessionId}-${round.roundNumber}`
+      ),
+    [tableRounds]
+  )
+  const {
+    isEnabled,
+    toggleSound,
+    playTestBell,
+    needsAudioUnlock,
+    unlockAudio,
+  } = useOrderBellAlert(activeOrderIds, activeTableRoundKeys)
 
   const preparingOrders = useMemo(
     () =>
@@ -650,6 +668,34 @@ export function PedidosOperaciones({
     )
   }
 
+  const handleServeRound = (round: TablePendingRound) => {
+    const key = `${round.sessionId}:${round.roundNumber}`
+    if (busyRoundKey) return
+    setError(null)
+    setBusyRoundKey(key)
+
+    startTransition(async () => {
+      try {
+        const result = await markTableRoundServedAction({
+          sessionId: round.sessionId,
+          roundNumber: round.roundNumber,
+        })
+        if ('error' in result) {
+          setError(result.error)
+          return
+        }
+        setNotice(
+          `Ronda #${round.roundNumber} de ${round.tableName} marcada como servida.`
+        )
+        router.refresh()
+      } catch {
+        setError('No se pudo marcar la ronda como servida.')
+      } finally {
+        setBusyRoundKey(null)
+      }
+    })
+  }
+
   const emptyState = {
     PREPARING: {
       title: isFood
@@ -732,6 +778,17 @@ export function PedidosOperaciones({
             >
               <Volume2 className="h-3.5 w-3.5" />
             </button>
+            {isEnabled && needsAudioUnlock && (
+              <button
+                type="button"
+                onClick={() => void unlockAudio()}
+                title="El navegador bloqueó el audio. Toca para activar el sonido."
+                className="inline-flex h-7 items-center gap-1 rounded-md bg-amber-500 px-2 text-[10px] font-extrabold text-white transition-colors hover:bg-amber-600 cursor-pointer"
+              >
+                <Volume2 className="h-3 w-3" />
+                <span>Activar sonido</span>
+              </button>
+            )}
           </div>
           <Link
             href="/vender"
@@ -785,6 +842,109 @@ export function PedidosOperaciones({
             ✕
           </button>
         </div>
+      )}
+
+      {tableRounds.length > 0 && (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xs font-extrabold text-gray-900">
+                🍽️ Rondas de mesa en preparación
+              </h2>
+              <p className="mt-0.5 text-[11px] text-gray-500">
+                Consumo pendiente de cocina/barra agrupado por mesa y ronda.
+              </p>
+            </div>
+            <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+              {tableRounds.length}{' '}
+              {tableRounds.length === 1 ? 'ronda' : 'rondas'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+            {tableRounds.map((round) => {
+              const roundKey = `${round.sessionId}:${round.roundNumber}`
+              const isRoundBusy = busyRoundKey === roundKey
+              const elapsed =
+                clockNow !== null
+                  ? formatElapsedTime(round.sentAt, clockNow)
+                  : formatMexicoTime(round.sentAt)
+
+              return (
+                <div
+                  key={roundKey}
+                  className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-white p-4 shadow-2xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-amber-600 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                          {round.tableName} · Ronda {round.roundNumber}
+                        </span>
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          ⏱ {elapsed}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 truncate text-xs font-extrabold text-gray-900">
+                        {round.guestName?.trim() || 'Sin referencia'}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-gray-500">
+                        Mesero: {round.openedByName?.trim() || '—'} · Enviada{' '}
+                        {formatMexicoTime(round.sentAt)}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-sm font-extrabold text-gray-900">
+                      ${money(round.total)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 rounded-xl bg-amber-50/70 p-2.5">
+                    {round.items.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-start justify-between gap-2 text-xs text-gray-700"
+                      >
+                        <span className="min-w-0">
+                          <strong className="text-gray-900">
+                            {item.quantity}x
+                          </strong>{' '}
+                          {item.productName}
+                          {item.variantLabel && (
+                            <span className="block text-[10px] text-gray-500">
+                              {item.variantLabel}
+                            </span>
+                          )}
+                          {item.notes && (
+                            <span className="mt-1 block rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              Nota: {item.notes}
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 font-semibold text-gray-900">
+                          ${money(item.unitPrice * item.quantity)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    fullWidth
+                    className="bg-emerald-600 hover:bg-emerald-700"
+                    isLoading={isRoundBusy}
+                    disabled={isPending || busyRoundKey !== null}
+                    onClick={() => handleServeRound(round)}
+                  >
+                    {isRoundBusy
+                      ? 'Marcando ronda...'
+                      : '✓ Marcar ronda servida'}
+                  </Button>
+                </div>
+              )
+            })}
+          </div>
+        </section>
       )}
 
       <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-200/75 p-1 no-scrollbar">

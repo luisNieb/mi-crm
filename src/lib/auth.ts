@@ -75,6 +75,7 @@ const activeStoreSelect = {
   option2Label: true,
   retailPriceLabel: true,
   wholesalePriceLabel: true,
+  hasTables: true,
 } as const
 
 // Helper usado por Server Actions, páginas y Route Handlers.

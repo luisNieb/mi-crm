@@ -63,6 +63,7 @@ const UpdateStoreSettingsSchema = z.object({
     .finite('El costo de envío no es válido.')
     .min(0, 'El costo de envío no puede ser negativo.')
     .optional(),
+  hasTables: z.boolean().optional(),
 })
 
 export async function updateStoreSettingsAction(
@@ -121,6 +122,7 @@ export async function updateStoreSettingsAction(
       acceptOrdersWhenClosed: data.acceptOrdersWhenClosed ?? true,
       hasDelivery: data.hasDelivery ?? false,
       deliveryFee: data.deliveryFee ?? 0,
+      hasTables: data.hasTables ?? false,
     },
   })
 
@@ -180,6 +182,47 @@ export async function updateDeliverySettingsAction(input: {
         err instanceof Error
           ? err.message
           : 'No se pudo guardar la configuración de envío.',
+    }
+  }
+}
+
+/**
+ * Guardado rápido del interruptor "Servicio en mesas" sin tocar el resto de
+ * los ajustes que el usuario tenga en edición.
+ */
+export async function updateTablesEnabledAction(hasTables: boolean) {
+  try {
+    const user = await getCurrentUser()
+    if (!user || !user.store) {
+      return { error: 'No autorizado' }
+    }
+    if (!canManageSettings(user.storeRole)) {
+      return {
+        error:
+          'Solo el propietario puede modificar la configuración de la tienda.',
+      }
+    }
+
+    const parsed = z.boolean().safeParse(hasTables)
+    if (!parsed.success) {
+      return { error: 'Valor inválido para el servicio en mesas.' }
+    }
+
+    await prisma.store.update({
+      where: { id: user.store.id },
+      data: { hasTables: parsed.data },
+    })
+
+    revalidatePath('/configuracion')
+    revalidatePath('/mesas')
+
+    return { success: true }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar la configuración de mesas.',
     }
   }
 }

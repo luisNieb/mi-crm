@@ -452,6 +452,11 @@ export function OrdersDashboard({
                           🛵 A domicilio
                         </span>
                       )}
+                      {order.tableName && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          🪑 {order.tableName}
+                        </span>
+                      )}
                     </div>
 
                     {order.customerStats && order.customerStats.totalOrders > 1 && (
@@ -506,6 +511,13 @@ export function OrdersDashboard({
                   <p className="rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800">
                     🎟️ Cupón {order.couponCode ?? 'aplicado'} · Descuento -$
                     {(order.discountAmount ?? 0).toLocaleString('es-MX')}
+                  </p>
+                )}
+
+                {(order.tipAmount ?? 0) > 0 && (
+                  <p className="rounded-lg border border-sky-100 bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-sky-800">
+                    💵 Propina incluida: $
+                    {(order.tipAmount ?? 0).toLocaleString('es-MX')}
                   </p>
                 )}
 

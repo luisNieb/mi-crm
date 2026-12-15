@@ -15,6 +15,7 @@ interface DesktopNavProps {
   storeSlug: string
   storeRole: StoreRole
   ordersBadgeCount: number
+  hasTables?: boolean
 }
 
 interface NavItem {
@@ -29,6 +30,7 @@ export function DesktopNav({
   storeSlug,
   storeRole,
   ordersBadgeCount,
+  hasTables = false,
 }: DesktopNavProps) {
   const pathname = usePathname()
   const [copied, setCopied] = useState(false)
@@ -50,6 +52,9 @@ export function DesktopNav({
 
   const navItems: NavItem[] = [
     { href: '/vender', label: 'Vender', icon: '🛒' },
+    ...(hasTables
+      ? [{ href: '/mesas', label: 'Mesas', icon: '🪑' }]
+      : []),
     {
       href: '/pedidos',
       label: 'Pedidos',

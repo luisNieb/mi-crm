@@ -56,6 +56,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
           storeSlug={user.store.slug}
           storeRole={storeRole}
           ordersBadgeCount={ordersBadgeCount}
+          hasTables={user.store.hasTables}
         />
       </aside>
 
@@ -98,9 +99,9 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
         </DashboardMain>
 
         <MobileNav
-          storeSlug={user.store.slug}
           ordersBadgeCount={ordersBadgeCount}
           storeRole={storeRole}
+          hasTables={user.store.hasTables}
         />
       </div>
     </div>

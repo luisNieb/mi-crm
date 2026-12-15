@@ -13,6 +13,8 @@ export interface SalesExportOrder {
   couponCode?: string | null
   discountAmount?: number
   deliveryFee?: number
+  tableName?: string | null
+  tipAmount?: number
   totalAmount: number
   confirmedAt?: string | null
   createdAt: string
@@ -29,6 +31,7 @@ const CSV_HEADERS = [
   'Folio',
   'Fecha y Hora (MX)',
   'Canal',
+  'Mesa',
   'Entrega',
   'Cliente',
   'Metodo de Pago',
@@ -36,6 +39,7 @@ const CSV_HEADERS = [
   'Subtotal',
   'Descuento',
   'Envio',
+  'Propina',
   'Total',
   'Productos',
 ] as const
@@ -94,7 +98,13 @@ export function buildSalesCsv(orders: SalesExportOrder[]): string {
     const shipping = Number.isFinite(order.deliveryFee)
       ? order.deliveryFee ?? 0
       : 0
-    const subtotal = Math.max(0, roundCurrency(total + discount - shipping))
+    const tip = Number.isFinite(order.tipAmount)
+      ? order.tipAmount ?? 0
+      : 0
+    const subtotal = Math.max(
+      0,
+      roundCurrency(total + discount - shipping - tip)
+    )
     const products = order.items
       .map(
         (item) =>
@@ -106,6 +116,7 @@ export function buildSalesCsv(orders: SalesExportOrder[]): string {
       order.folio,
       formatMexicoDateTime(order.confirmedAt ?? order.createdAt),
       order.source === 'POS' ? 'POS' : 'Catálogo',
+      order.tableName ?? '',
       order.fulfillmentType === 'DELIVERY'
         ? 'A domicilio'
         : 'Recoger en tienda',
@@ -115,6 +126,7 @@ export function buildSalesCsv(orders: SalesExportOrder[]): string {
       subtotal.toFixed(2),
       discount.toFixed(2),
       shipping.toFixed(2),
+      tip.toFixed(2),
       total.toFixed(2),
       products,
     ]

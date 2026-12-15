@@ -4,6 +4,7 @@ import { prisma } from '@/src/lib/prisma'
 import { redirect } from 'next/navigation'
 import { guardStorePage } from '@/src/modules/auth/store-permissions'
 import type { TeamMemberItem } from '@/src/modules/team/team.types'
+import { listStoreTablesForSetup } from '@/src/modules/tables/table.queries'
 
 // Depende de la sesión y de la configuración de la tienda: render por request
 export const instant = false
@@ -15,7 +16,7 @@ export default async function ConfiguracionPage() {
   }
   guardStorePage(user.storeRole, 'manageSettings')
 
-  const [store, cloudBanners, coupons] = await Promise.all([
+  const [store, cloudBanners, coupons, tables] = await Promise.all([
     prisma.store.findUnique({
       where: { id: user.store.id },
       include: {
@@ -52,6 +53,7 @@ export default async function ConfiguracionPage() {
         createdAt: true,
       },
     }),
+    listStoreTablesForSetup(user.store.id),
   ])
 
   if (!store) {
@@ -106,9 +108,11 @@ export default async function ConfiguracionPage() {
           acceptOrdersWhenClosed: store.acceptOrdersWhenClosed,
           hasDelivery: store.hasDelivery,
           deliveryFee: store.deliveryFee,
+          hasTables: store.hasTables,
         }}
         cloudBanners={cloudBanners}
         initialTeamMembers={initialTeamMembers}
+        initialTables={tables}
         initialCoupons={coupons.map((coupon) => ({
           id: coupon.id,
           code: coupon.code,

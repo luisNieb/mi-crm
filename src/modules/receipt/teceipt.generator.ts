@@ -28,6 +28,9 @@ export interface ReceiptOrderData {
   deliveryCity?: string | null
   deliveryReferences?: string | null
   deliveryFee?: number
+  tableSessionId?: string | null
+  tableName?: string | null
+  tipAmount?: number
   notes?: string | null
   confirmedAt: string | null
   createdAt: string
@@ -117,6 +120,7 @@ export async function generateReceiptPngBlob(
 
   const discountAmount = order.discountAmount ?? 0
   const deliveryFee = order.deliveryFee ?? 0
+  const tipAmount = order.tipAmount ?? 0
   const isDelivery = order.fulfillmentType === 'DELIVERY'
 
   const deliveryRawLines: string[] = []
@@ -150,10 +154,10 @@ export async function generateReceiptPngBlob(
     value: string
     valueColor: string
   }> = []
-  if (discountAmount > 0 || deliveryFee > 0) {
+  if (discountAmount > 0 || deliveryFee > 0 || tipAmount > 0) {
     const productsSubtotal = Math.max(
       0,
-      order.totalAmount - deliveryFee + discountAmount
+      order.totalAmount - deliveryFee + discountAmount - tipAmount
     )
     breakdownRows.push({
       label: 'Subtotal productos',
@@ -172,6 +176,13 @@ export async function generateReceiptPngBlob(
         label: 'Envío a domicilio',
         value: `+$${deliveryFee.toLocaleString('es-MX')} MXN`,
         valueColor: '#111827',
+      })
+    }
+    if (tipAmount > 0) {
+      breakdownRows.push({
+        label: 'Propina',
+        value: `+$${tipAmount.toLocaleString('es-MX')} MXN`,
+        valueColor: '#0369A1',
       })
     }
   }
@@ -262,10 +273,17 @@ export async function generateReceiptPngBlob(
   ctx.font = '700 17px system-ui, -apple-system, sans-serif'
   ctx.fillText(order.customerName, padding + 18, y + 52)
 
-  if (order.customerPhone) {
+  const customerMeta = [
+    order.customerPhone ? `Tel: ${order.customerPhone}` : null,
+    order.tableName ? `Mesa: ${order.tableName}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  if (customerMeta) {
     ctx.fillStyle = '#4B5563'
     ctx.font = '500 13px system-ui, -apple-system, sans-serif'
-    ctx.fillText(`Tel: ${order.customerPhone}`, padding + 18, y + 73)
+    ctx.fillText(customerMeta, padding + 18, y + 73)
   }
 
   ctx.textAlign = 'right'

@@ -6,6 +6,7 @@ import { uploadProductPhoto } from '../lib/cloudinary-upload'
 import {
   updateDeliverySettingsAction,
   updateStoreSettingsAction,
+  updateTablesEnabledAction,
 } from '../app/actions/store.actions'
 import { getBusinessPreset } from '../config/business-presets'
 import {
@@ -84,6 +85,7 @@ export interface StoreSettingsInitialData {
   acceptOrdersWhenClosed?: boolean
   hasDelivery?: boolean
   deliveryFee?: number
+  hasTables?: boolean
 }
 
 export function useStoreSettings(initial: StoreSettingsInitialData) {
@@ -160,6 +162,16 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     null
   )
   const deliverySavingRef = useRef(false)
+
+  const [hasTables, setHasTablesState] = useState(
+    initial.hasTables ?? false
+  )
+  const [savedHasTables, setSavedHasTables] = useState(
+    initial.hasTables ?? false
+  )
+  const [isSavingTables, setIsSavingTables] = useState(false)
+  const [tablesSaveError, setTablesSaveError] = useState<string | null>(null)
+  const tablesSavingRef = useRef(false)
 
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -242,6 +254,38 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
 
   const handleDeliveryFeeBlur = () => {
     void saveDeliverySettings()
+  }
+
+  const persistTablesEnabled = async (next: boolean) => {
+    if (tablesSavingRef.current) return
+    tablesSavingRef.current = true
+    setIsSavingTables(true)
+    setTablesSaveError(null)
+
+    try {
+      const result = await updateTablesEnabledAction(next)
+      if (result?.error) {
+        setTablesSaveError(result.error)
+        setHasTablesState(savedHasTables)
+        return
+      }
+      setSavedHasTables(next)
+      setHasTablesState(next)
+    } catch {
+      setTablesSaveError(
+        'No se pudo guardar la configuración de mesas. Revisa tu conexión.'
+      )
+      setHasTablesState(savedHasTables)
+    } finally {
+      tablesSavingRef.current = false
+      setIsSavingTables(false)
+    }
+  }
+
+  const setHasTables = (next: boolean) => {
+    setHasTablesState(next)
+    setTablesSaveError(null)
+    void persistTablesEnabled(next)
   }
 
   const handleBusinessTypeChange = (nextType: BusinessType) => {
@@ -331,6 +375,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         acceptOrdersWhenClosed,
         hasDelivery,
         deliveryFee: numericDeliveryFee,
+        hasTables,
       })
 
       if (result?.error) {
@@ -342,6 +387,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
       setSavedDeliveryFee(numericDeliveryFee)
       setDeliveryFeeState(finalizedDeliveryFee)
       setDeliverySaveError(null)
+      setSavedHasTables(hasTables)
+      setTablesSaveError(null)
       setSavedSuccess(true)
       setTimeout(() => setSavedSuccess(false), 3000)
     })
@@ -410,5 +457,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     isDeliveryDirty,
     isSavingDelivery,
     deliverySaveError,
+    hasTables,
+    setHasTables,
+    isSavingTables,
+    tablesSaveError,
   }
 }
