@@ -16,6 +16,8 @@ import { CouponAdminCard } from '@/src/modules/coupons/CouponAdminCard'
 import type { CouponAdminItem } from '@/src/modules/coupons/coupon.types'
 import { TeamMembersCard } from '@/src/modules/team/TeamMembersCard'
 import type { TeamMemberItem } from '@/src/modules/team/team.types'
+import { TablesSetupCard } from '@/src/modules/tables/TablesSetupCard'
+import type { StoreTableSetupItem } from '@/src/modules/tables/table.types'
 
 
 interface StoreSettingsFormProps {
@@ -23,6 +25,7 @@ interface StoreSettingsFormProps {
   cloudBanners?: CloudBannerOption[]
   initialCoupons?: CouponAdminItem[]
   initialTeamMembers?: TeamMemberItem[]
+  initialTables?: StoreTableSetupItem[]
 }
 
 
@@ -31,6 +34,7 @@ export function StoreSettingsForm({
   cloudBanners,
   initialCoupons = [],
   initialTeamMembers = [],
+  initialTables = [],
 }: StoreSettingsFormProps) {
   const s = useStoreSettings(initialData)
 
@@ -289,6 +293,63 @@ export function StoreSettingsForm({
             )}
           </div>
         </section>
+
+        <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-bold text-gray-900">
+                Servicio en mesas (Cuentas abiertas)
+              </h2>
+              <p className="mt-0.5 text-xs text-gray-500">
+                Habilita el tablero de mesas para abrir cuentas, agregar
+                productos y descontar existencias en cada ronda.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={s.hasTables}
+                aria-label="Servicio en mesas (Cuentas abiertas)"
+                disabled={s.isSavingTables}
+                onClick={() => s.setHasTables(!s.hasTables)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 cursor-pointer ${
+                  s.hasTables ? 'bg-gray-900' : 'bg-gray-200'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    s.hasTables ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+              <span
+                className={`text-[10px] font-semibold ${
+                  s.tablesSaveError
+                    ? 'text-red-600'
+                    : s.isSavingTables
+                      ? 'text-amber-600'
+                      : 'text-emerald-600'
+                }`}
+              >
+                {s.tablesSaveError
+                  ? 'Error al guardar'
+                  : s.isSavingTables
+                    ? 'Guardando...'
+                    : '✓ Guardado'}
+              </span>
+            </div>
+          </div>
+
+          {s.tablesSaveError && (
+            <p className="mt-2 rounded-lg bg-red-50 px-2.5 py-2 text-[11px] font-semibold text-red-600">
+              {s.tablesSaveError}
+            </p>
+          )}
+        </section>
+
+        {s.hasTables && <TablesSetupCard initialTables={initialTables} />}
 
         <SocialLinksCard
           instagramUrl={s.instagramUrl}

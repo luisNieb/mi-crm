@@ -78,6 +78,25 @@ enum FulfillmentType {
   DELIVERY
 }
 
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  BILL_REQUESTED
+  INACTIVE
+}
+
+enum TableSessionStatus {
+  OPEN
+  BILL_REQUESTED
+  CLOSED
+}
+
+enum TableItemStatus {
+  PENDING_KITCHEN
+  SERVED
+  CANCELLED
+}
+
 enum StoreRole {
   OWNER
   STAFF
@@ -155,6 +174,7 @@ model Store {
   acceptOrdersWhenClosed Boolean        @default(true)
   hasDelivery        Boolean            @default(false)
   deliveryFee        Float              @default(0)
+  hasTables          Boolean            @default(false)
   ownerId            String             @unique
   owner              User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   products           Product[]
@@ -167,6 +187,8 @@ model Store {
   coupons            Coupon[]
   members            StoreMember[]
   staff              StoreStaff[]
+  tables             StoreTable[]
+  tableSessions      TableSession[]
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -354,4 +376,63 @@ model Product {
   updatedAt      DateTime @updatedAt
 
   @@index([storeId, isActive])
+}
+
+model StoreTable {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  name      String
+  capacity  Int      @default(4)
+  status    TableStatus @default(AVAILABLE)
+  sortOrder Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions  TableSession[]
+
+  @@unique([storeId, name])
+  @@index([storeId, sortOrder])
+}
+
+model TableSession {
+  id             String   @id @default(cuid())
+  storeId        String
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  tableId        String
+  table          StoreTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  guestName      String?
+  guestsCount    Int      @default(1)
+  status         TableSessionStatus @default(OPEN)
+  notes          String?
+  openedByName   String?
+  openedAt       DateTime @default(now())
+  closedAt       DateTime?
+
+  items          TableSessionItem[]
+
+  @@index([storeId, status])
+  @@index([tableId, status])
+}
+
+model TableSessionItem {
+  id           String   @id @default(cuid())
+  sessionId    String
+  session      TableSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  productId    String
+  variantId    String?
+  productName  String
+  variantLabel String?
+  quantity     Int
+  unitPrice    Float
+  roundNumber  Int      @default(1)
+  notes        String?
+  status       TableItemStatus @default(PENDING_KITCHEN)
+  createdAt    DateTime @default(now())
+
+  @@index([sessionId, roundNumber])
 }

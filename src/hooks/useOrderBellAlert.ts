@@ -23,13 +23,18 @@ function getAudioContextConstructor(): typeof AudioContext | null {
   return audioWindow.AudioContext ?? audioWindow.webkitAudioContext ?? null
 }
 
-export function useOrderBellAlert(activeOrderIds: string[]) {
+export function useOrderBellAlert(
+  activeOrderIds: string[],
+  activeTableRoundKeys: string[] = []
+) {
   const [isEnabled, setIsEnabled] = useState(true)
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(true)
 
   const audioContextRef = useRef<AudioContext | null>(null)
   const previousIdsRef = useRef<Set<string> | null>(null)
+  const previousRoundKeysRef = useRef<Set<string> | null>(null)
   const idsKey = activeOrderIds.join('\u0000')
+  const roundKeysKey = activeTableRoundKeys.join('\u0000')
 
   const ensureAudioContext = useCallback(() => {
     if (audioContextRef.current) return audioContextRef.current
@@ -52,7 +57,7 @@ export function useOrderBellAlert(activeOrderIds: string[]) {
 
     try {
       if (context.state === 'suspended') {
-        await context.resume()
+        await context.resume().catch(() => {})
       }
     } catch {
       // El navegador aún no permite audio; se reintentará con otra interacción.
@@ -86,22 +91,32 @@ export function useOrderBellAlert(activeOrderIds: string[]) {
     }
   }, [])
 
-  const playBell = useCallback(async () => {
+  const playNotificationSound = useCallback(async () => {
     const context = ensureAudioContext()
     if (!context) return
 
     try {
       if (context.state === 'suspended') {
-        await context.resume()
+        // Silencioso a propósito: si el navegador bloquea el autoplay, el
+        // indicador "Activar sonido" queda visible para el siguiente gesto.
+        await context.resume().catch(() => {})
       }
     } catch {
+      setNeedsAudioUnlock(true)
       return
     }
 
-    if (context.state !== 'running') return
+    if (context.state !== 'running') {
+      setNeedsAudioUnlock(true)
+      return
+    }
 
     setNeedsAudioUnlock(false)
-    scheduleBell(context)
+    try {
+      scheduleBell(context)
+    } catch {
+      // Cualquier fallo de reproducción se ignora sin romper la vista.
+    }
   }, [ensureAudioContext, scheduleBell])
 
   // Lee la preferencia guardada después de hidratar para evitar diferencias
@@ -162,29 +177,43 @@ export function useOrderBellAlert(activeOrderIds: string[]) {
 
   useEffect(() => {
     const nextIds = new Set(idsKey ? idsKey.split('\u0000') : [])
+    const nextRoundKeys = new Set(
+      roundKeysKey ? roundKeysKey.split('\u0000') : []
+    )
     const previousIds = previousIdsRef.current
+    const previousRoundKeys = previousRoundKeysRef.current
 
     // En el montaje inicial solo guardamos la línea base: abrir la página con
-    // pedidos ya activos no debe hacer sonar la campana.
-    if (previousIds === null) {
+    // pedidos o rondas ya activos no debe hacer sonar la campana.
+    if (previousIds === null || previousRoundKeys === null) {
       previousIdsRef.current = nextIds
+      previousRoundKeysRef.current = nextRoundKeys
       return
     }
 
-    let hasNewOrder = false
+    let hasNewActivity = false
     for (const id of nextIds) {
       if (!previousIds.has(id)) {
-        hasNewOrder = true
+        hasNewActivity = true
         break
+      }
+    }
+    if (!hasNewActivity) {
+      for (const roundKey of nextRoundKeys) {
+        if (!previousRoundKeys.has(roundKey)) {
+          hasNewActivity = true
+          break
+        }
       }
     }
 
     previousIdsRef.current = nextIds
+    previousRoundKeysRef.current = nextRoundKeys
 
-    if (hasNewOrder && isEnabled) {
-      void playBell()
+    if (hasNewActivity && isEnabled) {
+      void playNotificationSound()
     }
-  }, [idsKey, isEnabled, playBell])
+  }, [idsKey, roundKeysKey, isEnabled, playNotificationSound])
 
   const toggleSound = useCallback(() => {
     const next = !isEnabled
@@ -203,13 +232,14 @@ export function useOrderBellAlert(activeOrderIds: string[]) {
 
   const playTestBell = useCallback(async () => {
     await unlockAudio()
-    await playBell()
-  }, [playBell, unlockAudio])
+    await playNotificationSound()
+  }, [playNotificationSound, unlockAudio])
 
   return {
     isEnabled,
     toggleSound,
     playTestBell,
     needsAudioUnlock,
+    unlockAudio,
   }
 }

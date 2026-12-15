@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
 import {
   canManageCatalog,
   canManageSettings,
@@ -10,27 +9,19 @@ import {
 import type { StoreRole } from '@/src/generated/prisma'
 
 interface MobileNavProps {
-  storeSlug: string
   ordersBadgeCount: number
   storeRole: StoreRole
+  hasTables?: boolean
 }
 
 export function MobileNav({
-  storeSlug,
   ordersBadgeCount,
   storeRole,
+  hasTables = false,
 }: MobileNavProps) {
   const pathname = usePathname()
-  const [copied, setCopied] = useState(false)
   const canSettings = canManageSettings(storeRole)
   const canCatalog = canManageCatalog(storeRole)
-
-  const handleCopyLink = async () => {
-    const publicUrl = `${window.location.origin}/${storeSlug}`
-    await navigator.clipboard.writeText(publicUrl)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
 
   return (
     <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden">
@@ -64,6 +55,20 @@ export function MobileNav({
           <span className="text-lg leading-none">🛒</span>
           <span>Vender</span>
         </Link>
+
+        {hasTables && (
+          <Link
+            href="/mesas"
+            className={`flex shrink-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[10px] font-medium transition-colors ${
+              pathname === '/mesas' || pathname.startsWith('/mesas/')
+                ? 'text-gray-900 font-semibold'
+                : 'text-gray-500'
+            }`}
+          >
+            <span className="text-lg leading-none">🪑</span>
+            <span>Mesas</span>
+          </Link>
+        )}
 
         <Link
           href="/caja"

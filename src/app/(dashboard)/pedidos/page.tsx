@@ -6,6 +6,7 @@ import { prisma } from '@/src/lib/prisma'
 import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
 import { ColorVariant } from '@/src/types/catalog'
 import { PedidosOperaciones } from '@/src/modules/orders/conponents/PedidosOperaciones'
+import { getPendingTableRounds } from '@/src/modules/tables/table.queries'
 
 // Depende de la sesión y de las comandas en tiempo real.
 export const instant = false
@@ -25,8 +26,14 @@ export default async function PedidosPage() {
     customer: { select: { totalOrders: true, totalSpent: true } },
   } as const
 
-  const [store, activeOrders, todayCompleted, todayCancelled, products] =
-    await Promise.all([
+  const [
+    store,
+    activeOrders,
+    todayCompleted,
+    todayCancelled,
+    products,
+    tableRounds,
+  ] = await Promise.all([
       prisma.store.findUniqueOrThrow({
         where: { id: user.store.id },
         select: {
@@ -91,6 +98,9 @@ export default async function PedidosPage() {
           variants: true,
         },
       }),
+      user.store.hasTables
+        ? getPendingTableRounds(user.store.id)
+        : Promise.resolve([]),
     ])
 
   const orders = [...activeOrders, ...todayCompleted, ...todayCancelled]
@@ -152,6 +162,7 @@ export default async function PedidosPage() {
       <PedidosOperaciones
         orders={serializedOrders}
         catalogProducts={catalogProducts}
+        tableRounds={tableRounds}
         storeInfo={{
           name: store.name,
           businessType: store.businessType,

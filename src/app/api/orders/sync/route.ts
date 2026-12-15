@@ -21,13 +21,27 @@ export async function GET() {
 
   try {
     // Una sola consulta agrupada por estado trae los conteos y las fechas
-    // extremas; evita 3 viajes por sonda a Neon.
-    const groups = await prisma.order.groupBy({
-      by: ['status'],
-      where: { storeId },
-      _count: { _all: true },
-      _max: { updatedAt: true, createdAt: true },
-    })
+    // extremas; evita 3 viajes por sonda a Neon. En paralelo se consulta la
+    // huella de rondas de mesa pendientes para refrescar /pedidos y /mesas.
+    const [groups, pendingTableItems] = await Promise.all([
+      prisma.order.groupBy({
+        by: ['status'],
+        where: { storeId },
+        _count: { _all: true },
+        _max: { updatedAt: true, createdAt: true },
+      }),
+      prisma.tableSessionItem.aggregate({
+        where: {
+          status: 'PENDING_KITCHEN',
+          session: {
+            storeId,
+            status: { in: ['OPEN', 'BILL_REQUESTED'] },
+          },
+        },
+        _count: { _all: true },
+        _max: { createdAt: true },
+      }),
+    ])
 
     let totalOrders = 0
     let pendingCount = 0
@@ -48,6 +62,10 @@ export async function GET() {
       if (updatedAt > lastUpdatedAt) lastUpdatedAt = updatedAt
     }
 
+    const pendingTableItemsCount = pendingTableItems._count._all
+    const lastTableItemAt =
+      pendingTableItems._max.createdAt?.getTime() ?? 0
+
     // Al cambiar el día operativo (medianoche en America/Mexico_City) la huella
     // cambia aunque no haya pedidos nuevos, para que /pedidos refresque su
     // vista "de hoy" sin esperar a una venta.
@@ -55,10 +73,12 @@ export async function GET() {
 
     return NextResponse.json(
       {
-        fingerprint: `${dayKey}:${totalOrders}:${lastCreatedAt}:${lastUpdatedAt}`,
+        fingerprint: `${dayKey}:${totalOrders}:${lastCreatedAt}:${lastUpdatedAt}:${pendingTableItemsCount}:${lastTableItemAt}`,
         pendingCount,
         preparingCount,
-        actionableCount: pendingCount + preparingCount,
+        pendingTableItemsCount,
+        actionableCount:
+          pendingCount + preparingCount + pendingTableItemsCount,
       },
       {
         // Nunca cachear: es una sonda de cambios en tiempo real.
