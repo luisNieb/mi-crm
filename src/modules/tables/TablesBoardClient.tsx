@@ -3,13 +3,16 @@
 import { useMemo, useState } from 'react'
 
 import { Button } from '@/src/components/ui/Button'
+import type { ReceiptStoreInfo } from '@/src/modules/receipt/teceipt.generator'
 import { useTablesBoard } from './useTablesBoard'
 import { PrecheckPreviewModal } from './PrecheckPreviewModal'
+import { TableCheckoutDrawer } from './TableCheckoutDrawer'
 import type { PrecheckSessionData } from './precheck.generator'
 import {
   formatElapsedTime,
   formatMexicoDateTime,
   formatMexicoTime,
+  getTableItemPendingQuantity,
   groupSessionItemsByRound,
 } from './table.service'
 import {
@@ -181,6 +184,75 @@ function QuickTableVariantSelector({
   )
 }
 
+function MoveTableSelector({
+  currentTableId,
+  tables,
+  disabled,
+  onMove,
+}: {
+  currentTableId: string
+  tables: TableBoardTable[]
+  disabled: boolean
+  onMove: (targetTableId: string) => Promise<boolean>
+}) {
+  const [targetTableId, setTargetTableId] = useState('')
+  const [isMoving, setIsMoving] = useState(false)
+
+  const availableTables = tables.filter(
+    (table) =>
+      table.id !== currentTableId &&
+      table.status === 'AVAILABLE' &&
+      !table.session
+  )
+
+  const handleMove = async () => {
+    if (!targetTableId || isMoving || disabled) return
+    setIsMoving(true)
+    const moved = await onMove(targetTableId)
+    setIsMoving(false)
+    if (moved) setTargetTableId('')
+  }
+
+  return (
+    <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3">
+      <label
+        htmlFor="move-table-target"
+        className="mb-1 block text-[11px] font-bold text-gray-700"
+      >
+        Cambiar de mesa
+      </label>
+      <div className="flex items-center gap-1.5">
+        <select
+          id="move-table-target"
+          value={targetTableId}
+          onChange={(event) => setTargetTableId(event.target.value)}
+          disabled={disabled || isMoving || availableTables.length === 0}
+          className="h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-semibold text-gray-800 focus:border-gray-900 focus:outline-none disabled:bg-gray-50 disabled:text-gray-400"
+        >
+          <option value="">
+            {availableTables.length === 0
+              ? 'No hay mesas libres'
+              : 'Elegir mesa libre...'}
+          </option>
+          {availableTables.map((table) => (
+            <option key={table.id} value={table.id}>
+              {table.name}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          disabled={!targetTableId || disabled || isMoving}
+          onClick={() => void handleMove()}
+          className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-gray-900 px-3 text-[11px] font-bold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+        >
+          {isMoving ? 'Moviendo...' : 'Mover'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function TableCard({
   table,
   now,
@@ -199,6 +271,10 @@ function TableCard({
   const isBillRequested =
     table.status === 'BILL_REQUESTED' ||
     session?.status === 'BILL_REQUESTED'
+  const hasPartialPayments =
+    session?.items.some(
+      (item) => item.status !== 'CANCELLED' && item.paidQuantity > 0
+    ) ?? false
 
   if (isAvailable) {
     return (
@@ -273,7 +349,7 @@ function TableCard({
         </div>
         <div className="text-right">
           <span className="block text-[10px] font-semibold uppercase tracking-wide text-gray-400">
-            Total acumulado
+            {hasPartialPayments ? 'Saldo pendiente' : 'Total acumulado'}
           </span>
           <span className="text-base font-extrabold text-gray-900">
             ${formatMoney(session?.total ?? 0)}
@@ -311,6 +387,10 @@ export function TablesBoardClient({
   const { activeModal, activeTable } = board
   const [precheckTarget, setPrecheckTarget] =
     useState<PrecheckSessionData | null>(null)
+  const [checkoutTarget, setCheckoutTarget] = useState<{
+    table: TableBoardTable
+    session: TableSessionDTO
+  } | null>(null)
 
   const precheckStore = useMemo(
     () => ({
@@ -318,6 +398,29 @@ export function TablesBoardClient({
       brandColor: data.primaryColor,
     }),
     [data.storeName, data.primaryColor]
+  )
+
+  const receiptStore = useMemo<ReceiptStoreInfo>(
+    () => ({
+      name: data.storeName,
+      businessType: data.businessType,
+      whatsappNumber: data.whatsappNumber,
+      brandColor: data.primaryColor,
+      option1Label: data.labels.opt1,
+      option2Label: data.labels.opt2,
+      retailPriceLabel: data.labels.retailLabel,
+      wholesalePriceLabel: data.labels.wholesaleLabel,
+    }),
+    [
+      data.businessType,
+      data.labels.opt1,
+      data.labels.opt2,
+      data.labels.retailLabel,
+      data.labels.wholesaleLabel,
+      data.primaryColor,
+      data.storeName,
+      data.whatsappNumber,
+    ]
   )
 
   const handleOpenPrecheck = async () => {
@@ -890,6 +993,23 @@ export function TablesBoardClient({
                     </p>
                   )}
 
+                  <MoveTableSelector
+                    key={activeTable.id}
+                    currentTableId={activeTable.id}
+                    tables={board.tables}
+                    disabled={board.isMovingTable}
+                    onMove={(targetTableId) => {
+                      if (!activeTable.session) {
+                        return Promise.resolve(false)
+                      }
+                      return board.moveSession(
+                        activeTable.id,
+                        targetTableId,
+                        activeTable.session.id
+                      )
+                    }}
+                  />
+
                   <div className="mt-4">
                     {activeTable.session.items.length === 0 ? (
                       <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-6 text-center">
@@ -930,6 +1050,12 @@ export function TablesBoardClient({
                               {group.items.map((item) => {
                                 const status =
                                   ITEM_STATUS_LABELS[item.status]
+                                const isCancelled =
+                                  item.status === 'CANCELLED'
+                                const pendingQuantity =
+                                  getTableItemPendingQuantity(item)
+                                const pendingAmount =
+                                  item.unitPrice * pendingQuantity
                                 return (
                                   <div
                                     key={item.id}
@@ -964,8 +1090,14 @@ export function TablesBoardClient({
                                         >
                                           {status.label}
                                         </span>
-                                        {isOwner &&
-                                          item.status !== 'CANCELLED' && (
+                                        {item.paidQuantity > 0 &&
+                                          !isCancelled && (
+                                            <span className="inline-flex rounded-full bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold text-sky-700">
+                                              Pagado {item.paidQuantity}/
+                                              {item.quantity}
+                                            </span>
+                                          )}
+                                        {isOwner && !isCancelled && (
                                             <button
                                               type="button"
                                               disabled={
@@ -988,18 +1120,34 @@ export function TablesBoardClient({
                                           )}
                                       </div>
                                     </div>
-                                    <span
-                                      className={`shrink-0 text-xs font-extrabold ${
-                                        item.status === 'CANCELLED'
-                                          ? 'text-gray-400 line-through'
-                                          : 'text-gray-900'
-                                      }`}
-                                    >
-                                      $
-                                      {formatMoney(
-                                        item.unitPrice * item.quantity
+                                    <div className="shrink-0 text-right">
+                                      {isCancelled ? (
+                                        <span className="text-xs font-extrabold text-gray-400 line-through">
+                                          $
+                                          {formatMoney(
+                                            item.unitPrice * item.quantity
+                                          )}
+                                        </span>
+                                      ) : pendingQuantity === 0 ? (
+                                        <span className="text-[10px] font-bold text-emerald-700">
+                                          Pagado
+                                        </span>
+                                      ) : (
+                                        <>
+                                          <span className="block text-xs font-extrabold text-gray-900">
+                                            ${formatMoney(pendingAmount)}
+                                          </span>
+                                          {item.paidQuantity > 0 && (
+                                            <span className="block text-[9px] text-gray-400">
+                                              de $
+                                              {formatMoney(
+                                                item.unitPrice * item.quantity
+                                              )}
+                                            </span>
+                                          )}
+                                        </>
                                       )}
-                                    </span>
+                                    </div>
                                   </div>
                                 )
                               })}
@@ -1015,7 +1163,13 @@ export function TablesBoardClient({
                   <div className="mb-3 flex items-center justify-between">
                     <div>
                       <span className="block text-xs font-semibold text-gray-600">
-                        Subtotal en vivo
+                        {activeTable.session.items.some(
+                          (item) =>
+                            item.status !== 'CANCELLED' &&
+                            item.paidQuantity > 0
+                        )
+                          ? 'Saldo restante por cobrar'
+                          : 'Subtotal en vivo'}
                       </span>
                       <span className="text-[10px] text-gray-400">
                         Los impuestos y propina se definen al cobrar
@@ -1026,15 +1180,13 @@ export function TablesBoardClient({
                     </span>
                   </div>
 
-                  {/* Pre-cuenta (Fase 6) y espacio reservado para Cobro (Fase 7) */}
                   <div className="rounded-xl border border-dashed border-gray-300 bg-white p-3">
                     <p className="text-[11px] font-bold text-gray-700">
                       Pre-cuenta y cobro
                     </p>
                     <p className="mt-0.5 text-[10px] text-gray-500">
                       La pre-cuenta marca la mesa como &ldquo;Cuenta
-                      pedida&rdquo; y genera un PNG sin registrar la venta. El
-                      cobro estará disponible en la Fase 7.
+                      pedida&rdquo; y genera un PNG sin registrar la venta.
                     </p>
                     <div className="mt-2 grid grid-cols-2 gap-2">
                       <button
@@ -1051,11 +1203,17 @@ export function TablesBoardClient({
                       </button>
                       <button
                         type="button"
-                        disabled
-                        title="Disponible en Fase 7"
-                        className="inline-flex h-9 items-center justify-center rounded-xl border border-gray-200 bg-gray-50 px-2 text-[10px] font-bold text-gray-400"
+                        disabled={!activeTable.session}
+                        onClick={() => {
+                          if (!activeTable.session) return
+                          setCheckoutTarget({
+                            table: activeTable,
+                            session: activeTable.session,
+                          })
+                        }}
+                        className="inline-flex h-9 items-center justify-center rounded-xl bg-emerald-600 px-2 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                       >
-                        Cobrar cuenta (Fase 7)
+                        Cobrar cuenta
                       </button>
                     </div>
                   </div>
@@ -1097,6 +1255,18 @@ export function TablesBoardClient({
           store={precheckStore}
           session={precheckTarget}
           onClose={() => setPrecheckTarget(null)}
+        />
+      )}
+
+      {checkoutTarget && (
+        <TableCheckoutDrawer
+          key={`${checkoutTarget.table.id}-${checkoutTarget.session.id}`}
+          table={checkoutTarget.table}
+          session={checkoutTarget.session}
+          coupons={data.coupons}
+          storeInfo={receiptStore}
+          onClose={() => setCheckoutTarget(null)}
+          onCompleted={(result) => board.applyCheckoutResult(result)}
         />
       )}
     </div>

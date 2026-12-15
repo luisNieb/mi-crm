@@ -101,7 +101,7 @@ export function ReceiptPreviewModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
       <div className="flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
           <div>
@@ -133,6 +133,7 @@ export function ReceiptPreviewModal({
               Generando comprobante...
             </div>
           ) : (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={previewUrl}
               alt={`${isComanda ? 'Comanda' : 'Nota de remisión'} #${order.folio}`}

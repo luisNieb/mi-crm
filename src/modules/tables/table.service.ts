@@ -2,6 +2,8 @@ import {
   MEXICO_TIME_ZONE,
   getMexicoDateKey,
 } from '@/src/lib/date-mx'
+import { validateAndCalculateCoupon } from '@/src/modules/coupons/coupon.calculations'
+import type { CouponForCalculation } from '@/src/modules/coupons/coupon.types'
 import type {
   TableBoardTable,
   TableSessionDTO,
@@ -25,14 +27,31 @@ export function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
-/** Suma únicamente las partidas que no fueron canceladas. */
+/** Unidades pendientes de cobrar de una partida activa. */
+export function getTableItemPendingQuantity(item: {
+  quantity: number
+  paidQuantity?: number
+  status?: string
+}): number {
+  if (item.status === 'CANCELLED') return 0
+  const paid = Math.max(0, Math.floor(item.paidQuantity ?? 0))
+  return Math.max(0, Math.max(0, Math.floor(item.quantity)) - paid)
+}
+
+/** Suma el saldo pendiente de las partidas activas (excluye canceladas y pagadas). */
 export function calculateSessionTotal(
-  items: Array<Pick<TableSessionItemDTO, 'quantity' | 'unitPrice' | 'status'>>
+  items: Array<{
+    quantity: number
+    paidQuantity?: number
+    unitPrice: number
+    status: string
+  }>
 ): number {
   return roundCurrency(
     items.reduce((total, item) => {
       if (item.status === 'CANCELLED') return total
-      return total + Math.max(0, item.quantity) * Math.max(0, item.unitPrice)
+      const pending = getTableItemPendingQuantity(item)
+      return total + pending * Math.max(0, item.unitPrice)
     }, 0)
   )
 }
@@ -94,6 +113,245 @@ export function calculateTableBoardSummary(
 
 export function canTableBeInactive(status: string): boolean {
   return status !== 'OCCUPIED' && status !== 'BILL_REQUESTED'
+}
+
+export interface TableCheckoutItemSource {
+  id: string
+  productId: string
+  productName: string
+  variantLabel: string | null
+  quantity: number
+  paidQuantity?: number
+  unitPrice: number
+  status: string
+}
+
+export interface TableCheckoutLine {
+  itemId: string
+  productId: string
+  productName: string
+  variantLabel: string | null
+  quantityToPay: number
+  unitPrice: number
+  lineTotal: number
+}
+
+export type BuildTableCheckoutLinesResult =
+  | {
+      success: true
+      lines: TableCheckoutLine[]
+      subtotal: number
+    }
+  | { success: false; error: string }
+
+/** Resuelve las partidas y cantidades que cubrirá un cobro (completo o dividido). */
+export function buildTableCheckoutLines(
+  items: TableCheckoutItemSource[],
+  mode: 'FULL' | 'SPLIT_ITEMS',
+  splitItems: Array<{ itemId: string; quantityToPay: number }> = []
+): BuildTableCheckoutLinesResult {
+  const activeItems = items.filter((item) => item.status !== 'CANCELLED')
+
+  if (mode === 'FULL') {
+    const lines: TableCheckoutLine[] = []
+    for (const item of activeItems) {
+      const pending = getTableItemPendingQuantity(item)
+      if (pending <= 0) continue
+      const unitPrice = roundCurrency(Math.max(0, item.unitPrice))
+      lines.push({
+        itemId: item.id,
+        productId: item.productId,
+        productName: item.productName,
+        variantLabel: item.variantLabel,
+        quantityToPay: pending,
+        unitPrice,
+        lineTotal: roundCurrency(unitPrice * pending),
+      })
+    }
+
+    if (lines.length === 0) {
+      return {
+        success: false,
+        error: 'No hay saldo pendiente por cobrar en esta cuenta.',
+      }
+    }
+
+    return {
+      success: true,
+      lines,
+      subtotal: roundCurrency(
+        lines.reduce((sum, line) => sum + line.lineTotal, 0)
+      ),
+    }
+  }
+
+  if (!splitItems || splitItems.length === 0) {
+    return {
+      success: false,
+      error: 'Selecciona al menos una partida para dividir la cuenta.',
+    }
+  }
+
+  const seen = new Set<string>()
+  const lines: TableCheckoutLine[] = []
+
+  for (const selection of splitItems) {
+    if (seen.has(selection.itemId)) {
+      return {
+        success: false,
+        error: 'No puedes cobrar dos veces la misma partida en este pago.',
+      }
+    }
+    seen.add(selection.itemId)
+
+    const item = activeItems.find((entry) => entry.id === selection.itemId)
+    if (!item) {
+      return {
+        success: false,
+        error:
+          'Una de las partidas seleccionadas ya no está disponible o fue cancelada.',
+      }
+    }
+
+    const pending = getTableItemPendingQuantity(item)
+    if (pending <= 0) {
+      return {
+        success: false,
+        error: `La partida "${item.productName}" ya está pagada.`,
+      }
+    }
+
+    const quantityToPay = Math.floor(selection.quantityToPay)
+    if (!Number.isFinite(quantityToPay) || quantityToPay < 1) {
+      return {
+        success: false,
+        error: 'La cantidad a pagar debe ser al menos 1.',
+      }
+    }
+    if (quantityToPay > pending) {
+      return {
+        success: false,
+        error: `La partida "${item.productName}" solo tiene ${pending} ${
+          pending === 1 ? 'unidad pendiente' : 'unidades pendientes'
+        }.`,
+      }
+    }
+
+    const unitPrice = roundCurrency(Math.max(0, item.unitPrice))
+    lines.push({
+      itemId: item.id,
+      productId: item.productId,
+      productName: item.productName,
+      variantLabel: item.variantLabel,
+      quantityToPay,
+      unitPrice,
+      lineTotal: roundCurrency(unitPrice * quantityToPay),
+    })
+  }
+
+  if (lines.length === 0) {
+    return {
+      success: false,
+      error: 'Selecciona al menos una partida para dividir la cuenta.',
+    }
+  }
+
+  return {
+    success: true,
+    lines,
+    subtotal: roundCurrency(
+      lines.reduce((sum, line) => sum + line.lineTotal, 0)
+    ),
+  }
+}
+
+export type TableCheckoutCalculationResult =
+  | {
+      success: true
+      lines: TableCheckoutLine[]
+      subtotal: number
+      discountAmount: number
+      couponCode: string | null
+      tipAmount: number
+      totalAmount: number
+    }
+  | { success: false; error: string }
+
+/**
+ * Calcula el cobro final: subtotal de partidas seleccionadas, cupón opcional
+ * sobre productos, propina y total a registrar en la Order.
+ */
+export function calculateTableCheckout(input: {
+  items: TableCheckoutItemSource[]
+  mode: 'FULL' | 'SPLIT_ITEMS'
+  splitItems?: Array<{ itemId: string; quantityToPay: number }>
+  coupon?: CouponForCalculation | null
+  couponCode?: string | null
+  tipAmount?: number
+  now?: Date
+}): TableCheckoutCalculationResult {
+  const rawTip = input.tipAmount ?? 0
+  if (!Number.isFinite(rawTip) || rawTip < 0) {
+    return { success: false, error: 'La propina no puede ser negativa.' }
+  }
+  const tipAmount = roundCurrency(rawTip)
+
+  const linesResult = buildTableCheckoutLines(
+    input.items,
+    input.mode,
+    input.splitItems ?? []
+  )
+  if (!linesResult.success) return linesResult
+
+  const normalizedCouponCode =
+    input.couponCode?.trim().toUpperCase() || null
+  let discountAmount = 0
+  let couponCode: string | null = null
+
+  if (normalizedCouponCode) {
+    const validation = validateAndCalculateCoupon(
+      input.coupon ?? null,
+      linesResult.subtotal,
+      input.now ?? new Date()
+    )
+    if (!validation.valid) {
+      return { success: false, error: validation.error }
+    }
+    discountAmount = validation.discountAmount
+    couponCode = normalizedCouponCode
+  }
+
+  const totalAmount = roundCurrency(
+    Math.max(0, linesResult.subtotal - discountAmount) + tipAmount
+  )
+
+  return {
+    success: true,
+    lines: linesResult.lines,
+    subtotal: linesResult.subtotal,
+    discountAmount,
+    couponCode,
+    tipAmount,
+    totalAmount,
+  }
+}
+
+/** Separa la etiqueta visual de variante en los campos color/talla de OrderItem. */
+export function splitVariantLabel(variantLabel: string | null): {
+  color: string
+  size: string
+} {
+  const label = variantLabel?.trim()
+  if (!label) return { color: 'Estándar', size: 'Único' }
+
+  const parts = label.split(' · ')
+  if (parts.length >= 2) {
+    return {
+      color: parts[0],
+      size: parts.slice(1).join(' · '),
+    }
+  }
+  return { color: label, size: 'Único' }
 }
 
 /**
@@ -193,6 +451,7 @@ export function serializeSession(
       productName: string
       variantLabel: string | null
       quantity: number
+      paidQuantity: number
       unitPrice: number
       roundNumber: number
       notes: string | null
@@ -208,6 +467,7 @@ export function serializeSession(
     productName: item.productName,
     variantLabel: item.variantLabel,
     quantity: item.quantity,
+    paidQuantity: item.paidQuantity ?? 0,
     unitPrice: item.unitPrice,
     roundNumber: item.roundNumber,
     notes: item.notes,

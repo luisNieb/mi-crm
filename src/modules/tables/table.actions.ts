@@ -11,9 +11,16 @@ import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { notifyLowStockIfNeeded } from '@/src/modules/notifications/low-stock.service'
 import {
+  calculateSessionTotal,
+  calculateTableCheckout,
   generateNextTableNames,
   serializeSession,
+  splitVariantLabel,
 } from './table.service'
+import {
+  CheckoutTableSessionSchema,
+  MoveTableSessionSchema,
+} from './table.schema'
 import {
   prepareTableSessionItemsInTx,
   restoreCancelledTableItemStockInTx,
@@ -24,10 +31,14 @@ import type {
   BulkCreateTablesResult,
   CancelTableItemInput,
   CancelTableItemResult,
+  CheckoutTableSessionInput,
+  CheckoutTableSessionResult,
   CreateStoreTableInput,
   DeleteTableResult,
   MarkTableRoundServedInput,
   MarkTableRoundServedResult,
+  MoveTableSessionInput,
+  MoveTableSessionResult,
   OpenTableSessionInput,
   OpenTableSessionResult,
   RequestTableBillResult,
@@ -834,6 +845,410 @@ export async function cancelTableItemAction(
         err instanceof Error
           ? err.message
           : 'No se pudo cancelar la partida.',
+    }
+  }
+}
+
+export async function checkoutTableSessionAction(
+  input: CheckoutTableSessionInput
+): Promise<CheckoutTableSessionResult> {
+  try {
+    const { store } = await getTableOperationalContext()
+    const parsed = CheckoutTableSessionSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0].message }
+    }
+
+    const data = parsed.data
+
+    const result = await prisma.$transaction(async (tx) => {
+      const session = await tx.tableSession.findFirst({
+        where: { id: data.sessionId, storeId: store.id },
+        include: {
+          table: {
+            select: { id: true, name: true, status: true },
+          },
+          items: {
+            orderBy: sessionItemsOrderBy,
+          },
+        },
+      })
+
+      if (!session) {
+        throw new Error('Cuenta de mesa no encontrada.')
+      }
+      if (session.status !== 'OPEN' && session.status !== 'BILL_REQUESTED') {
+        throw new Error('La cuenta de mesa ya está cerrada.')
+      }
+
+      const now = new Date()
+      const normalizedCouponCode =
+        data.couponCode?.trim().toUpperCase() || null
+
+      let couponRecord = null
+      if (normalizedCouponCode) {
+        couponRecord = await tx.coupon.findFirst({
+          where: {
+            storeId: store.id,
+            code: { equals: normalizedCouponCode, mode: 'insensitive' },
+          },
+        })
+      }
+
+      const calculation = calculateTableCheckout({
+        items: session.items,
+        mode: data.mode,
+        splitItems: data.splitItems ?? [],
+        coupon: couponRecord
+          ? {
+              code: couponRecord.code,
+              discountType: couponRecord.discountType,
+              value: couponRecord.value,
+              minOrderAmount: couponRecord.minOrderAmount,
+              expiresAt: couponRecord.expiresAt,
+              maxUses: couponRecord.maxUses,
+              usedCount: couponRecord.usedCount,
+              active: couponRecord.active,
+            }
+          : null,
+        couponCode: normalizedCouponCode,
+        tipAmount: data.tipAmount ?? 0,
+        now,
+      })
+
+      if (!calculation.success) {
+        throw new Error(calculation.error)
+      }
+
+      if (couponRecord) {
+        const incrementResult = await tx.coupon.updateMany({
+          where: {
+            id: couponRecord.id,
+            storeId: store.id,
+            active: true,
+            ...(couponRecord.maxUses != null
+              ? { usedCount: { lt: couponRecord.maxUses } }
+              : {}),
+          },
+          data: { usedCount: { increment: 1 } },
+        })
+        if (incrementResult.count === 0) {
+          throw new Error('Este cupón ya alcanzó su límite de usos.')
+        }
+      }
+
+      const lastOrder = await tx.order.findFirst({
+        where: { storeId: store.id },
+        orderBy: { folio: 'desc' },
+        select: { folio: true },
+      })
+      const nextFolio = (lastOrder?.folio ?? 0) + 1
+
+      const customerName =
+        data.customerName?.trim() ||
+        session.guestName?.trim() ||
+        'Consumo en mesa'
+      const notes = data.notes?.trim() || session.notes || null
+
+      const lineProductIds = Array.from(
+        new Set(calculation.lines.map((line) => line.productId))
+      )
+      const existingProducts = lineProductIds.length
+        ? await tx.product.findMany({
+            where: { storeId: store.id, id: { in: lineProductIds } },
+            select: { id: true },
+          })
+        : []
+      const existingProductIds = new Set(
+        existingProducts.map((product) => product.id)
+      )
+
+      const createdOrder = await tx.order.create({
+        data: {
+          folio: nextFolio,
+          storeId: store.id,
+          customerId: null,
+          customerName,
+          customerPhone: null,
+          status: 'COMPLETED',
+          source: 'POS',
+          paymentMethod: data.paymentMethod,
+          isWholesale: false,
+          totalAmount: calculation.totalAmount,
+          couponCode: calculation.couponCode,
+          discountAmount: calculation.discountAmount,
+          tipAmount: calculation.tipAmount,
+          tableSessionId: session.id,
+          tableName: session.table.name,
+          notes,
+          confirmedAt: now,
+          items: {
+            create: calculation.lines.map((line) => {
+              const variant = splitVariantLabel(line.variantLabel)
+              return {
+                productId: existingProductIds.has(line.productId)
+                  ? line.productId
+                  : null,
+                productName: line.productName,
+                color: variant.color,
+                size: variant.size,
+                quantity: line.quantityToPay,
+                unitPrice: line.unitPrice,
+              }
+            }),
+          },
+        },
+        select: {
+          id: true,
+          folio: true,
+          customerName: true,
+          createdAt: true,
+        },
+      })
+
+      const paidByItem = new Map<string, number>()
+      for (const line of calculation.lines) {
+        await tx.tableSessionItem.update({
+          where: { id: line.itemId },
+          data: { paidQuantity: { increment: line.quantityToPay } },
+        })
+        paidByItem.set(
+          line.itemId,
+          (paidByItem.get(line.itemId) ?? 0) + line.quantityToPay
+        )
+      }
+
+      const activeItems = session.items.filter(
+        (item) => item.status !== 'CANCELLED'
+      )
+      const allPaid =
+        activeItems.length > 0 &&
+        activeItems.every((item) => {
+          const newPaid =
+            item.paidQuantity + (paidByItem.get(item.id) ?? 0)
+          return newPaid >= item.quantity
+        })
+
+      if (allPaid) {
+        await tx.tableSession.update({
+          where: { id: session.id },
+          data: { status: 'CLOSED', closedAt: now },
+        })
+        await tx.storeTable.update({
+          where: { id: session.tableId },
+          data: { status: 'AVAILABLE' },
+        })
+      }
+
+      const updatedSession = await tx.tableSession.findUniqueOrThrow({
+        where: { id: session.id },
+        include: {
+          items: {
+            orderBy: sessionItemsOrderBy,
+          },
+        },
+      })
+
+      const remainingBalance = allPaid
+        ? 0
+        : calculateSessionTotal(updatedSession.items)
+
+      return {
+        createdOrder,
+        session: updatedSession,
+        sessionClosed: allPaid,
+        tableId: session.tableId,
+        tableName: session.table.name,
+        tableStatus: allPaid ? 'AVAILABLE' : session.table.status,
+        remainingBalance,
+        calculation,
+        customerName,
+        notes,
+        now,
+      }
+    })
+
+    revalidatePath('/mesas')
+    revalidatePath('/ventas')
+    revalidatePath('/pedidos')
+    revalidatePath('/caja')
+    revalidatePath('/configuracion')
+    revalidatePath(`/${store.slug}`)
+
+    const {
+      createdOrder,
+      session: updatedSession,
+      sessionClosed,
+      tableId,
+      tableName,
+      tableStatus,
+      remainingBalance,
+      calculation,
+      customerName,
+      notes,
+      now,
+    } = result
+
+    return {
+      success: true,
+      receipt: {
+        id: createdOrder.id,
+        folio: createdOrder.folio,
+        customerName,
+        customerPhone: null,
+        status: 'COMPLETED',
+        source: 'POS',
+        paymentMethod: data.paymentMethod,
+        isWholesale: false,
+        totalAmount: calculation.totalAmount,
+        couponCode: calculation.couponCode,
+        discountAmount: calculation.discountAmount,
+        tipAmount: calculation.tipAmount,
+        tableSessionId: updatedSession.id,
+        tableName,
+        notes,
+        confirmedAt: now.toISOString(),
+        createdAt: createdOrder.createdAt.toISOString(),
+        items: calculation.lines.map((line) => {
+          const variant = splitVariantLabel(line.variantLabel)
+          return {
+            productName: line.productName,
+            color: variant.color,
+            size: variant.size,
+            quantity: line.quantityToPay,
+            unitPrice: line.unitPrice,
+          }
+        }),
+      },
+      session: sessionClosed ? null : serializeSession(updatedSession),
+      sessionClosed,
+      tableId,
+      tableStatus,
+      remainingBalance,
+    }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cobrar la cuenta de la mesa.',
+    }
+  }
+}
+
+export async function moveTableSessionAction(
+  input: MoveTableSessionInput
+): Promise<MoveTableSessionResult> {
+  try {
+    const { store } = await getTableOperationalContext()
+    const parsed = MoveTableSessionSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0].message }
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const session = await tx.tableSession.findFirst({
+        where: { id: parsed.data.sessionId, storeId: store.id },
+        select: {
+          id: true,
+          tableId: true,
+          status: true,
+        },
+      })
+
+      if (!session) {
+        throw new Error('Cuenta de mesa no encontrada.')
+      }
+      if (session.status !== 'OPEN' && session.status !== 'BILL_REQUESTED') {
+        throw new Error('Solo se pueden mover cuentas de mesa abiertas.')
+      }
+      if (session.tableId === parsed.data.targetTableId) {
+        throw new Error('La mesa destino debe ser diferente a la actual.')
+      }
+
+      const sourceTable = await tx.storeTable.findFirst({
+        where: { id: session.tableId, storeId: store.id },
+        select: { id: true, name: true },
+      })
+      if (!sourceTable) {
+        throw new Error('Mesa origen no encontrada.')
+      }
+
+      const targetTable = await tx.storeTable.findFirst({
+        where: { id: parsed.data.targetTableId, storeId: store.id },
+        select: { id: true, name: true, status: true },
+      })
+      if (!targetTable) {
+        throw new Error('Mesa destino no encontrada.')
+      }
+      if (targetTable.status !== 'AVAILABLE') {
+        throw new Error('La mesa destino no está disponible.')
+      }
+
+      const targetActiveSession = await tx.tableSession.findFirst({
+        where: {
+          storeId: store.id,
+          tableId: targetTable.id,
+          status: { in: ['OPEN', 'BILL_REQUESTED'] },
+        },
+        select: { id: true },
+      })
+      if (targetActiveSession) {
+        throw new Error('La mesa destino ya tiene una cuenta abierta.')
+      }
+
+      const targetStatus: 'OCCUPIED' | 'BILL_REQUESTED' =
+        session.status === 'BILL_REQUESTED' ? 'BILL_REQUESTED' : 'OCCUPIED'
+
+      await tx.tableSession.update({
+        where: { id: session.id },
+        data: { tableId: targetTable.id },
+      })
+      await tx.storeTable.update({
+        where: { id: sourceTable.id },
+        data: { status: 'AVAILABLE' },
+      })
+      await tx.storeTable.update({
+        where: { id: targetTable.id },
+        data: { status: targetStatus },
+      })
+
+      const updatedSession = await tx.tableSession.findUniqueOrThrow({
+        where: { id: session.id },
+        include: {
+          items: {
+            orderBy: sessionItemsOrderBy,
+          },
+        },
+      })
+
+      return {
+        session: updatedSession,
+        sourceTableId: sourceTable.id,
+        targetTableId: targetTable.id,
+        targetTableName: targetTable.name,
+        targetTableStatus: targetStatus,
+      }
+    })
+
+    revalidatePath('/mesas')
+    revalidatePath('/pedidos')
+    revalidatePath('/configuracion')
+
+    return {
+      success: true,
+      session: serializeSession(result.session),
+      sourceTableId: result.sourceTableId,
+      targetTableId: result.targetTableId,
+      targetTableName: result.targetTableName,
+      targetTableStatus: result.targetTableStatus,
+    }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cambiar la mesa de la cuenta.',
     }
   }
 }

@@ -133,13 +133,14 @@ export async function getPendingTableRounds(
 export async function getTablesBoardData(
   storeId: string
 ): Promise<TablesBoardData> {
-  const [store, products, tables] = await Promise.all([
+  const [store, products, tables, coupons] = await Promise.all([
     prisma.store.findUniqueOrThrow({
       where: { id: storeId },
       select: {
         name: true,
         primaryColor: true,
         businessType: true,
+        whatsappNumber: true,
         option1Label: true,
         option2Label: true,
         retailPriceLabel: true,
@@ -193,6 +194,7 @@ export async function getTablesBoardData(
                 productName: true,
                 variantLabel: true,
                 quantity: true,
+                paidQuantity: true,
                 unitPrice: true,
                 roundNumber: true,
                 notes: true,
@@ -204,6 +206,20 @@ export async function getTablesBoardData(
         },
       },
     }),
+    prisma.coupon.findMany({
+      where: { storeId, active: true },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        code: true,
+        discountType: true,
+        value: true,
+        minOrderAmount: true,
+        expiresAt: true,
+        maxUses: true,
+        usedCount: true,
+        active: true,
+      },
+    }),
   ])
 
   const labels = getStoreLabels(store)
@@ -212,6 +228,8 @@ export async function getTablesBoardData(
   return {
     storeName: store.name,
     primaryColor: store.primaryColor,
+    businessType: store.businessType,
+    whatsappNumber: store.whatsappNumber,
     trackStock: store.trackStock,
     labels: {
       opt1: labels.opt1,
@@ -219,6 +237,16 @@ export async function getTablesBoardData(
       retailLabel: priceLabels.retailPriceLabel,
       wholesaleLabel: priceLabels.wholesalePriceLabel,
     },
+    coupons: coupons.map((coupon) => ({
+      code: coupon.code,
+      discountType: coupon.discountType,
+      value: coupon.value,
+      minOrderAmount: coupon.minOrderAmount,
+      expiresAt: coupon.expiresAt ? coupon.expiresAt.toISOString() : null,
+      maxUses: coupon.maxUses,
+      usedCount: coupon.usedCount,
+      active: coupon.active,
+    })),
     products: products.map((product) => ({
       id: product.id,
       name: product.name,

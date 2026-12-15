@@ -1,9 +1,11 @@
 import type {
+  BusinessType,
   TableItemStatus,
   TableSessionStatus,
   TableStatus,
 } from '@/src/generated/prisma'
 import type { ColorVariant } from '@/src/types/catalog'
+import type { PaymentMethod } from '@/src/modules/orders/payment-method'
 
 /** Mesa serializada para la tarjeta de configuración de salón. */
 export interface StoreTableSetupItem {
@@ -22,6 +24,7 @@ export interface TableSessionItemDTO {
   productName: string
   variantLabel: string | null
   quantity: number
+  paidQuantity: number
   unitPrice: number
   roundNumber: number
   notes: string | null
@@ -70,11 +73,25 @@ export interface TableBoardLabels {
   wholesaleLabel: string
 }
 
+export interface TableBoardCoupon {
+  code: string
+  discountType: 'PERCENT' | 'FIXED'
+  value: number
+  minOrderAmount: number | null
+  expiresAt: string | null
+  maxUses: number | null
+  usedCount: number
+  active: boolean
+}
+
 export interface TablesBoardData {
   storeName: string
   primaryColor: string
+  businessType: BusinessType
+  whatsappNumber: string
   trackStock: boolean
   labels: TableBoardLabels
+  coupons: TableBoardCoupon[]
   tables: TableBoardTable[]
   products: TableProduct[]
 }
@@ -189,5 +206,73 @@ export type CancelTableItemResult =
       success: true
       session: TableSessionDTO
       tableId: string
+    }
+  | { error: string }
+
+export interface CheckoutTableSessionInput {
+  sessionId: string
+  mode: 'FULL' | 'SPLIT_ITEMS'
+  paymentMethod: PaymentMethod
+  couponCode?: string | null
+  tipAmount?: number
+  splitItems?: Array<{ itemId: string; quantityToPay: number }>
+  customerName?: string | null
+  notes?: string | null
+}
+
+export interface MoveTableSessionInput {
+  sessionId: string
+  targetTableId: string
+}
+
+export interface TableCheckoutReceiptItem {
+  productName: string
+  color: string
+  size: string
+  quantity: number
+  unitPrice: number
+}
+
+export interface TableCheckoutReceiptData {
+  id: string
+  folio: number
+  customerName: string
+  customerPhone: string | null
+  status: 'COMPLETED'
+  source: 'POS'
+  paymentMethod: PaymentMethod
+  isWholesale: boolean
+  totalAmount: number
+  couponCode: string | null
+  discountAmount: number
+  tipAmount: number
+  tableSessionId: string
+  tableName: string
+  notes: string | null
+  confirmedAt: string
+  createdAt: string
+  items: TableCheckoutReceiptItem[]
+}
+
+export type CheckoutTableSessionResult =
+  | {
+      success: true
+      receipt: TableCheckoutReceiptData
+      session: TableSessionDTO | null
+      sessionClosed: boolean
+      tableId: string
+      tableStatus: TableStatus
+      remainingBalance: number
+    }
+  | { error: string }
+
+export type MoveTableSessionResult =
+  | {
+      success: true
+      session: TableSessionDTO
+      sourceTableId: string
+      targetTableId: string
+      targetTableName: string
+      targetTableStatus: TableStatus
     }
   | { error: string }

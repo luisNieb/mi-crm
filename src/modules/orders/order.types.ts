@@ -15,6 +15,9 @@ export interface SerializedOrder extends EditableOrder {
   deliveryCity?: string | null
   deliveryReferences?: string | null
   deliveryFee?: number
+  tableSessionId?: string | null
+  tableName?: string | null
+  tipAmount?: number
   createdAt: string
   confirmedAt: string | null
   /** Momento del último cambio (incluye la cancelación). */

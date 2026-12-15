@@ -236,6 +236,9 @@ model Order {
   deliveryReferences   String?
   deliveryFee          Float            @default(0)
   notes         String?
+  tableSessionId String?
+  tableName      String?
+  tipAmount      Float            @default(0)
   items         OrderItem[]
   // Fecha/hora en que la orden pasa a COMPLETED (venta realizada).
   confirmedAt   DateTime?
@@ -428,6 +431,7 @@ model TableSessionItem {
   productName  String
   variantLabel String?
   quantity     Int
+  paidQuantity Int      @default(0)
   unitPrice    Float
   roundNumber  Int      @default(1)
   notes        String?

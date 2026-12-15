@@ -7,6 +7,7 @@ import { useOrdersSync } from '@/src/hooks/useOrdersSync'
 import {
   addItemsToTableSessionAction,
   cancelTableItemAction,
+  moveTableSessionAction,
   openTableSessionAction,
   requestTableBillAction,
 } from './table.actions'
@@ -19,6 +20,7 @@ import {
   type TableProductCombo,
 } from './table.product'
 import type {
+  CheckoutTableSessionResult,
   TableBoardTable,
   TableProduct,
   TableSessionDTO,
@@ -55,6 +57,7 @@ export function useTablesBoard(data: TablesBoardData) {
   const [cancellingItemId, setCancellingItemId] = useState<string | null>(
     null
   )
+  const [isMovingTable, setIsMovingTable] = useState(false)
 
   // Formulario de apertura de mesa
   const [guestName, setGuestName] = useState('')
@@ -398,6 +401,88 @@ export function useTablesBoard(data: TablesBoardData) {
     }
   }
 
+  const applyCheckoutResult = (
+    result: Extract<CheckoutTableSessionResult, { success: true }>
+  ) => {
+    setActionError(null)
+    setTables((previous) =>
+      previous.map((table) =>
+        table.id === result.tableId
+          ? {
+              ...table,
+              status: result.tableStatus,
+              session: result.sessionClosed
+                ? null
+                : result.session ?? table.session,
+            }
+          : table
+      )
+    )
+    if (result.sessionClosed) {
+      setActiveModal((previous) =>
+        previous && previous.tableId === result.tableId ? null : previous
+      )
+    }
+    setFeedback(
+      result.sessionClosed
+        ? 'Cuenta liquidada · mesa liberada'
+        : `Pago parcial registrado · saldo $${result.remainingBalance.toLocaleString('es-MX')}`
+    )
+    router.refresh()
+  }
+
+  const moveSession = async (
+    sourceTableId: string,
+    targetTableId: string,
+    sessionId: string
+  ): Promise<boolean> => {
+    if (isMovingTable) return false
+    setActionError(null)
+    setIsMovingTable(true)
+
+    try {
+      const result = await moveTableSessionAction({
+        sessionId,
+        targetTableId,
+      })
+      if ('error' in result) {
+        setActionError(result.error)
+        return false
+      }
+
+      setTables((previous) =>
+        previous.map((table) => {
+          if (table.id === result.sourceTableId) {
+            return { ...table, session: null, status: 'AVAILABLE' }
+          }
+          if (table.id === result.targetTableId) {
+            return {
+              ...table,
+              session: result.session,
+              status: result.targetTableStatus,
+            }
+          }
+          return table
+        })
+      )
+      setActiveModal((previous) =>
+        previous && previous.tableId === result.sourceTableId
+          ? { ...previous, tableId: result.targetTableId }
+          : previous
+      )
+      setFeedback(`Mesa movida a ${result.targetTableName}`)
+      router.refresh()
+      return true
+    } catch {
+      setActionError(
+        'No se pudo cambiar la mesa de la cuenta. Revisa tu conexión.'
+      )
+      return false
+    } finally {
+      setIsMovingTable(false)
+    }
+  }
+
   return {
     tables,
     summary,
@@ -409,8 +494,11 @@ export function useTablesBoard(data: TablesBoardData) {
     isSubmitting,
     isRequestingBill,
     cancellingItemId,
+    isMovingTable,
     requestBill,
     cancelItem,
+    applyCheckoutResult,
+    moveSession,
     openModal,
     closeModal,
     guestName,
