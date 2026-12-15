@@ -35,7 +35,8 @@ export function calculateEarnedUnits(
 ): number {
   if (loyaltyType === 'STAMPS') return STAMPS_PER_PURCHASE
   const safeAmount = Number.isFinite(totalAmount) ? Math.max(0, totalAmount) : 0
-  return Math.floor(safeAmount / POINTS_PER_CURRENCY_UNIT)
+  if (safeAmount <= 0) return 0
+  return Math.max(1, Math.floor(safeAmount / POINTS_PER_CURRENCY_UNIT))
 }
 
 export function loyaltyUnitLabel(

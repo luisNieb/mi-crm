@@ -166,7 +166,9 @@ export async function generateReceiptPngBlob(
     })
     if (discountAmount > 0) {
       breakdownRows.push({
-        label: `Cupón ${order.couponCode ?? 'aplicado'}`,
+        label: order.couponCode
+          ? `Cupón ${order.couponCode}`
+          : 'Descuento lealtad',
         value: `-$${discountAmount.toLocaleString('es-MX')} MXN`,
         valueColor: '#047857',
       })

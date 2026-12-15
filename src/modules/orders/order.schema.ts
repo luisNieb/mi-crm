@@ -61,8 +61,10 @@ export const CreateManualOrderSchema = z.object({
       })
     )
     .min(1, 'El carrito está vacío'),
+  customerId: z.string().min(1).optional().nullable(),
   customerName: z.string().trim().max(80).optional(),
   notes: z.string().trim().max(300).optional(),
+  redeemReward: z.boolean().optional(),
   /** Preparado para el corte de caja; aún no se muestra en la UI. */
   paymentMethod: ManualOrderPaymentMethodSchema.optional(),
 })
@@ -83,6 +85,7 @@ export interface ManualOrderReceipt {
   source: 'POS'
   isWholesale: boolean
   totalAmount: number
+  discountAmount?: number
   notes: string | null
   confirmedAt: string | null
   createdAt: string

@@ -33,6 +33,11 @@ export default async function VenderPage() {
         wholesaleMinAmount: true,
         enableOrderNotes: true,
         trackStock: true,
+        loyaltyEnabled: true,
+        loyaltyType: true,
+        loyaltyTarget: true,
+        loyaltyRewardDescription: true,
+        loyaltyRewardDiscount: true,
       },
     }),
     prisma.product.findMany({
@@ -101,6 +106,13 @@ export default async function VenderPage() {
           option2Label: labels.opt2,
           retailPriceLabel: priceLabels.retailPriceLabel,
           wholesalePriceLabel: priceLabels.wholesalePriceLabel,
+        }}
+        loyalty={{
+          loyaltyEnabled: store.loyaltyEnabled,
+          loyaltyType: store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS',
+          loyaltyTarget: store.loyaltyTarget,
+          loyaltyRewardDescription: store.loyaltyRewardDescription,
+          loyaltyRewardDiscount: store.loyaltyRewardDiscount,
         }}
       />
     </div>
