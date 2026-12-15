@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { BusinessType } from '@/src/generated/prisma'
 import { prisma } from '@/src/lib/prisma'
 import { createSession, deleteSession } from '@/src/lib/auth'
-import { TRIAL_DAYS } from '@/src/modules/subsbriptions/subscription'
+import { TRIAL_DURATION_MS } from '@/src/modules/subsbriptions/plans'
 import { getBusinessPreset } from '@/src/config/business-presets'
 import { normalizeStaffUsername } from '@/src/modules/team/team.utils'
 
@@ -66,7 +66,7 @@ export async function registerMerchantAction(formData: z.infer<typeof RegisterSc
   const preset = getBusinessPreset(businessType)
 
   const hashedPassword = await bcrypt.hash(password, 10)
-  const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
+  const trialEndsAt = new Date(Date.now() + TRIAL_DURATION_MS)
 
   const newUser = await prisma.user.create({
     data: {

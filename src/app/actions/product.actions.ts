@@ -48,7 +48,7 @@ function validationFailure(error: z.ZodError): ActionFailure {
   }
 }
 
-// Helper para obtener la tienda activa verificada y operativa (incluye validación de trial de 15 días)
+// Helper para obtener la tienda activa verificada y operativa (incluye validación de prueba gratuita)
 async function getAuthorizedStore() {
   const user = await getCurrentUser()
   if (!user || !user.store) throw new Error('No autorizado')

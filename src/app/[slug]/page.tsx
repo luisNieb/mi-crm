@@ -75,7 +75,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
     store.createdAt
   )
 
-  // Si la prueba de 15 días venció, sincronizamos el estado y pausamos el catálogo público
+  // Si la prueba gratuita venció, sincronizamos el estado y pausamos el catálogo público
   if (store.status === 'TRIAL' && access.isTrialExpired) {
     await prisma.store.update({
       where: { id: store.id },

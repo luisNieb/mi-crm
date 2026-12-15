@@ -1,8 +1,8 @@
 import { SubscriptionStatus } from "@/src/generated/prisma"
 import { prisma } from "@/src/lib/prisma"
+import { LEGACY_TRIAL_DAYS, TRIAL_DAYS } from "./plans"
 
-
-export const TRIAL_DAYS = 15
+export { TRIAL_DAYS, TRIAL_DURATION_MS, MONTHLY_PLAN_PRICE_MXN } from "./plans"
 
 export interface StoreAccessState {
   status: SubscriptionStatus
@@ -34,9 +34,12 @@ export function evaluateTrialState(
     }
   }
 
-  // Fallback para tiendas creadas antes de agregar trialEndsAt
+  // Las tiendas existentes conservan su fecha guardada. Solo las tiendas
+  // históricas sin `trialEndsAt` usan la ventana original para no acortarles
+  // el acceso que ya tenían.
   const effectiveEnd =
-    trialEndsAt ?? new Date(createdAt.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
+    trialEndsAt ??
+    new Date(createdAt.getTime() + LEGACY_TRIAL_DAYS * 24 * 60 * 60 * 1000)
 
   const diffMs = effectiveEnd.getTime() - Date.now()
   const daysRemaining = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)))
@@ -91,7 +94,7 @@ export async function assertStoreOperational(storeId: string) {
     store.createdAt
   )
 
-  // Si estaba en TRIAL y ya pasaron los 15 días, sincronizar estado a SUSPENDED en BD
+  // Si estaba en TRIAL y ya venció su periodo, sincronizar estado a SUSPENDED en BD
   if (store.status === 'TRIAL' && access.isTrialExpired) {
     await prisma.store.update({
       where: { id: store.id },
@@ -102,7 +105,7 @@ export async function assertStoreOperational(storeId: string) {
   if (access.status === 'SUSPENDED') {
     throw new Error(
       access.isTrialExpired
-        ? 'Tu prueba gratuita de 15 días ha finalizado. Contacta a soporte para activar tu plan.'
+        ? `Tu prueba gratuita de ${TRIAL_DAYS} días ha finalizado. Contacta a soporte para activar tu plan.`
         : 'Tu suscripción está suspendida. Reactiva tu cuenta para continuar.'
     )
   }

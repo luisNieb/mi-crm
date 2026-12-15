@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getCurrentUser } from '@/src/lib/auth'
 import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
+import { TRIAL_DAYS } from '@/src/modules/subsbriptions/plans'
 import { logoutAction } from '../actions/auth.actions'
 
 // Depende de la sesión actual: se renderiza por request
@@ -39,7 +40,7 @@ export default async function SuspendedPage() {
 
         <p className="mt-2 text-sm text-gray-600">
           {trialEnded
-            ? 'Tu prueba gratuita de 15 días ha finalizado. Tus productos y tu catálogo siguen guardados; solo dejaron de ser visibles para tus clientes.'
+            ? `Tu prueba gratuita de ${TRIAL_DAYS} días ha finalizado. Tus productos y tu catálogo siguen guardados; solo dejaron de ser visibles para tus clientes.`
             : 'Tu suscripción está suspendida. Tus productos y tu catálogo siguen guardados; solo dejaron de ser visibles para tus clientes.'}
         </p>
 

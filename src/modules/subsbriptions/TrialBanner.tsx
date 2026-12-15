@@ -1,5 +1,7 @@
 'use client'
 
+import { TRIAL_DAYS } from './plans'
+
 interface TrialBannerProps {
   storeName: string
   daysRemaining: number
@@ -12,7 +14,7 @@ export function TrialBanner({ storeName, daysRemaining }: TrialBannerProps) {
     `Hola, quiero activar el plan completo para mi tienda "${storeName}" en Catálogo Exprés IA.`
   )}`
 
-  const isUrgent = daysRemaining <= 4
+  const isUrgent = daysRemaining <= 2
 
   return (
     <div
@@ -25,7 +27,7 @@ export function TrialBanner({ storeName, daysRemaining }: TrialBannerProps) {
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
         <p className="font-medium">
           {daysRemaining === 1
-            ? '⏳ Hoy vence tu prueba gratuita de 15 días.'
+            ? `⏳ Hoy vence tu prueba gratuita de ${TRIAL_DAYS} días.`
             : `🎁 Te quedan ${daysRemaining} días de prueba gratuita.`}
         </p>
         <a
