@@ -217,7 +217,7 @@ export default async function Home() {
   const panelHref = '/vender'
 
   return (
-    <div className="min-h-dvh scroll-smooth bg-white text-slate-950">
+    <div className="min-h-dvh scroll-smooth bg-[#FAF7F2] text-[#1B2A28]">
       <LandingNavbar
         isAuthenticated={isAuthenticated}
         panelHref={panelHref}
@@ -226,7 +226,7 @@ export default async function Home() {
         <HeroSection demoStores={demoStores} />
         <HowItWorksSection />
         <CatalogCustomizationSection />
-        <BusinessVerticalsSection demoStores={demoStores} />
+        <BusinessVerticalsSection />
         <FeaturesGridSection />
         <PricingSection />
         <FaqSection />

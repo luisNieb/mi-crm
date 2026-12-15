@@ -167,34 +167,34 @@ export function CatalogCustomizationSection() {
   return (
     <section
       id="personalizacion"
-      className="scroll-mt-20 bg-white py-20 sm:py-24"
+      className="scroll-mt-20 bg-[#FAF7F2] py-20 sm:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-white">
-            <Palette className="h-3.5 w-3.5 text-emerald-300" aria-hidden />
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#E7F0EC] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-[#4E7A69]">
+            <Palette className="h-3.5 w-3.5" aria-hidden />
             Diseño a tu medida
           </span>
-          <h2 className="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
-            Tu catálogo con la personalidad de tu marca, no una plantilla genérica
+          <h2 className="mt-4 text-3xl font-black tracking-tight text-[#1B2A28] sm:text-4xl">
+            Prueba en vivo tarjetas, patrones y colores
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-slate-600">
-            Elige entre 4 estilos de tarjeta pensados para tu giro y combínalos
-            con 16 fondos y colores personalizados en un clic, sin contratar
-            diseñadores.
+          <p className="mt-4 text-base leading-relaxed text-[#526360]">
+            Elige entre 4 estilos de tarjeta y combínalos con 16 fondos y
+            colores personalizados. Todo se actualiza al instante en la vista
+            previa.
           </p>
         </div>
 
         <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-8">
           {/* Controles */}
           <div className="space-y-5 lg:col-span-7">
-            <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6">
+            <div className="rounded-3xl border border-[#E5DDD0] bg-white p-5 sm:p-6">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-[#526360]">
                     1. Estilo de tarjeta
                   </p>
-                  <h3 className="mt-1 text-base font-extrabold text-slate-950">
+                  <h3 className="mt-1 text-base font-extrabold text-[#1B2A28]">
                     ¿Cómo quieres mostrar tus productos?
                   </h3>
                 </div>
@@ -217,30 +217,30 @@ export function CatalogCustomizationSection() {
                       onClick={() => setCardStyle(style.id)}
                       className={`relative flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-left transition-all ${
                         active
-                          ? 'border-emerald-500 bg-white shadow-md shadow-emerald-900/5 ring-2 ring-emerald-500/15'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
+                          ? 'border-[#4E7A69] bg-[#F4F9F7] shadow-md shadow-[#1B2A28]/5 ring-2 ring-[#4E7A69]/15'
+                          : 'border-[#E5DDD0] bg-white hover:border-[#4E7A69]/40'
                       }`}
                     >
                       <span
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                           active
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'bg-[#4E7A69] text-white'
+                            : 'bg-[#F3EDE4] text-[#526360]'
                         }`}
                       >
                         <Icon className="h-4.5 w-4.5" aria-hidden />
                       </span>
                       <span className="min-w-0">
-                        <span className="flex items-center gap-1.5 text-sm font-extrabold text-slate-950">
+                        <span className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B2A28]">
                           {style.label}
                           {active && (
                             <Check
-                              className="h-3.5 w-3.5 text-emerald-600"
+                              className="h-3.5 w-3.5 text-[#4E7A69]"
                               aria-hidden
                             />
                           )}
                         </span>
-                        <span className="mt-1 block text-[11px] leading-relaxed text-slate-500">
+                        <span className="mt-1 block text-[11px] leading-relaxed text-[#526360]">
                           {style.description}
                         </span>
                       </span>
@@ -250,11 +250,11 @@ export function CatalogCustomizationSection() {
               </div>
             </div>
 
-            <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6">
-              <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">
+            <div className="rounded-3xl border border-[#E5DDD0] bg-white p-5 sm:p-6">
+              <p className="text-xs font-black uppercase tracking-[0.16em] text-[#526360]">
                 2. Fondo del catálogo
               </p>
-              <h3 className="mt-1 text-base font-extrabold text-slate-950">
+              <h3 className="mt-1 text-base font-extrabold text-[#1B2A28]">
                 Combina patrón y color de tu marca
               </h3>
 
@@ -280,28 +280,28 @@ export function CatalogCustomizationSection() {
                       )}
                       className={`relative h-16 cursor-pointer overflow-hidden rounded-xl border text-left transition-all ${
                         active
-                          ? 'border-emerald-500 ring-2 ring-emerald-500/25'
-                          : 'border-slate-200 hover:border-slate-400'
+                          ? 'border-[#4E7A69] ring-2 ring-[#4E7A69]/25'
+                          : 'border-[#E5DDD0] hover:border-[#4E7A69]/50'
                       }`}
                     >
                       {active && (
-                        <span className="absolute right-1.5 top-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white">
+                        <span className="absolute right-1.5 top-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-[#4E7A69] text-white">
                           <Check className="h-2.5 w-2.5" aria-hidden />
                         </span>
                       )}
-                      <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-white/95 px-1 py-0.5 text-center text-[9px] font-bold text-slate-800 shadow-sm">
+                      <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-white/95 px-1 py-0.5 text-center text-[9px] font-bold text-[#1B2A28] shadow-sm">
                         {item.label}
                       </span>
                     </button>
                   )
                 })}
               </div>
-              <p className="mt-2 text-[11px] font-medium text-slate-500">
+              <p className="mt-2 text-[11px] font-medium text-[#526360]">
                 y 8 estilos más en tu panel
               </p>
 
               <div className="mt-5">
-                <p className="text-xs font-bold text-slate-700">
+                <p className="text-xs font-bold text-[#1B2A28]">
                   3. Color del patrón
                 </p>
                 <div className="mt-2.5 grid grid-cols-5 gap-2">
@@ -322,15 +322,15 @@ export function CatalogCustomizationSection() {
                           style={{ backgroundColor: colorOption.hex }}
                           className={`flex h-8 w-8 items-center justify-center rounded-full transition-transform group-hover:scale-105 ${
                             active
-                              ? 'ring-2 ring-slate-900 ring-offset-2'
-                              : 'ring-1 ring-slate-200 ring-offset-2'
+                              ? 'ring-2 ring-[#1B2A28] ring-offset-2'
+                              : 'ring-1 ring-[#E5DDD0] ring-offset-2'
                           }`}
                         >
                           {active && (
                             <Check className="h-4 w-4 text-white" aria-hidden />
                           )}
                         </span>
-                        <span className="text-center text-[10px] font-semibold leading-tight text-slate-600">
+                        <span className="text-center text-[10px] font-semibold leading-tight text-[#526360]">
                           {colorOption.label}
                         </span>
                       </button>
@@ -343,23 +343,23 @@ export function CatalogCustomizationSection() {
 
           {/* Vista previa en vivo */}
           <div className="lg:sticky lg:top-24 lg:col-span-5">
-            <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-100 to-slate-200/70 p-5 sm:p-6">
+            <div className="rounded-3xl border border-[#E5DDD0] bg-[#F3EDE4] p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-3">
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-[#526360]">
                   Vista previa en vivo
                 </p>
-                <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 shadow-sm">
+                <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-[#1B2A28] shadow-sm">
                   {selectedStyle.label} · {selectedPattern.label}
                 </span>
               </div>
 
-              <div className="relative mx-auto w-full max-w-[320px] rounded-[2.5rem] border-[9px] border-slate-900 bg-slate-900 p-1.5 shadow-2xl shadow-slate-900/25">
-                <div className="mx-auto mb-1.5 h-1.5 w-16 rounded-full bg-slate-700" />
+              <div className="relative mx-auto w-full max-w-[320px] rounded-[2.5rem] border-[9px] border-[#1B2A28] bg-[#1B2A28] p-1.5 shadow-2xl shadow-[#1B2A28]/20">
+                <div className="mx-auto mb-1.5 h-1.5 w-16 rounded-full bg-[#3A4B47]" />
                 <div
                   style={previewBackground}
                   className="flex h-[560px] flex-col overflow-y-auto rounded-[1.9rem] p-3 no-scrollbar"
                 >
-                  <div className="mb-3 flex items-center justify-between rounded-2xl border border-slate-100 bg-white px-3 py-2 shadow-sm">
+                  <div className="mb-3 flex items-center justify-between rounded-2xl border border-[#E5DDD0] bg-white px-3 py-2 shadow-sm">
                     <div className="flex min-w-0 items-center gap-2">
                       <span
                         style={{ backgroundColor: patternColor }}
@@ -368,15 +368,15 @@ export function CatalogCustomizationSection() {
                         CK
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-[11px] font-extrabold text-slate-900">
+                        <p className="truncate text-[11px] font-extrabold text-[#1B2A28]">
                           Café Kuricá
                         </p>
-                        <p className="truncate text-[9px] text-slate-500">
+                        <p className="truncate text-[9px] text-[#526360]">
                           Catálogo en línea
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full bg-slate-900 px-2 py-1 text-[9px] font-bold text-white">
+                    <span className="rounded-full bg-[#1B2A28] px-2 py-1 text-[9px] font-bold text-white">
                       2
                     </span>
                   </div>
@@ -398,7 +398,7 @@ export function CatalogCustomizationSection() {
                 </div>
               </div>
 
-              <p className="mt-4 text-center text-xs leading-relaxed text-slate-500">
+              <p className="mt-4 text-center text-xs leading-relaxed text-[#526360]">
                 {cardStyle === 'premium'
                   ? 'Toca la tarjeta para ver cómo se despliega la compra dentro de ella.'
                   : cardStyle === 'compact'

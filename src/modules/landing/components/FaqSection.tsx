@@ -55,13 +55,13 @@ const FAQS = [
 
 export function FaqSection() {
   return (
-    <section id="faq" className="scroll-mt-20 bg-slate-50 py-20 sm:py-24">
+    <section id="faq" className="scroll-mt-20 bg-white py-20 sm:py-24">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <div className="text-center">
-          <span className="text-xs font-black uppercase tracking-[0.18em] text-emerald-600">
+          <span className="text-xs font-black uppercase tracking-[0.18em] text-[#4E7A69]">
             Preguntas frecuentes
           </span>
-          <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
+          <h2 className="mt-3 text-3xl font-black tracking-tight text-[#1B2A28] sm:text-4xl">
             Todo lo que necesitas saber antes de empezar
           </h2>
         </div>
@@ -70,16 +70,16 @@ export function FaqSection() {
           {FAQS.map((faq) => (
             <details
               key={faq.question}
-              className="group rounded-2xl border border-slate-200 bg-white px-5 shadow-sm shadow-slate-900/5 open:border-slate-300"
+              className="group rounded-2xl border border-[#E5DDD0] bg-[#FAF7F2] px-5 shadow-sm shadow-[#1B2A28]/5 open:border-[#4E7A69]/30 open:bg-white"
             >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-left text-sm font-bold text-slate-900 sm:text-base [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-left text-sm font-bold text-[#1B2A28] sm:text-base [&::-webkit-details-marker]:hidden">
                 {faq.question}
                 <ChevronDown
-                  className="h-4.5 w-4.5 shrink-0 text-slate-400 transition-transform group-open:rotate-180"
+                  className="h-4.5 w-4.5 shrink-0 text-[#526360] transition-transform group-open:rotate-180"
                   aria-hidden
                 />
               </summary>
-              <p className="border-t border-slate-100 pb-4 pt-3 text-sm leading-relaxed text-slate-600">
+              <p className="border-t border-[#E5DDD0] pb-4 pt-3 text-sm leading-relaxed text-[#526360]">
                 {faq.answer}
               </p>
             </details>
