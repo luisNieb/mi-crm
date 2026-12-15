@@ -19,6 +19,11 @@ import {
 import { trackStoreEventAction } from '@/src/app/actions/store.actions'
 import { CartSummary, StoreWholesaleConfig } from '@/src/lib/watsapp'
 import { getBusinessPreset } from '@/src/config/business-presets'
+import {
+  getSurfaceThemeClasses,
+  normalizeSurfaceTheme,
+  type SurfaceTheme,
+} from '@/src/modules/catalog/brand-theme'
 
 const DELIVERY_FIELD_KEYS = [
   'deliveryRecipient',
@@ -43,6 +48,7 @@ interface CartDrawerProps {
   finalTotal: number
   isOpen: boolean
   primaryColor: string
+  surfaceTheme?: SurfaceTheme
   option1Label: string
   option2Label: string
   loyalty: LoyaltyProgramConfig
@@ -102,6 +108,7 @@ export function CartDrawer({
   finalTotal,
   isOpen,
   primaryColor,
+  surfaceTheme = 'light',
   option1Label,
   option2Label,
   loyalty,
@@ -148,6 +155,7 @@ export function CartDrawer({
   onUpdateQuantity,
   onClear,
 }: CartDrawerProps) {
+  const theme = getSurfaceThemeClasses(normalizeSurfaceTheme(surfaceTheme))
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
   const [deliveryFieldErrors, setDeliveryFieldErrors] =
@@ -398,8 +406,11 @@ export function CartDrawer({
           <button
             type="button"
             onClick={onOpen}
-            style={{ backgroundColor: primaryColor }}
-            className="flex w-full flex-col rounded-2xl p-3.5 text-white shadow-xl active:scale-[0.99] transition-transform cursor-pointer"
+            style={{
+              backgroundColor: `var(--brand-primary, ${primaryColor})`,
+              color: 'var(--brand-primary-fg, #ffffff)',
+            }}
+            className="flex w-full flex-col rounded-2xl p-3.5 shadow-xl transition-transform active:scale-[0.99] cursor-pointer"
           >
             {/* Indicador de progreso hacia tarifa por volumen */}
             <div className="mb-1.5 w-full rounded-lg bg-black/20 px-2.5 py-1 text-left text-xs font-medium">
@@ -428,11 +439,13 @@ export function CartDrawer({
       {/* Modal / Drawer deslizable del pedido */}
       {isOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-xs">
-          <div className="mx-auto flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl">
+          <div
+            className={`mx-auto flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl border-t shadow-2xl ${theme.border} ${theme.panel}`}
+          >
             {/* Cabecera del carrito */}
-            <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+            <div className={`flex items-center justify-between border-b px-5 py-4 ${theme.border}`}>
               <div>
-                <h2 className="text-base font-bold text-gray-900">
+                <h2 className={`text-base font-bold ${theme.heading}`}>
                   Tu Pedido ({summary.totalPieces}{' '}
                   {summary.totalPieces === 1
                     ? isFood
@@ -446,8 +459,12 @@ export function CartDrawer({
                 <p
                   className={`text-xs font-medium mt-0.5 ${
                     summary.isWholesaleUnlocked
-                      ? 'text-emerald-700'
-                      : 'text-amber-700'
+                      ? theme.isDark
+                        ? 'text-emerald-400'
+                        : 'text-emerald-700'
+                      : theme.isDark
+                        ? 'text-amber-400'
+                        : 'text-amber-700'
                   }`}
                 >
                   {summary.progressMessage}
@@ -457,7 +474,7 @@ export function CartDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 cursor-pointer"
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full ${theme.closeButton}`}
                 aria-label="Cerrar carrito"
               >
                 ✕
@@ -474,21 +491,27 @@ export function CartDrawer({
                 return (
                   <div
                     key={`${item.productId}-${item.color}-${item.size}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3"
+                    className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${theme.cardSoft}`}
                   >
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-sm font-semibold text-gray-900">
+                      <h3 className={`truncate text-sm font-semibold ${theme.heading}`}>
                         {item.productName}
                       </h3>
-                      <p className="text-xs text-gray-500">
+                      <p className={`text-xs ${theme.muted}`}>
                         {option1Label}: {item.color} · {option2Label}: {item.size}
                       </p>
                       <div className="mt-1 flex items-center gap-2 text-xs">
-                        <span className="font-bold text-gray-900">
+                        <span className={`font-bold ${theme.heading}`}>
                           ${item.appliedUnitPrice.toLocaleString('es-MX')} c/u
                         </span>
                         {item.isWholesaleItem && (
-                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                              theme.isDark
+                                ? 'bg-emerald-950/60 text-emerald-300'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
                             {wholesaleLabel}
                           </span>
                         )}
@@ -503,11 +526,15 @@ export function CartDrawer({
                           onClick={() =>
                             onUpdateQuantity(item.productId, item.color, item.size, -1)
                           }
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 cursor-pointer"
+                          className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border font-bold ${
+                            theme.isDark
+                              ? 'border-slate-600 bg-slate-800 text-slate-100'
+                              : 'border-gray-300 bg-white text-gray-800'
+                          }`}
                         >
                           −
                         </button>
-                        <span className="w-6 text-center text-sm font-bold text-gray-900">
+                        <span className={`w-6 text-center text-sm font-bold ${theme.heading}`}>
                           {item.quantity}
                         </span>
                         <button
@@ -521,7 +548,11 @@ export function CartDrawer({
                           onClick={() =>
                             onUpdateQuantity(item.productId, item.color, item.size, 1)
                           }
-                          className={`flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white font-bold text-gray-800 ${
+                          className={`flex h-8 w-8 items-center justify-center rounded-lg border font-bold ${
+                            theme.isDark
+                              ? 'border-slate-600 bg-slate-800 text-slate-100'
+                              : 'border-gray-300 bg-white text-gray-800'
+                          } ${
                             isAtMaxStock
                               ? 'cursor-not-allowed opacity-40'
                               : 'cursor-pointer'
@@ -531,7 +562,7 @@ export function CartDrawer({
                         </button>
                       </div>
                       {typeof item.maxStock === 'number' && (
-                        <span className="text-[10px] text-gray-400">
+                        <span className={`text-[10px] ${theme.faint}`}>
                           Máx. {item.maxStock}
                         </span>
                       )}
@@ -543,7 +574,7 @@ export function CartDrawer({
               {/* Nota opcional del comprador (solo si la tienda la tiene activa) */}
               {wholesaleConfig.enableOrderNotes && (
                 <div className="mt-2">
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                  <label className={`mb-1 block text-xs font-medium ${theme.body}`}>
                     {isFood
                       ? 'Instrucciones de preparación o recolección (opcional)'
                       : 'Nota para la tienda (opcional)'}
@@ -553,25 +584,33 @@ export function CartDrawer({
                     placeholder={preset.orderNotesPlaceholder}
                     value={customerNote}
                     onChange={(e) => onCustomerNoteChange(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm text-gray-900"
+                    className={`h-10 w-full rounded-xl border px-3 text-sm ${theme.input}`}
                   />
                 </div>
               )}
 
               {/* Tipo de entrega y datos a domicilio */}
               {hasDelivery && (
-                <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3">
-                  <span className="mb-1 block text-xs font-semibold text-gray-700">
+                <div className={`mt-3 rounded-xl border p-3 ${theme.card}`}>
+                  <span className={`mb-1 block text-xs font-semibold ${theme.body}`}>
                     Tipo de entrega
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => onFulfillmentTypeChange('PICKUP')}
-                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      style={
                         fulfillmentType === 'PICKUP'
-                          ? 'border-gray-900 bg-gray-900 text-white'
-                          : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                          ? {
+                              backgroundColor: `var(--brand-primary, ${primaryColor})`,
+                              color: 'var(--brand-primary-fg, #ffffff)',
+                            }
+                          : undefined
+                      }
+                      className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                        fulfillmentType === 'PICKUP'
+                          ? 'border-transparent'
+                          : theme.chip
                       }`}
                     >
                       🏪 Recoger en tienda
@@ -579,10 +618,18 @@ export function CartDrawer({
                     <button
                       type="button"
                       onClick={() => onFulfillmentTypeChange('DELIVERY')}
-                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      style={
                         fulfillmentType === 'DELIVERY'
-                          ? 'border-gray-900 bg-gray-900 text-white'
-                          : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                          ? {
+                              backgroundColor: `var(--brand-primary, ${primaryColor})`,
+                              color: 'var(--brand-primary-fg, #ffffff)',
+                            }
+                          : undefined
+                      }
+                      className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                        fulfillmentType === 'DELIVERY'
+                          ? 'border-transparent'
+                          : theme.chip
                       }`}
                     >
                       🛵 Envío a domicilio
@@ -593,7 +640,7 @@ export function CartDrawer({
                     <div className="mt-3 flex flex-col gap-2">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                          <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
                             Nombre de quien recibe *
                           </label>
                           <input
@@ -604,10 +651,10 @@ export function CartDrawer({
                               clearDeliveryFieldError('deliveryRecipient')
                             }}
                             placeholder="Ej. Ana Pérez"
-                            className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                            className={`h-10 w-full rounded-xl border px-3 text-xs ${theme.input} ${
                               deliveryFieldErrors.deliveryRecipient
                                 ? 'border-red-300'
-                                : 'border-gray-300'
+                                : ''
                             }`}
                           />
                           {deliveryFieldErrors.deliveryRecipient && (
@@ -617,7 +664,7 @@ export function CartDrawer({
                           )}
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                          <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
                             Teléfono *
                           </label>
                           <input
@@ -629,10 +676,10 @@ export function CartDrawer({
                               clearDeliveryFieldError('deliveryPhone')
                             }}
                             placeholder="10 dígitos"
-                            className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                            className={`h-10 w-full rounded-xl border px-3 text-xs ${theme.input} ${
                               deliveryFieldErrors.deliveryPhone
                                 ? 'border-red-300'
-                                : 'border-gray-300'
+                                : ''
                             }`}
                           />
                           {deliveryFieldErrors.deliveryPhone && (
@@ -646,7 +693,7 @@ export function CartDrawer({
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div className="grid grid-cols-3 gap-2">
                           <div className="col-span-2">
-                            <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                            <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
                               Calle *
                             </label>
                             <input
@@ -657,10 +704,10 @@ export function CartDrawer({
                                 clearDeliveryFieldError('streetName')
                               }}
                               placeholder="Ej. Av. Juárez"
-                              className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                              className={`h-10 w-full rounded-xl border px-3 text-xs ${theme.input} ${
                                 deliveryFieldErrors.streetName
                                   ? 'border-red-300'
-                                  : 'border-gray-300'
+                                  : ''
                               }`}
                             />
                             {deliveryFieldErrors.streetName && (
@@ -670,7 +717,7 @@ export function CartDrawer({
                             )}
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                            <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
                               Núm. ext. *
                             </label>
                             <input
@@ -681,10 +728,10 @@ export function CartDrawer({
                                 clearDeliveryFieldError('exteriorNumber')
                               }}
                               placeholder="Ej. 123 o S/N"
-                              className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                              className={`h-10 w-full rounded-xl border px-3 text-xs ${theme.input} ${
                                 deliveryFieldErrors.exteriorNumber
                                   ? 'border-red-300'
-                                  : 'border-gray-300'
+                                  : ''
                               }`}
                             />
                             {deliveryFieldErrors.exteriorNumber && (
@@ -695,7 +742,7 @@ export function CartDrawer({
                           </div>
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                          <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
                             Ciudad / Colonia *
                           </label>
                           <input
@@ -706,10 +753,10 @@ export function CartDrawer({
                               clearDeliveryFieldError('deliveryCity')
                             }}
                             placeholder="Ej. Morelia, Michoacán"
-                            className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                            className={`h-10 w-full rounded-xl border px-3 text-xs ${theme.input} ${
                               deliveryFieldErrors.deliveryCity
                                 ? 'border-red-300'
-                                : 'border-gray-300'
+                                : ''
                             }`}
                           />
                           {deliveryFieldErrors.deliveryCity && (
@@ -721,7 +768,7 @@ export function CartDrawer({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-gray-600">
+                        <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
                           Referencias de entrega *
                         </label>
                         <input
@@ -732,10 +779,10 @@ export function CartDrawer({
                             clearDeliveryFieldError('deliveryReferences')
                           }}
                           placeholder="Ej. Portón azul frente al parque, casa 2"
-                          className={`h-10 w-full rounded-xl border bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 ${
+                          className={`h-10 w-full rounded-xl border px-3 text-xs ${theme.input} ${
                             deliveryFieldErrors.deliveryReferences
                               ? 'border-red-300'
-                              : 'border-gray-300'
+                              : ''
                           }`}
                         />
                         {deliveryFieldErrors.deliveryReferences && (
@@ -746,7 +793,7 @@ export function CartDrawer({
                       </div>
 
                       {deliveryFeeAmount > 0 && (
-                        <p className="text-[11px] font-semibold text-gray-600">
+                        <p className={`text-[11px] font-semibold ${theme.body}`}>
                           Costo de envío: $
                           {deliveryFeeAmount.toLocaleString('es-MX')} MXN
                         </p>
@@ -761,10 +808,10 @@ export function CartDrawer({
               )}
 
               {/* Cupón de descuento */}
-              <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3">
+              <div className={`mt-3 rounded-xl border p-3 ${theme.card}`}>
                 <label
                   htmlFor="cart-coupon"
-                  className="mb-1 block text-xs font-semibold text-gray-700"
+                  className={`mb-1 block text-xs font-semibold ${theme.body}`}
                 >
                   ¿Tienes un cupón?
                 </label>
@@ -798,12 +845,16 @@ export function CartDrawer({
                         onCouponInputChange(e.target.value.toUpperCase())
                       }
                       placeholder="Ej. BIENVENIDA10"
-                      className="h-10 min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3 text-xs font-semibold uppercase text-gray-900 placeholder:font-normal placeholder:normal-case"
+                      className={`h-10 min-w-0 flex-1 rounded-xl border px-3 text-xs font-semibold uppercase placeholder:font-normal placeholder:normal-case ${theme.input}`}
                     />
                     <button
                       type="submit"
                       disabled={isApplyingCoupon}
-                      className="h-10 shrink-0 rounded-xl bg-gray-900 px-3.5 text-xs font-bold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                      style={{
+                        backgroundColor: `var(--brand-primary, ${primaryColor})`,
+                        color: 'var(--brand-primary-fg, #ffffff)',
+                      }}
+                      className="h-10 shrink-0 cursor-pointer rounded-xl px-3.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isApplyingCoupon ? 'Validando...' : 'Aplicar'}
                     </button>
@@ -819,16 +870,22 @@ export function CartDrawer({
 
               {/* Tarjeta de lealtad */}
               {loyalty.loyaltyEnabled && (
-                <div className="mt-3 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/70 via-white to-white p-3.5 shadow-2xs">
+                <div
+                  className={`mt-3 rounded-2xl border p-3.5 shadow-2xs ${
+                    theme.isDark
+                      ? 'border-slate-700 bg-slate-900'
+                      : 'border-amber-200/80 bg-gradient-to-br from-amber-50/70 via-white to-white'
+                  }`}
+                >
                   <div className="flex items-start gap-2.5">
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-base">
                       🎁
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-xs font-extrabold text-gray-900">
+                      <h3 className={`text-xs font-extrabold ${theme.heading}`}>
                         ¿Tienes tu tarjeta de lealtad? Pon tu número aquí
                       </h3>
-                      <p className="mt-0.5 text-[11px] text-gray-500">
+                      <p className={`mt-0.5 text-[11px] ${theme.muted}`}>
                         Acumula sellos/puntos con tu compra o canjea tu premio
                       </p>
                     </div>
@@ -838,7 +895,7 @@ export function CartDrawer({
                     <div>
                       <label
                         htmlFor="cart-loyalty-name"
-                        className="mb-1 block text-[11px] font-semibold text-gray-600"
+                        className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}
                       >
                         Nombre *
                       </label>
@@ -851,13 +908,13 @@ export function CartDrawer({
                           onCustomerNameChange(e.target.value)
                         }
                         placeholder="Ej. Ana Pérez"
-                        className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                        className={`h-10 w-full rounded-xl border px-3 text-xs font-medium focus:outline-none ${theme.input}`}
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="cart-loyalty-phone"
-                        className="mb-1 block text-[11px] font-semibold text-gray-600"
+                        className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}
                       >
                         Teléfono (10 dígitos)
                       </label>
@@ -871,13 +928,13 @@ export function CartDrawer({
                           onCustomerPhoneChange(e.target.value)
                         }
                         placeholder="Ej. 5512345678"
-                        className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                        className={`h-10 w-full rounded-xl border px-3 text-xs font-medium focus:outline-none ${theme.input}`}
                       />
                     </div>
                   </div>
 
                   {isLookingUp && (
-                    <p className="mt-2 text-[11px] font-medium text-gray-500">
+                    <p className={`mt-2 text-[11px] font-medium ${theme.muted}`}>
                       Buscando tu tarjeta de lealtad...
                     </p>
                   )}
@@ -985,17 +1042,21 @@ export function CartDrawer({
             </div>
 
             {/* Resumen de totales y botón de WhatsApp */}
-            <div className="border-t border-gray-200 bg-gray-50 px-5 py-4">
+            <div className={`border-t px-5 py-4 ${theme.border} ${theme.panelSoft}`}>
               {summary.totalSavings > 0 && (
-                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-emerald-700">
+                <div
+                  className={`mb-1.5 flex items-center justify-between text-xs font-semibold ${
+                    theme.isDark ? 'text-emerald-400' : 'text-emerald-700'
+                  }`}
+                >
                   <span>Ahorro ({wholesaleLabel.toLowerCase()}):</span>
                   <span>-${summary.totalSavings.toLocaleString('es-MX')} MXN</span>
                 </div>
               )}
 
-              <div className="mb-1 flex items-center justify-between text-xs text-gray-600">
+              <div className={`mb-1 flex items-center justify-between text-xs ${theme.body}`}>
                 <span>Subtotal:</span>
-                <span className="font-semibold text-gray-800">
+                <span className={`font-semibold ${theme.heading}`}>
                   ${summary.finalTotal.toLocaleString('es-MX')} MXN
                 </span>
               </div>
@@ -1023,19 +1084,19 @@ export function CartDrawer({
                 ))}
 
               {deliveryFeeAmount > 0 && (
-                <div className="mb-1 flex items-center justify-between text-xs text-gray-600">
+                <div className={`mb-1 flex items-center justify-between text-xs ${theme.body}`}>
                   <span>Envío a domicilio:</span>
-                  <span className="font-semibold text-gray-800">
+                  <span className={`font-semibold ${theme.heading}`}>
                     +${deliveryFeeAmount.toLocaleString('es-MX')} MXN
                   </span>
                 </div>
               )}
 
               <div className="mb-3.5 flex items-center justify-between">
-                <span className="text-sm font-semibold text-gray-700">
+                <span className={`text-sm font-semibold ${theme.body}`}>
                   Total estimado:
                 </span>
-                <span className="text-xl font-extrabold text-gray-900">
+                <span className={`text-xl font-extrabold ${theme.heading}`}>
                   ${finalTotal.toLocaleString('es-MX')} MXN
                 </span>
               </div>
@@ -1048,7 +1109,7 @@ export function CartDrawer({
               )}
 
               {/* Datos del cliente para registrar el pedido */}
-              <div className="flex flex-col gap-2 border-t border-gray-100 pt-3">
+              <div className={`flex flex-col gap-2 border-t pt-3 ${theme.border}`}>
                 {!loyalty.loyaltyEnabled && (
                   <>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1059,7 +1120,7 @@ export function CartDrawer({
                         onChange={(e) =>
                           onCustomerNameChange(e.target.value)
                         }
-                        className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400"
+                        className={`h-10 rounded-xl border px-3 text-xs font-medium ${theme.input}`}
                       />
                       <input
                         type="tel"
@@ -1068,11 +1129,15 @@ export function CartDrawer({
                         onChange={(e) =>
                           onCustomerPhoneChange(e.target.value)
                         }
-                        className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400"
+                        className={`h-10 rounded-xl border px-3 text-xs font-medium ${theme.input}`}
                       />
                     </div>
                     {(isLookingUp || matchedCustomer) && (
-                      <p className="text-[11px] font-semibold text-emerald-700">
+                      <p
+                        className={`text-[11px] font-semibold ${
+                          theme.isDark ? 'text-emerald-400' : 'text-emerald-700'
+                        }`}
+                      >
                         {isLookingUp
                           ? 'Buscando cliente registrado...'
                           : `✓ ${matchedCustomer?.name}: datos cargados desde tu tarjeta.`}

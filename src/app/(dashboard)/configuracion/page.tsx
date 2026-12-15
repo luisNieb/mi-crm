@@ -11,6 +11,11 @@ import {
   normalizePatternHexColor,
   normalizePatternIntensity,
 } from '@/src/modules/catalog/background-patterns'
+import {
+  normalizeBrandColor,
+  normalizeMobileColumns,
+  normalizeSurfaceTheme,
+} from '@/src/modules/catalog/brand-theme'
 
 // Depende de la sesión y de la configuración de la tienda: render por request
 export const instant = false
@@ -115,6 +120,10 @@ export default async function ConfiguracionPage() {
           bgPatternIntensity: normalizePatternIntensity(
             store.bgPatternIntensity
           ),
+          brandColor: normalizeBrandColor(store.brandColor),
+          surfaceTheme: normalizeSurfaceTheme(store.surfaceTheme),
+          mobileColumns: normalizeMobileColumns(store.mobileColumns),
+          announcementText: store.announcementText || '',
           trackStock: store.trackStock,
           businessHours: store.businessHours,
           acceptOrdersWhenClosed: store.acceptOrdersWhenClosed,

@@ -5,6 +5,12 @@ import { trackStoreEventAction } from '../actions/store.actions'
 import type { PublicProduct } from '@/src/modules/catalog/product.types'
 import { normalizeCardVariant } from '@/src/modules/catalog/card-variants'
 import { getCatalogBackgroundStyle } from '@/src/modules/catalog/background-patterns'
+import {
+  getCatalogThemeStyle,
+  normalizeBrandColor,
+  normalizeMobileColumns,
+  normalizeSurfaceTheme,
+} from '@/src/modules/catalog/brand-theme'
 import { PublicCatalogClient } from '@/src/components/shared/PublicCatalogClient'
 import { getHeaderPreset } from '@/src/lib/header-presets'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
@@ -142,14 +148,34 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
             store.wholesaleMinAmount ?? 0
           ).toLocaleString('es-MX')} MXN`
 
+  const surfaceTheme = normalizeSurfaceTheme(store.surfaceTheme)
+  const brandColor = normalizeBrandColor(store.brandColor)
+  const mobileColumns = normalizeMobileColumns(store.mobileColumns)
   const catalogBackgroundStyle = getCatalogBackgroundStyle(
     store.bgPattern,
     store.bgPatternColor,
-    store.bgPatternIntensity
+    store.bgPatternIntensity,
+    surfaceTheme
   )
+  const catalogThemeStyle = getCatalogThemeStyle(brandColor, surfaceTheme)
+  const announcementText = store.announcementText?.trim()
 
   return (
-    <div className="min-h-screen" style={catalogBackgroundStyle}>
+    <div
+      className="min-h-screen"
+      style={{ ...catalogBackgroundStyle, ...catalogThemeStyle }}
+    >
+      {announcementText && (
+        <div
+          style={{
+            backgroundColor: 'var(--brand-primary)',
+            color: 'var(--brand-primary-fg)',
+          }}
+          className="px-4 py-2 text-center text-xs font-bold tracking-wide sm:text-sm"
+        >
+          {announcementText}
+        </div>
+      )}
       <header
         style={{ backgroundColor: store.primaryColor }}
         className="relative overflow-hidden text-white shadow-xs"
@@ -290,8 +316,10 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
         <PublicCatalogClient
           storeId={store.id}
           storeSlug={store.slug}
-          primaryColor={store.primaryColor}
+          primaryColor={brandColor}
           cardVariant={normalizeCardVariant(store.cardVariant)}
+          surfaceTheme={surfaceTheme}
+          mobileColumns={mobileColumns}
           wholesaleConfig={{
             storeName: store.name,
             businessType: store.businessType,

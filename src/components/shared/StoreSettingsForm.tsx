@@ -28,6 +28,7 @@ import { LoyaltySettingsCard } from '@/src/modules/loyalty/LoyaltySettingsCard'
 import type { LoyaltySettings } from '@/src/modules/loyalty/loyalty.types'
 import { CardVariantSelector } from '@/src/modules/catalog/components/CardVariantSelector'
 import { BackgroundPatternSelector } from '@/src/modules/catalog/components/BackgroundPatternSelector'
+import { CatalogIdentityCard } from '@/src/modules/catalog/components/CatalogIdentityCard'
 
 interface StoreSettingsFormProps {
   initialData: StoreSettingsInitialData
@@ -240,6 +241,19 @@ export function StoreSettingsForm({
           onChangePattern={s.setBgPattern}
           onChangeColor={s.setBgPatternColor}
           onChangeIntensity={s.setBgPatternIntensity}
+        />
+
+        <CatalogIdentityCard
+          cardVariant={s.cardVariant}
+          brandColor={s.brandColor}
+          patternColor={s.bgPatternColor}
+          surfaceTheme={s.surfaceTheme}
+          mobileColumns={s.mobileColumns}
+          announcementText={s.announcementText}
+          onChangeBrandColor={s.setBrandColor}
+          onChangeSurfaceTheme={s.setSurfaceTheme}
+          onChangeMobileColumns={s.setMobileColumns}
+          onChangeAnnouncementText={s.setAnnouncementText}
         />
 
         <StoreBrandingCard

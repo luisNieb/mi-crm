@@ -87,10 +87,11 @@ function hexToRgba(hex: string, opacity: number): string {
 export function getCatalogBackgroundStyle(
   pattern: string,
   hexColor: string,
-  intensity: string
+  intensity: string,
+  surfaceTheme: 'light' | 'dark' = 'light'
 ): CSSProperties {
   const baseStyle: CSSProperties = {
-    backgroundColor: '#f8fafc',
+    backgroundColor: surfaceTheme === 'dark' ? '#0b1120' : '#f8fafc',
     backgroundImage: 'none',
     backgroundSize: 'auto',
     backgroundPosition: '0 0',

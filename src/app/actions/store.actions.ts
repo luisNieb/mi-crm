@@ -55,7 +55,14 @@ const UpdateStoreSettingsSchema = z.object({
   enableOrderNotes: z.boolean().optional(),
   headerBanner: z.string().max(50).optional().nullable(),
   cardVariant: z
-    .enum(['classic', 'premium', 'compact', 'editorial'])
+    .enum([
+      'classic',
+      'editorial',
+      'minimal',
+      'premium',
+      'compact',
+      'wholesale',
+    ])
     .default('classic'),
   bgPattern: z
     .enum([
@@ -84,6 +91,19 @@ const UpdateStoreSettingsSchema = z.object({
   bgPatternIntensity: z
     .enum(['subtle', 'medium', 'bold'])
     .default('subtle'),
+  brandColor: z
+    .string()
+    .regex(/^#[0-9A-Fa-f]{6}$/, 'Color de marca inválido')
+    .default('#0f172a'),
+  surfaceTheme: z.enum(['light', 'dark']).default('light'),
+  mobileColumns: z
+    .union([z.literal(1), z.literal(2)])
+    .default(1),
+  announcementText: z
+    .string()
+    .max(90, 'La cinta promocional debe tener máximo 90 caracteres.')
+    .optional()
+    .nullable(),
   trackStock: z.boolean().optional(),
   businessHours: z.unknown().optional().nullable(),
   acceptOrdersWhenClosed: z.boolean().optional(),
@@ -149,6 +169,10 @@ export async function updateStoreSettingsAction(
       bgPattern: data.bgPattern,
       bgPatternColor: data.bgPatternColor,
       bgPatternIntensity: data.bgPatternIntensity,
+      brandColor: data.brandColor,
+      surfaceTheme: data.surfaceTheme,
+      mobileColumns: data.mobileColumns,
+      announcementText: data.announcementText?.trim() || null,
       trackStock: data.trackStock ?? false,
       businessHours: parsedBusinessHours
         ? (parsedBusinessHours as unknown as Prisma.InputJsonValue)

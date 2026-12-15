@@ -157,6 +157,10 @@ model Store {
   bgPattern          String             @default("none")
   bgPatternColor     String             @default("#0f172a")
   bgPatternIntensity String             @default("subtle")
+  brandColor         String             @default("#0f172a")
+  surfaceTheme       String             @default("light")
+  mobileColumns      Int                @default(1)
+  announcementText   String?
   address            String?
   shippingInfo       String?
   instagramUrl       String?

@@ -1,6 +1,6 @@
 'use client'
 
-import { Check } from 'lucide-react'
+import { Check, Columns2 } from 'lucide-react'
 import type { BusinessType } from '@/src/generated/prisma'
 import {
   CARD_VARIANT_GROUPS,
@@ -14,6 +14,46 @@ interface CardVariantSelectorProps {
 }
 
 function VariantPreview({ variant }: { variant: CardVariant }) {
+  if (variant === 'minimal') {
+    return (
+      <div className="flex h-20 flex-col justify-between rounded-lg border border-gray-200 bg-white p-2">
+        <div className="flex items-center gap-2">
+          <div className="h-6 w-6 shrink-0 rounded-full bg-slate-300" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="h-2 w-3/4 rounded bg-slate-400" />
+            <div className="h-1.5 w-1/2 rounded bg-slate-200" />
+          </div>
+          <div className="h-2.5 w-8 rounded bg-slate-600" />
+        </div>
+        <div className="flex items-center justify-between">
+          <div className="h-3 w-10 rounded-full bg-slate-200" />
+          <div className="h-4 w-9 rounded-full bg-gray-900" />
+        </div>
+      </div>
+    )
+  }
+
+  if (variant === 'wholesale') {
+    return (
+      <div className="h-20 overflow-hidden rounded-lg border border-gray-200 bg-white p-1.5">
+        <div className="flex gap-1.5">
+          <div className="h-7 w-7 shrink-0 rounded-md bg-slate-300" />
+          <div className="min-w-0 flex-1 space-y-1 pt-0.5">
+            <div className="h-2 w-4/5 rounded bg-slate-400" />
+            <div className="h-1.5 w-1/2 rounded bg-slate-200" />
+          </div>
+        </div>
+        <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-md bg-emerald-50 p-1">
+          <div className="h-3 rounded bg-white" />
+          <div className="h-3 rounded bg-emerald-200" />
+        </div>
+        <div className="mt-1.5 flex justify-end">
+          <div className="h-4 w-12 rounded-md bg-gray-900" />
+        </div>
+      </div>
+    )
+  }
+
   if (variant === 'premium') {
     return (
       <div className="relative h-20 overflow-hidden rounded-lg border border-gray-200 bg-gradient-to-br from-slate-200 to-slate-300">
@@ -106,7 +146,7 @@ export function CardVariantSelector({
           <div
             role="radiogroup"
             aria-label={group.title}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-3"
           >
             {group.options.map((option) => {
               const active = value === option.id
@@ -136,6 +176,16 @@ export function CardVariantSelector({
                     <p className="mt-1 text-[11px] leading-relaxed text-gray-500">
                       {option.description}
                     </p>
+                    <span
+                      className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        active
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      <Columns2 className="h-3 w-3 shrink-0" aria-hidden />
+                      {option.columnsHint}
+                    </span>
                   </div>
                 </button>
               )

@@ -5,6 +5,13 @@ import { useCallback, useMemo, useState } from 'react'
 import { ProductCard } from '@/src/modules/catalog/ProductCard'
 import type { PublicProduct } from '@/src/modules/catalog/product.types'
 import type { CardVariant } from '@/src/modules/catalog/card-variants'
+import {
+  getSurfaceThemeClasses,
+  normalizeMobileColumns,
+  normalizeSurfaceTheme,
+  type MobileColumns,
+  type SurfaceTheme,
+} from '@/src/modules/catalog/brand-theme'
 import { CartDrawer } from '@/src/components/shared/CartDrawer'
 import { ProductDetailModal } from '@/src/modules/catalog/components/ProductDetailModal'
 import { StoreWholesaleConfig } from '@/src/lib/watsapp'
@@ -28,6 +35,8 @@ interface PublicCatalogClientProps {
   storeSlug: string
   primaryColor: string
   cardVariant: CardVariant
+  surfaceTheme: SurfaceTheme
+  mobileColumns: MobileColumns
   wholesaleConfig: StoreWholesaleConfig
   trackStock: boolean
   products: PublicProduct[]
@@ -37,11 +46,23 @@ interface PublicCatalogClientProps {
   loyalty: LoyaltyProgramConfig
 }
 
-const CATALOG_GRID_CLASSES: Record<CardVariant, string> = {
-  classic: 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4',
-  premium: 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4',
-  compact: 'grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3',
-  editorial: 'grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3',
+function getCatalogGridClasses(
+  cardVariant: CardVariant,
+  mobileColumns: MobileColumns
+): string {
+  if (cardVariant === 'compact') {
+    return 'grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3'
+  }
+
+  const mobile =
+    mobileColumns === 2 ? 'grid-cols-2' : 'grid-cols-1'
+  const desktop =
+    cardVariant === 'editorial'
+      ? 'sm:grid-cols-2 lg:grid-cols-3'
+      : 'sm:grid-cols-3'
+  const gap = cardVariant === 'editorial' ? 'gap-4 sm:gap-5' : 'gap-3 sm:gap-4'
+
+  return `grid ${mobile} ${desktop} ${gap}`
 }
 
 export function PublicCatalogClient({
@@ -49,6 +70,8 @@ export function PublicCatalogClient({
   storeSlug,
   primaryColor,
   cardVariant,
+  surfaceTheme,
+  mobileColumns,
   wholesaleConfig,
   trackStock,
   products,
@@ -57,6 +80,13 @@ export function PublicCatalogClient({
   deliveryFee,
   loyalty,
 }: PublicCatalogClientProps) {
+  const normalizedTheme = normalizeSurfaceTheme(surfaceTheme)
+  const normalizedMobileColumns = normalizeMobileColumns(mobileColumns)
+  const theme = getSurfaceThemeClasses(normalizedTheme)
+  const gridClasses = getCatalogGridClasses(
+    cardVariant,
+    normalizedMobileColumns
+  )
   const [detail, setDetail] = useState<{
     product: PublicProduct
     color: string
@@ -196,13 +226,15 @@ export function PublicCatalogClient({
   return (
     <div className="pb-28">
       {/* Barra sticky con buscador instantáneo y categorías */}
-      <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-gray-200 bg-white px-4 pb-2.5 pt-2 shadow-xs">
+      <div
+        className={`sticky top-0 z-20 -mx-4 mb-4 border-b px-4 pb-2.5 pt-2 shadow-xs ${theme.bar}`}
+      >
         <input
           type="search"
           placeholder="Buscar por nombre o descripción..."
           value={catalog.search}
           onChange={(e) => catalog.setSearch(e.target.value)}
-          className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm text-gray-900 shadow-2xs placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+          className={`h-11 w-full rounded-xl border px-3.5 text-sm shadow-2xs focus:outline-none ${theme.input}`}
         />
 
         {catalog.categories.length > 0 && (
@@ -212,13 +244,16 @@ export function PublicCatalogClient({
               onClick={() => catalog.setSelectedCategory('ALL')}
               style={
                 catalog.selectedCategory === 'ALL'
-                  ? { backgroundColor: primaryColor, color: '#ffffff' }
+                  ? {
+                      backgroundColor: `var(--brand-primary, ${primaryColor})`,
+                      color: 'var(--brand-primary-fg, #ffffff)',
+                    }
                   : undefined
               }
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+              className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold ${
                 catalog.selectedCategory === 'ALL'
                   ? ''
-                  : 'border border-gray-200 bg-white text-gray-700'
+                  : `border ${theme.chip}`
               }`}
             >
               Todas ({products.length})
@@ -231,13 +266,16 @@ export function PublicCatalogClient({
                 onClick={() => catalog.setSelectedCategory(cat)}
                 style={
                   catalog.selectedCategory === cat
-                    ? { backgroundColor: primaryColor, color: '#ffffff' }
+                    ? {
+                        backgroundColor: `var(--brand-primary, ${primaryColor})`,
+                        color: 'var(--brand-primary-fg, #ffffff)',
+                      }
                     : undefined
                 }
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold ${
                   catalog.selectedCategory === cat
                     ? ''
-                    : 'border border-gray-200 bg-white text-gray-700'
+                    : `border ${theme.chip}`
                 }`}
               >
                 {cat}
@@ -249,16 +287,23 @@ export function PublicCatalogClient({
 
       {/* Cuadrícula de Productos */}
       {catalog.filteredProducts.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
+        <div
+          className={`rounded-2xl border border-dashed p-10 text-center text-sm ${
+            theme.isDark
+              ? 'border-slate-700 bg-slate-900 text-slate-300'
+              : 'border-gray-300 bg-white text-gray-500'
+          }`}
+        >
           No encontramos modelos disponibles con ese filtro.
         </div>
       ) : (
-        <div className={CATALOG_GRID_CLASSES[cardVariant]}>
+        <div className={gridClasses}>
           {catalog.filteredProducts.map((product) => (
             <ProductCard
               key={product.id}
               product={product}
               cardVariant={cardVariant}
+              surfaceTheme={normalizedTheme}
               primaryColor={primaryColor}
               option1Label={opt1}
               option2Label={opt2}
@@ -297,6 +342,7 @@ export function PublicCatalogClient({
         finalTotal={finalTotal}
         isOpen={cart.isOpen}
         primaryColor={primaryColor}
+        surfaceTheme={normalizedTheme}
         option1Label={opt1}
         option2Label={opt2}
         loyalty={loyalty}

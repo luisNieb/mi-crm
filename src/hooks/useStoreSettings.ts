@@ -16,6 +16,14 @@ import {
   type CatalogPattern,
   type PatternIntensity,
 } from '../modules/catalog/background-patterns'
+import {
+  DEFAULT_BRAND_COLOR,
+  normalizeBrandColor,
+  normalizeMobileColumns,
+  normalizeSurfaceTheme,
+  type MobileColumns,
+  type SurfaceTheme,
+} from '../modules/catalog/brand-theme'
 import { uploadProductPhoto } from '../lib/cloudinary-upload'
 import {
   updateDeliverySettingsAction,
@@ -100,6 +108,10 @@ interface SettingsSnapshot {
   bgPattern: CatalogPattern
   bgPatternColor: string
   bgPatternIntensity: PatternIntensity
+  brandColor: string
+  surfaceTheme: SurfaceTheme
+  mobileColumns: MobileColumns
+  announcementText: string
   wholesaleRuleType: WholesaleRuleType
   wholesaleMinPieces: number
   wholesaleMinAmount: number
@@ -141,6 +153,10 @@ function createSettingsSnapshot(
     bgPatternIntensity: normalizePatternIntensity(
       initial.bgPatternIntensity ?? DEFAULT_BG_PATTERN_INTENSITY
     ),
+    brandColor: normalizeBrandColor(initial.brandColor ?? DEFAULT_BRAND_COLOR),
+    surfaceTheme: normalizeSurfaceTheme(initial.surfaceTheme),
+    mobileColumns: normalizeMobileColumns(initial.mobileColumns),
+    announcementText: (initial.announcementText || '').trim(),
     wholesaleRuleType: initial.wholesaleRuleType,
     wholesaleMinPieces: initial.wholesaleMinPieces || 6,
     wholesaleMinAmount: initial.wholesaleMinAmount ?? 1500,
@@ -200,6 +216,10 @@ export interface StoreSettingsInitialData {
   bgPattern?: CatalogPattern
   bgPatternColor?: string
   bgPatternIntensity?: PatternIntensity
+  brandColor?: string
+  surfaceTheme?: SurfaceTheme
+  mobileColumns?: MobileColumns
+  announcementText?: string | null
   trackStock: boolean
   businessHours?: unknown | null
   acceptOrdersWhenClosed?: boolean
@@ -246,6 +266,18 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         initial.bgPatternIntensity ?? DEFAULT_BG_PATTERN_INTENSITY
       )
     )
+  const [brandColor, setBrandColor] = useState(() =>
+    normalizeBrandColor(initial.brandColor ?? DEFAULT_BRAND_COLOR)
+  )
+  const [surfaceTheme, setSurfaceTheme] = useState<SurfaceTheme>(() =>
+    normalizeSurfaceTheme(initial.surfaceTheme)
+  )
+  const [mobileColumns, setMobileColumns] = useState<MobileColumns>(() =>
+    normalizeMobileColumns(initial.mobileColumns)
+  )
+  const [announcementText, setAnnouncementText] = useState(
+    initial.announcementText || ''
+  )
 
   const [wholesaleRuleType, setWholesaleRuleType] = useState<WholesaleRuleType>(
     initial.wholesaleRuleType
@@ -338,6 +370,10 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     bgPattern,
     bgPatternColor,
     bgPatternIntensity,
+    brandColor,
+    surfaceTheme,
+    mobileColumns,
+    announcementText: announcementText.trim(),
     wholesaleRuleType,
     wholesaleMinPieces,
     wholesaleMinAmount,
@@ -557,6 +593,10 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         bgPattern,
         bgPatternColor,
         bgPatternIntensity,
+        brandColor,
+        surfaceTheme,
+        mobileColumns,
+        announcementText: announcementText.trim() || null,
         trackStock,
         businessHours: businessHoursEnabled ? businessHours : null,
         acceptOrdersWhenClosed,
@@ -574,6 +614,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
       setSavedDeliveryFee(numericDeliveryFee)
       setDeliveryFeeState(finalizedDeliveryFee)
       setDeliverySaveError(null)
+      setAnnouncementText(announcementText.trim())
       setSavedHasTables(hasTables)
       setTablesSaveError(null)
       setSavedSnapshot(snapshotToSave)
@@ -599,6 +640,10 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setBgPattern(saved.bgPattern)
     setBgPatternColor(saved.bgPatternColor)
     setBgPatternIntensity(saved.bgPatternIntensity)
+    setBrandColor(saved.brandColor)
+    setSurfaceTheme(saved.surfaceTheme)
+    setMobileColumns(saved.mobileColumns)
+    setAnnouncementText(saved.announcementText)
     setWholesaleRuleType(saved.wholesaleRuleType)
     setWholesaleMinPieces(saved.wholesaleMinPieces)
     setWholesaleMinAmount(saved.wholesaleMinAmount)
@@ -678,6 +723,14 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setBgPatternColor,
     bgPatternIntensity,
     setBgPatternIntensity,
+    brandColor,
+    setBrandColor,
+    surfaceTheme,
+    setSurfaceTheme,
+    mobileColumns,
+    setMobileColumns,
+    announcementText,
+    setAnnouncementText,
     trackStock,
     setTrackStock,
     businessHoursEnabled,
