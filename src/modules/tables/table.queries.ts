@@ -1,5 +1,6 @@
 import { prisma } from '@/src/lib/prisma'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
+import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
 import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
 import {
   roundCurrency,
@@ -63,6 +64,8 @@ export async function getPendingTableRounds(
       variantLabel: true,
       quantity: true,
       unitPrice: true,
+      selectedAddons: true,
+      addonsTotal: true,
       notes: true,
       roundNumber: true,
       createdAt: true,
@@ -98,6 +101,8 @@ export async function getPendingTableRounds(
       variantLabel: item.variantLabel,
       quantity: item.quantity,
       unitPrice: Number(item.unitPrice),
+      selectedAddons: parseSelectedAddonsSnapshot(item.selectedAddons),
+      addonsTotal: Number(item.addonsTotal ?? 0),
       notes: item.notes,
       createdAt: item.createdAt.toISOString(),
     }
@@ -165,6 +170,17 @@ export async function getTablesBoardData(
         processedImage: true,
         trackStock: true,
         variants: true,
+        addons: {
+          where: { isAvailable: true },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            isAvailable: true,
+            sortOrder: true,
+          },
+        },
       },
     }),
     prisma.storeTable.findMany({
@@ -202,6 +218,8 @@ export async function getTablesBoardData(
                 quantity: true,
                 paidQuantity: true,
                 unitPrice: true,
+                selectedAddons: true,
+                addonsTotal: true,
                 roundNumber: true,
                 notes: true,
                 status: true,
@@ -275,6 +293,13 @@ export async function getTablesBoardData(
       processedImage: product.processedImage,
       trackStock: product.trackStock,
       variants: normalizeStoredVariants(product.variants),
+      addons: product.addons.map((addon) => ({
+        id: addon.id,
+        name: addon.name,
+        price: Number(addon.price),
+        isAvailable: addon.isAvailable,
+        sortOrder: addon.sortOrder,
+      })),
     })),
     tables: tables.map((table) => {
       const activeSession = table.sessions[0]

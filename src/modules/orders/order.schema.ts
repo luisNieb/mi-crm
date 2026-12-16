@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import { DeliveryDetailsSchema } from './delivery.schema'
 
+export const SelectedAddonInputSchema = z.object({
+  id: z.string().trim().min(1, 'El extra seleccionado no es válido.'),
+  // El servidor ignora nombre/precio del cliente y recalcula desde la BD.
+  // Se permiten para conservar snapshots al editar pedidos existentes.
+  name: z.string().trim().optional(),
+  price: z.number().nonnegative().optional(),
+})
+
 export const OrderItemInputSchema = z.object({
   productId: z.string().nullable().optional(),
   productName: z.string().min(1, 'El nombre del producto es obligatorio'),
@@ -8,6 +16,7 @@ export const OrderItemInputSchema = z.object({
   size: z.string().min(1, 'La talla/medida es obligatoria'),
   quantity: z.number().int().min(1, 'La cantidad mínima es 1'),
   unitPrice: z.number().nonnegative('El precio no puede ser negativo'),
+  selectedAddons: z.array(SelectedAddonInputSchema).max(40).optional(),
 })
 
 const PendingOrderBaseSchema = z.object({
@@ -59,6 +68,10 @@ export const CreateManualOrderSchema = z.object({
         color: z.string().trim().min(1, 'Selecciona la primera opción'),
         size: z.string().trim().min(1, 'Selecciona la segunda opción'),
         quantity: z.number().int().min(1, 'La cantidad mínima es 1'),
+        selectedAddons: z
+          .array(SelectedAddonInputSchema)
+          .max(40)
+          .optional(),
       })
     )
     .min(1, 'El carrito está vacío'),
@@ -97,6 +110,8 @@ export interface ManualOrderReceipt {
     size: string
     quantity: number
     unitPrice: number
+    selectedAddons?: Array<{ id: string; name: string; price: number }>
+    addonsTotal?: number
   }[]
 }
 

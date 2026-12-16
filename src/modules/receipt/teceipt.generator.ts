@@ -1,4 +1,5 @@
 import type { BusinessType } from '@/src/generated/prisma'
+import { formatSelectedAddonsInline } from '@/src/lib/addons'
 
 export interface ReceiptStoreInfo {
   name: string
@@ -40,6 +41,12 @@ export interface ReceiptOrderData {
     size: string
     quantity: number
     unitPrice: number
+    selectedAddons?: Array<{
+      id: string
+      name?: string
+      price?: number
+    }>
+    addonsTotal?: number
   }[]
 }
 
@@ -112,10 +119,21 @@ export async function generateReceiptPngBlob(
         ? 'Cancelado'
         : 'Pagado'
 
+  // Líneas de extras por partida para altura dinámica y render posterior.
+  const itemAddonLines = order.items.map((item) => {
+    if (!item.selectedAddons || item.selectedAddons.length === 0) return []
+    return wrapPlainText(formatSelectedAddonsInline(item.selectedAddons), 52)
+  })
+
   // Calcular altura dinámica según cantidad de partidas y notas
   const baseHeaderHeight = 250
   const rowHeight = 58
-  const itemsBlockHeight = Math.max(1, order.items.length) * rowHeight + 48
+  const extraLinesHeight = itemAddonLines.reduce(
+    (sum, lines) => sum + lines.length * 16,
+    0
+  )
+  const itemsBlockHeight =
+    Math.max(1, order.items.length) * rowHeight + extraLinesHeight + 48
   const notesHeight = order.notes ? 72 : 0
 
   const discountAmount = order.discountAmount ?? 0
@@ -326,7 +344,9 @@ export async function generateReceiptPngBlob(
 
   // Filas de productos
   let totalPieces = 0
-  for (const item of order.items) {
+  for (let itemIndex = 0; itemIndex < order.items.length; itemIndex += 1) {
+    const item = order.items[itemIndex]
+    const addonLines = itemAddonLines[itemIndex] ?? []
     totalPieces += item.quantity
     const lineTotal = item.unitPrice * item.quantity
 
@@ -346,6 +366,14 @@ export async function generateReceiptPngBlob(
       y + 20
     )
 
+    if (addonLines.length > 0) {
+      ctx.fillStyle = '#0369A1'
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif'
+      addonLines.forEach((line, lineIndex) => {
+        ctx.fillText(line, padding + 64, y + 37 + lineIndex * 16)
+      })
+    }
+
     ctx.textAlign = 'right'
     ctx.fillStyle = '#4B5563'
     ctx.font = '500 14px system-ui, -apple-system, sans-serif'
@@ -364,7 +392,7 @@ export async function generateReceiptPngBlob(
     )
     ctx.textAlign = 'left'
 
-    y += 34
+    y += 34 + addonLines.length * 16
     ctx.strokeStyle = '#F3F4F6'
     ctx.lineWidth = 1
     ctx.beginPath()

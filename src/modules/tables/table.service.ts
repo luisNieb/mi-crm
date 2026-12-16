@@ -2,6 +2,11 @@ import {
   MEXICO_TIME_ZONE,
   getMexicoDateKey,
 } from '@/src/lib/date-mx'
+import {
+  getAddonsUnitTotal,
+  parseSelectedAddonsSnapshot,
+  type SelectedAddonSnapshot,
+} from '@/src/lib/addons'
 import { validateAndCalculateCoupon } from '@/src/modules/coupons/coupon.calculations'
 import type { CouponForCalculation } from '@/src/modules/coupons/coupon.types'
 import type {
@@ -124,6 +129,8 @@ export interface TableCheckoutItemSource {
   paidQuantity?: number
   unitPrice: number
   status: string
+  selectedAddons?: unknown
+  addonsTotal?: unknown
 }
 
 export interface TableCheckoutLine {
@@ -133,6 +140,8 @@ export interface TableCheckoutLine {
   variantLabel: string | null
   quantityToPay: number
   unitPrice: number
+  selectedAddons: SelectedAddonSnapshot[]
+  addonsTotal: number
   lineTotal: number
 }
 
@@ -158,6 +167,7 @@ export function buildTableCheckoutLines(
       const pending = getTableItemPendingQuantity(item)
       if (pending <= 0) continue
       const unitPrice = roundCurrency(Math.max(0, item.unitPrice))
+      const selectedAddons = parseSelectedAddonsSnapshot(item.selectedAddons)
       lines.push({
         itemId: item.id,
         productId: item.productId,
@@ -165,6 +175,10 @@ export function buildTableCheckoutLines(
         variantLabel: item.variantLabel,
         quantityToPay: pending,
         unitPrice,
+        selectedAddons,
+        addonsTotal: roundCurrency(
+          getAddonsUnitTotal(selectedAddons) * pending
+        ),
         lineTotal: roundCurrency(unitPrice * pending),
       })
     }
@@ -238,6 +252,7 @@ export function buildTableCheckoutLines(
     }
 
     const unitPrice = roundCurrency(Math.max(0, item.unitPrice))
+    const selectedAddons = parseSelectedAddonsSnapshot(item.selectedAddons)
     lines.push({
       itemId: item.id,
       productId: item.productId,
@@ -245,6 +260,10 @@ export function buildTableCheckoutLines(
       variantLabel: item.variantLabel,
       quantityToPay,
       unitPrice,
+      selectedAddons,
+      addonsTotal: roundCurrency(
+        getAddonsUnitTotal(selectedAddons) * quantityToPay
+      ),
       lineTotal: roundCurrency(unitPrice * quantityToPay),
     })
   }
@@ -453,6 +472,8 @@ export function serializeSession(
       quantity: number
       paidQuantity: number
       unitPrice: number
+      selectedAddons?: unknown
+      addonsTotal?: unknown
       roundNumber: number
       notes: string | null
       status: TableSessionItemDTO['status']
@@ -469,6 +490,8 @@ export function serializeSession(
     quantity: item.quantity,
     paidQuantity: item.paidQuantity ?? 0,
     unitPrice: item.unitPrice,
+    selectedAddons: parseSelectedAddonsSnapshot(item.selectedAddons),
+    addonsTotal: Number(item.addonsTotal ?? 0),
     roundNumber: item.roundNumber,
     notes: item.notes,
     status: item.status,

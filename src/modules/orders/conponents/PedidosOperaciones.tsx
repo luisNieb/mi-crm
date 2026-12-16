@@ -34,6 +34,7 @@ import {
 import { PaymentMethodSelector } from '../PaymentMethodSelector'
 import { markTableRoundServedAction } from '@/src/modules/tables/table.actions'
 import { formatMexicoTime } from '@/src/modules/tables/table.service'
+import { formatSelectedAddonsInline } from '@/src/lib/addons'
 import type { TablePendingRound } from '@/src/modules/tables/table.types'
 
 // La vista operativa se mantiene fresca sin recargar la página.
@@ -192,6 +193,17 @@ function OrderCard({
               <span className="block text-[11px] text-gray-500">
                 {item.color} · {item.size}
               </span>
+              {item.selectedAddons && item.selectedAddons.length > 0 && (
+                <span
+                  className={`mt-1 inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                    mode === 'PREPARING'
+                      ? 'bg-amber-100 text-amber-900'
+                      : 'bg-sky-50 text-sky-800'
+                  }`}
+                >
+                  {formatSelectedAddonsInline(item.selectedAddons)}
+                </span>
+              )}
             </span>
             <span className="shrink-0 font-semibold text-gray-900">
               ${money(item.unitPrice * item.quantity)}
@@ -835,6 +847,12 @@ export function PedidosOperaciones({
                               {item.variantLabel}
                             </span>
                           )}
+                          {item.selectedAddons &&
+                            item.selectedAddons.length > 0 && (
+                              <span className="mt-1 block text-[10px] font-bold text-amber-800">
+                                {formatSelectedAddonsInline(item.selectedAddons)}
+                              </span>
+                            )}
                           {item.notes && (
                             <span className="mt-1 block rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                               Nota: {item.notes}

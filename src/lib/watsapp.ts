@@ -3,6 +3,12 @@ import {
   getEffectiveBasePrice,
   resolveUnitPrice,
 } from '@/src/lib/pricing'
+import {
+  formatSelectedAddonsInline,
+  getAddonsUnitTotal,
+  roundAddonMoney,
+  type SelectedAddonSnapshot,
+} from '@/src/lib/addons'
 
 export interface CartItem {
   productId: string
@@ -16,6 +22,8 @@ export interface CartItem {
   variantPriceOverride?: number | null
   /** Piezas máximas disponibles de esta talla (solo si la tienda controla existencias). */
   maxStock?: number
+  /** Snapshot de extras seleccionados para esta línea. */
+  selectedAddons?: SelectedAddonSnapshot[]
 }
 
 export interface StoreWholesaleConfig {
@@ -33,8 +41,14 @@ export interface StoreWholesaleConfig {
 }
 
 export interface EvaluatedCartItem extends CartItem {
+  /** Precio unitario base (menudeo/mayoreo/variante), sin extras. */
   appliedUnitPrice: number
+  /** Suma de extras seleccionados por unidad. */
+  addonsUnitTotal: number
+  /** Total de extras de toda la línea (por unidad × cantidad). */
+  addonsTotal: number
   isWholesaleItem: boolean
+  /** (precio unitario aplicado + extras) × cantidad */
   subtotal: number
 }
 
@@ -61,12 +75,15 @@ export function evaluateCartWholesale(
   const validItems = rawItems.filter((item) => item.quantity > 0)
 
   const totalPieces = validItems.reduce((sum, item) => sum + item.quantity, 0)
-  const retailSubtotal = validItems.reduce(
-    (sum, item) =>
-      sum +
-      getEffectiveBasePrice(item.retailPrice, item.variantPriceOverride) *
-        item.quantity,
-    0
+  const retailSubtotal = roundAddonMoney(
+    validItems.reduce(
+      (sum, item) =>
+        sum +
+        (getEffectiveBasePrice(item.retailPrice, item.variantPriceOverride) +
+          getAddonsUnitTotal(item.selectedAddons)) *
+          item.quantity,
+      0
+    )
   )
 
   const wholesaleLabel = config.wholesalePriceLabel || 'Mayoreo'
@@ -123,17 +140,24 @@ export function evaluateCartWholesale(
       variantPriceOverride: item.variantPriceOverride,
       qualifiesWholesale: qualifiesByRule,
     })
+    const addonsUnitTotal = getAddonsUnitTotal(item.selectedAddons)
 
     return {
       ...item,
       appliedUnitPrice: unitPrice,
+      addonsUnitTotal,
+      addonsTotal: roundAddonMoney(addonsUnitTotal * item.quantity),
       isWholesaleItem: isWholesale,
-      subtotal: unitPrice * item.quantity,
+      subtotal: roundAddonMoney(
+        (unitPrice + addonsUnitTotal) * item.quantity
+      ),
     }
   })
 
-  const finalTotal = evaluatedItems.reduce((sum, item) => sum + item.subtotal, 0)
-  const totalSavings = Math.max(0, retailSubtotal - finalTotal)
+  const finalTotal = roundAddonMoney(
+    evaluatedItems.reduce((sum, item) => sum + item.subtotal, 0)
+  )
+  const totalSavings = roundAddonMoney(Math.max(0, retailSubtotal - finalTotal))
 
   return {
     items: evaluatedItems,
@@ -186,10 +210,14 @@ export function buildWhatsAppOrderUrl(
 
   summary.items.forEach((item, index) => {
     const priceTag = item.isWholesaleItem ? wholesaleLabel : retailLabel
+    const addonLabel = formatSelectedAddonsInline(item.selectedAddons)
     lines.push(
       `*${index + 1}. ${item.productName}*`,
       `   • ${opt1}: ${item.color} | ${opt2}: ${item.size}`,
-      `   • Cant: ${item.quantity} x ${formatMXN(item.appliedUnitPrice)} (${priceTag}) = *${formatMXN(item.subtotal)}*`
+      ...(addonLabel ? [`   • Extras: ${addonLabel}`] : []),
+      `   • Cant: ${item.quantity} x ${formatMXN(
+        item.appliedUnitPrice + item.addonsUnitTotal
+      )}${item.addonsUnitTotal > 0 ? ` (base ${formatMXN(item.appliedUnitPrice)} + extras)` : ''} (${priceTag}) = *${formatMXN(item.subtotal)}*`
     )
   })
 

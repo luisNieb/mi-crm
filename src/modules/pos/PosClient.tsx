@@ -23,6 +23,13 @@ import type {
 import { OpenShiftModal } from '@/src/modules/cash-register/OpenShiftModal'
 import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
 import { notifyOrdersChanged } from '@/src/modules/orders/useOrderNotifications'
+import {
+  getAddonsKey,
+  getAddonsUnitTotal,
+  roundAddonMoney,
+  type ProductAddonOption,
+  type SelectedAddonSnapshot,
+} from '@/src/lib/addons'
 
 export interface PosProduct {
   id: string
@@ -33,6 +40,7 @@ export interface PosProduct {
   processedImage: string | null
   trackStock: boolean
   variants: ColorVariant[]
+  addons?: ProductAddonOption[]
 }
 
 interface PosLabels {
@@ -61,8 +69,15 @@ interface PosCombo {
   priceOverride?: number | null
 }
 
-function buildLineKey(productId: string, color: string, size: string) {
-  return `${productId}::${color.trim().toLowerCase()}::${size.trim().toLowerCase()}`
+function buildLineKey(
+  productId: string,
+  color: string,
+  size: string,
+  selectedAddons?: Array<{ id: string }>
+) {
+  return `${productId}::${color.trim().toLowerCase()}::${size
+    .trim()
+    .toLowerCase()}::${getAddonsKey(selectedAddons)}`
 }
 
 function roundMoney(value: number): number {
@@ -124,7 +139,10 @@ function QuickVariantSelector({
   product: PosProduct
   labels: PosLabels
   trackStock: boolean
-  onPick: (combo: PosCombo) => void
+  onPick: (
+    combo: PosCombo,
+    selectedAddons: SelectedAddonSnapshot[]
+  ) => void
   onClose: () => void
 }) {
   const productTracksStock = trackStock && product.trackStock
@@ -151,6 +169,73 @@ function QuickVariantSelector({
       isSizeAvailable(size, trackStock, product.trackStock)
     ) ?? []
 
+  const [selectedSize, setSelectedSize] = useState(
+    availableSizes[0]?.size ?? ''
+  )
+
+  const activeAddons = useMemo(
+    () => (product.addons ?? []).filter((addon) => addon.isAvailable !== false),
+    [product.addons]
+  )
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
+  const selectedAddons = activeAddons
+    .filter((addon) => selectedAddonIds.includes(addon.id))
+    .map((addon) => ({
+      id: addon.id,
+      name: addon.name,
+      price: roundAddonMoney(Math.max(0, Number(addon.price) || 0)),
+    }))
+  const addonsTotal = getAddonsUnitTotal(selectedAddons)
+
+  const handleSelectColor = (color: string) => {
+    setSelectedColor(color)
+    const variant = product.variants.find((entry) => entry.color === color)
+    const nextSize = variant?.sizes.find((size) =>
+      isSizeAvailable(size, trackStock, product.trackStock)
+    )?.size
+    setSelectedSize(nextSize ?? '')
+  }
+
+  const toggleAddon = (addonId: string) => {
+    setSelectedAddonIds((previous) =>
+      previous.includes(addonId)
+        ? previous.filter((id) => id !== addonId)
+        : [...previous, addonId]
+    )
+  }
+
+  const handleConfirm = () => {
+    const selectedSizeObj = availableSizes.find(
+      (size) => size.size === selectedSize
+    )
+    const stock =
+      productTracksStock && selectedSizeObj
+        ? typeof selectedSizeObj.stock === 'number'
+          ? Math.max(0, selectedSizeObj.stock)
+          : undefined
+        : undefined
+    onPick(
+      {
+        color:
+          product.variants.length > 0
+            ? activeVariant?.color ?? selectedColor
+            : 'Único',
+        size:
+          product.variants.length > 0
+            ? selectedSize || availableSizes[0]?.size || 'Única'
+            : 'Única',
+        stock,
+        priceOverride:
+          selectedSizeObj &&
+          typeof selectedSizeObj.priceOverride === 'number' &&
+          selectedSizeObj.priceOverride > 0
+            ? selectedSizeObj.priceOverride
+            : null,
+      },
+      selectedAddons
+    )
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4">
       <div className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
@@ -160,7 +245,9 @@ function QuickVariantSelector({
               {product.name}
             </h3>
             <p className="mt-0.5 text-xs text-gray-500">
-              Elige {labels.opt1.toLowerCase()} y {labels.opt2.toLowerCase()}
+              {product.variants.length > 0
+                ? `Elige ${labels.opt1.toLowerCase()} y ${labels.opt2.toLowerCase()}`
+                : 'Elige los extras del producto'}
             </p>
           </div>
           <button
@@ -173,76 +260,135 @@ function QuickVariantSelector({
         </div>
 
         <div className="flex-1 overflow-y-auto py-4">
-          <div className="mb-4">
-            <span className="text-[11px] font-semibold text-gray-600">
-              {labels.opt1}
-            </span>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {availableColors.map((variant) => (
-                <button
-                  key={variant.color}
-                  type="button"
-                  onClick={() => setSelectedColor(variant.color)}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                    selectedColor === variant.color
-                      ? 'border-gray-900 bg-gray-900 text-white'
-                      : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                  }`}
-                >
-                  {variant.color}
-                </button>
-              ))}
-            </div>
-          </div>
+          {product.variants.length > 0 && (
+            <>
+              <div className="mb-4">
+                <span className="text-[11px] font-semibold text-gray-600">
+                  {labels.opt1}
+                </span>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {availableColors.map((variant) => (
+                    <button
+                      key={variant.color}
+                      type="button"
+                      onClick={() => handleSelectColor(variant.color)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                        selectedColor === variant.color
+                          ? 'border-gray-900 bg-gray-900 text-white'
+                          : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      {variant.color}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          <div>
-            <span className="text-[11px] font-semibold text-gray-600">
-              {labels.opt2}
-            </span>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {availableSizes.map((size) => {
-                const stock =
-                  typeof size.stock === 'number' ? size.stock : undefined
-                return (
-                  <button
-                    key={size.size}
-                    type="button"
-                    onClick={() =>
-                      onPick({
-                        color: activeVariant?.color ?? '',
-                        size: size.size,
-                        stock: productTracksStock ? stock : undefined,
-                        priceOverride:
-                          typeof size.priceOverride === 'number' &&
-                          size.priceOverride > 0
-                            ? size.priceOverride
-                            : null,
-                      })
-                    }
-                    className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-bold text-gray-800 hover:border-gray-900 hover:bg-gray-50 cursor-pointer"
-                  >
-                    {size.size}
-                    {productTracksStock && typeof stock === 'number' && (
-                      <span className="ml-1 text-[10px] font-medium text-gray-400">
-                        ({stock})
-                      </span>
-                    )}
-                    {typeof size.priceOverride === 'number' &&
-                      size.priceOverride > 0 && (
-                        <span className="ml-1 text-[10px] font-bold text-gray-500">
-                          ${size.priceOverride.toLocaleString('es-MX')}
+              <div className="mb-4">
+                <span className="text-[11px] font-semibold text-gray-600">
+                  {labels.opt2}
+                </span>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {availableSizes.map((size) => {
+                    const stock =
+                      typeof size.stock === 'number' ? size.stock : undefined
+                    const selected = selectedSize === size.size
+                    return (
+                      <button
+                        key={size.size}
+                        type="button"
+                        onClick={() => setSelectedSize(size.size)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer ${
+                          selected
+                            ? 'border-gray-900 bg-gray-900 text-white'
+                            : 'border-gray-300 bg-white text-gray-800 hover:border-gray-900 hover:bg-gray-50'
+                        }`}
+                      >
+                        {size.size}
+                        {productTracksStock && typeof stock === 'number' && (
+                          <span
+                            className={`ml-1 text-[10px] font-medium ${
+                              selected ? 'text-gray-200' : 'text-gray-400'
+                            }`}
+                          >
+                            ({stock})
+                          </span>
+                        )}
+                        {typeof size.priceOverride === 'number' &&
+                          size.priceOverride > 0 && (
+                            <span
+                              className={`ml-1 text-[10px] font-bold ${
+                                selected ? 'text-gray-200' : 'text-gray-500'
+                              }`}
+                            >
+                              ${size.priceOverride.toLocaleString('es-MX')}
+                            </span>
+                          )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeAddons.length > 0 && (
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-bold text-gray-900">
+                  Agrega extras (opcional)
+                </span>
+                {addonsTotal > 0 && (
+                  <span className="text-[11px] font-bold text-emerald-700">
+                    +${addonsTotal.toLocaleString('es-MX', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                )}
+              </div>
+              <div className="mt-2 flex flex-col gap-1.5">
+                {activeAddons.map((addon) => {
+                  const checked = selectedAddonIds.includes(addon.id)
+                  return (
+                    <label
+                      key={addon.id}
+                      className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                        checked
+                          ? 'border-emerald-300 bg-emerald-50'
+                          : 'border-gray-200 bg-white'
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleAddon(addon.id)}
+                          className="h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
+                        />
+                        <span className="truncate font-semibold text-gray-900">
+                          {addon.name}
                         </span>
-                      )}
-                  </button>
-                )
-              })}
+                      </span>
+                      <span className="shrink-0 text-[11px] font-bold text-emerald-700">
+                        {addon.price > 0
+                          ? `+$${Number(addon.price).toLocaleString('es-MX', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}`
+                          : 'Gratis'}
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="border-t border-gray-100 pt-3">
-          <Button type="button" variant="outline" fullWidth onClick={onClose}>
-            Cerrar
+          <Button type="button" fullWidth onClick={handleConfirm}>
+            Agregar al ticket
           </Button>
         </div>
       </div>
@@ -340,6 +486,7 @@ export function PosClient({
           size: line.size,
           quantity: line.quantity,
           variantPriceOverride: line.variantPriceOverride ?? null,
+          selectedAddons: line.selectedAddons,
         })),
         pricingStore
       ),
@@ -393,14 +540,23 @@ export function PosClient({
     }
   }
 
-  const addCombo = (product: PosProduct, combo: PosCombo) => {
+  const addCombo = (
+    product: PosProduct,
+    combo: PosCombo,
+    selectedAddons: SelectedAddonSnapshot[] = []
+  ) => {
     // Si la venta anterior ya se registró, tocar el catálogo inicia una nueva.
     if (successOrder) {
       setSuccessOrder(null)
       setIsReceiptOpen(false)
     }
 
-    const key = buildLineKey(product.id, combo.color, combo.size)
+    const key = buildLineKey(
+      product.id,
+      combo.color,
+      combo.size,
+      selectedAddons
+    )
 
     setCart((previous) => {
       const existingIndex = previous.findIndex((line) => line.key === key)
@@ -434,11 +590,16 @@ export function PosClient({
           wholesalePrice: product.wholesalePrice,
           variantPriceOverride: combo.priceOverride ?? null,
           maxStock,
+          selectedAddons,
         },
       ]
     })
 
-    flash(`+1 ${product.name}`)
+    const addonsSuffix =
+      selectedAddons.length > 0
+        ? ` (${selectedAddons.map((addon) => `+${addon.name}`).join(', ')})`
+        : ''
+    flash(`+1 ${product.name}${addonsSuffix}`)
   }
 
   const handleProductTap = (product: PosProduct) => {
@@ -447,9 +608,12 @@ export function PosClient({
       flash(`"${product.name}" está agotado.`)
       return
     }
+    const hasAddons = (product.addons ?? []).some(
+      (addon) => addon.isAvailable !== false
+    )
 
-    // Flujo ultrarrápido: una sola opción disponible se agrega con un toque.
-    if (combos.length === 1) {
+    // Flujo ultrarrápido: una sola opción y sin extras se agrega con un toque.
+    if (combos.length === 1 && !hasAddons) {
       addCombo(product, combos[0])
       return
     }
@@ -497,6 +661,9 @@ export function PosClient({
           color: line.color,
           size: line.size,
           quantity: line.quantity,
+          selectedAddons: line.selectedAddons.map((addon) => ({
+            id: addon.id,
+          })),
         })),
         customerId: selectedCustomer?.id ?? undefined,
         customerName:
@@ -699,6 +866,9 @@ export function PosClient({
               {filteredProducts.map((product) => {
                 const combos = getAvailableCombos(product, trackStock)
                 const isSoldOut = combos.length === 0
+                const hasAddons = (product.addons ?? []).some(
+                  (addon) => addon.isAvailable !== false
+                )
                 const showWholesale =
                   product.wholesalePrice > 0 &&
                   product.wholesalePrice !== product.retailPrice
@@ -778,9 +948,11 @@ export function PosClient({
                       >
                         {isSoldOut
                           ? 'Sin existencias'
-                          : combos.length === 1
+                          : combos.length === 1 && !hasAddons
                             ? '+ Agregar'
-                            : `Elegir ${labels.opt1.toLowerCase()}`}
+                            : hasAddons && combos.length === 1
+                              ? 'Elegir extras'
+                              : `Elegir ${labels.opt1.toLowerCase()}`}
                       </span>
                     </div>
                   </button>
@@ -879,8 +1051,8 @@ export function PosClient({
           product={selectorProduct}
           labels={labels}
           trackStock={trackStock}
-          onPick={(combo) => {
-            addCombo(selectorProduct, combo)
+          onPick={(combo, selectedAddons) => {
+            addCombo(selectorProduct, combo, selectedAddons)
             setSelectorProduct(null)
           }}
           onClose={() => setSelectorProduct(null)}

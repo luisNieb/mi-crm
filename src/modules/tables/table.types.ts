@@ -7,6 +7,10 @@ import type {
 import type { ColorVariant } from '@/src/types/catalog'
 import type { PaymentMethod } from '@/src/modules/orders/payment-method'
 import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
+import type {
+  ProductAddonOption,
+  SelectedAddonSnapshot,
+} from '@/src/lib/addons'
 
 /** Mesa serializada para la tarjeta de configuración de salón. */
 export interface StoreTableSetupItem {
@@ -27,6 +31,8 @@ export interface TableSessionItemDTO {
   quantity: number
   paidQuantity: number
   unitPrice: number
+  selectedAddons: SelectedAddonSnapshot[]
+  addonsTotal: number
   roundNumber: number
   notes: string | null
   status: TableItemStatus
@@ -66,6 +72,7 @@ export interface TableProduct {
   processedImage: string | null
   trackStock: boolean
   variants: ColorVariant[]
+  addons?: ProductAddonOption[]
 }
 
 export interface TableBoardLabels {
@@ -124,6 +131,7 @@ export interface TableSessionAddItemInput {
   size?: string | null
   quantity: number
   notes?: string | null
+  selectedAddons?: Array<{ id: string }>
 }
 
 export interface AddItemsToTableSessionInput {
@@ -148,6 +156,8 @@ export interface TablePendingRoundItem {
   variantLabel: string | null
   quantity: number
   unitPrice: number
+  selectedAddons: SelectedAddonSnapshot[]
+  addonsTotal: number
   notes: string | null
   createdAt: string
 }
@@ -237,6 +247,8 @@ export interface TableCheckoutReceiptItem {
   size: string
   quantity: number
   unitPrice: number
+  selectedAddons?: SelectedAddonSnapshot[]
+  addonsTotal?: number
 }
 
 export interface TableCheckoutReceiptData {

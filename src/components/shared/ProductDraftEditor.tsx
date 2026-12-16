@@ -13,6 +13,12 @@ import { Input } from '@/src/components/ui/Input'
 import { Button } from '@/src/components/ui/Button'
 import { Chip } from '@/src/components/ui/Chip'
 import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
+import {
+  AddonEditorList,
+  createEditableAddon,
+  toAddonPayload,
+  type EditableAddon,
+} from '@/src/modules/products/components/AddonEditorList'
 
 interface ProductDraftEditorProps {
   imageUrl: string
@@ -70,6 +76,16 @@ export function ProductDraftEditor({
   // así el valor sugerido por defecto no crea una variante fantasma.
   const [sizesTouched, setSizesTouched] = useState(false)
   const [variantError, setVariantError] = useState<string | null>(null)
+  const [addonDrafts, setAddonDrafts] = useState<EditableAddon[]>(() =>
+    (draft.addons ?? []).map((addon) =>
+      createEditableAddon({
+        id: addon.id,
+        name: addon.name,
+        price: String(addon.price ?? ''),
+        isAvailable: addon.isAvailable ?? true,
+      })
+    )
+  )
   const [productTrackStock, setProductTrackStock] = useState(true)
   const [hasVariantPrices, setHasVariantPrices] = useState(() =>
     draft.variants.some((variant) =>
@@ -174,8 +190,28 @@ export function ProductDraftEditor({
     event.target.value = ''
   }
 
+  const handleAddonsChange = (next: EditableAddon[]) => {
+    setAddonDrafts(next)
+    const parsedAddons = toAddonPayload(next)
+    if (parsedAddons.ok) {
+      onChange({
+        ...draft,
+        addons: parsedAddons.addons.map((addon, index) => ({
+          ...addon,
+          sortOrder: index,
+        })),
+      })
+    }
+  }
+
   const handlePublish = () => {
     setVariantError(null)
+
+    const parsedAddons = toAddonPayload(addonDrafts)
+    if (!parsedAddons.ok) {
+      setVariantError(parsedAddons.error)
+      return
+    }
 
     // Recupera lo que el usuario escribió aunque no haya presionado `+ {opt1}`.
     let variants = mergeVariant(draft.variants, buildPendingVariant())
@@ -206,7 +242,14 @@ export function ProductDraftEditor({
       })),
     }))
 
-    const finalDraft: ParsedProduct = { ...draft, variants }
+    const finalDraft: ParsedProduct = {
+      ...draft,
+      variants,
+      addons: parsedAddons.addons.map((addon, index) => ({
+        ...addon,
+        sortOrder: index,
+      })),
+    }
     onChange(finalDraft)
     onPublish(finalDraft, productTrackStock)
   }
@@ -516,6 +559,12 @@ export function ProductDraftEditor({
             </p>
           )}
         </div>
+
+        <AddonEditorList
+          addons={addonDrafts}
+          onChange={handleAddonsChange}
+          disabled={isSaving}
+        />
 
         {/* Variantes extraídas */}
         <div

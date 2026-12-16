@@ -11,6 +11,7 @@ import { PaymentMethodSelector } from '@/src/modules/orders/PaymentMethodSelecto
 import { ReceiptPreviewModal } from '@/src/modules/receipt/ReceiptPreviewModal'
 import type { ReceiptStoreInfo } from '@/src/modules/receipt/teceipt.generator'
 import { CustomerQuickPicker } from '@/src/modules/loyalty/CustomerQuickPicker'
+import { formatSelectedAddonsInline } from '@/src/lib/addons'
 import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
 import { useTableCheckout, type TableTipOption } from './useTableCheckout'
 import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
@@ -272,6 +273,13 @@ export function TableCheckoutDrawer({
                                     {item.variantLabel && (
                                       <p className="mt-0.5 text-[10px] text-gray-500">
                                         {item.variantLabel}
+                                      </p>
+                                    )}
+                                    {item.selectedAddons.length > 0 && (
+                                      <p className="mt-0.5 text-[10px] font-semibold text-sky-700">
+                                        {formatSelectedAddonsInline(
+                                          item.selectedAddons
+                                        )}
                                       </p>
                                     )}
                                     {item.notes && (

@@ -23,6 +23,7 @@ import {
 } from '../payment-method'
 import { PaymentMethodSelector } from '../PaymentMethodSelector'
 import { buildSalesCsv } from '../sales-export'
+import { formatSelectedAddonsInline } from '@/src/lib/addons'
 
 export type { SerializedOrder } from '../order.types'
 
@@ -490,9 +491,16 @@ export function OrdersDashboard({
                       key={idx}
                       className="flex items-center justify-between text-xs text-gray-700"
                     >
-                      <span className="truncate">
-                        <strong className="text-gray-900">{item.quantity}x</strong>{' '}
-                        {item.productName} ({item.color}, {item.size})
+                      <span className="min-w-0">
+                        <span className="block truncate">
+                          <strong className="text-gray-900">{item.quantity}x</strong>{' '}
+                          {item.productName} ({item.color}, {item.size})
+                        </span>
+                        {item.selectedAddons && item.selectedAddons.length > 0 && (
+                          <span className="mt-0.5 block text-[10px] font-semibold text-sky-700">
+                            {formatSelectedAddonsInline(item.selectedAddons)}
+                          </span>
+                        )}
                       </span>
                       <span className="shrink-0 font-semibold text-gray-900">
                         ${(item.unitPrice * item.quantity).toLocaleString('es-MX')}

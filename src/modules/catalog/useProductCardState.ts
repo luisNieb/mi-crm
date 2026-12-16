@@ -120,6 +120,11 @@ export function useProductCardState({
 
   const handleAdd = (quantity = 1) => {
     if (!hasAvailableSizes) return
+    // Si el producto tiene extras activos, abrimos el detalle para elegirlos.
+    if ((product.addons ?? []).some((addon) => addon.isAvailable !== false)) {
+      openDetail()
+      return
+    }
     const sizeToUse = selectedSize || 'Única'
 
     const maxStock =

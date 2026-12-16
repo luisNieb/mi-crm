@@ -56,6 +56,17 @@ export default async function VenderPage() {
         processedImage: true,
         trackStock: true,
         variants: true,
+        addons: {
+          where: { isAvailable: true },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            isAvailable: true,
+            sortOrder: true,
+          },
+        },
       },
     }),
     prisma.cashShift.findFirst({
@@ -77,6 +88,13 @@ export default async function VenderPage() {
     processedImage: product.processedImage,
     trackStock: product.trackStock,
     variants: normalizeStoredVariants(product.variants),
+    addons: product.addons.map((addon) => ({
+      id: addon.id,
+      name: addon.name,
+      price: Number(addon.price),
+      isAvailable: addon.isAvailable,
+      sortOrder: addon.sortOrder,
+    })),
   }))
 
   return (

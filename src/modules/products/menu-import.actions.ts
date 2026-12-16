@@ -17,7 +17,10 @@ import {
   type ExtractedMenu,
   type ExtractMenuImagesInput,
 } from './menu-import.schema'
-import { buildMenuProductVariants } from './menu-import.mapper'
+import {
+  buildMenuProductAddons,
+  buildMenuProductVariants,
+} from './menu-import.mapper'
 import {
   extractMenuFromImages,
   MenuImportFormatError,
@@ -196,6 +199,7 @@ export async function bulkCreateMenuProductsAction(
 
         for (const item of category.items) {
           const variants = buildMenuProductVariants(item)
+          const addons = buildMenuProductAddons(item)
 
           await tx.product.create({
             data: {
@@ -211,6 +215,18 @@ export async function bulkCreateMenuProductsAction(
               variants: variants as unknown as Prisma.InputJsonValue,
               trackStock: false,
               isActive: true,
+              ...(addons.length > 0
+                ? {
+                    addons: {
+                      create: addons.map((addon, index) => ({
+                        name: addon.name,
+                        price: addon.price,
+                        isAvailable: addon.isAvailable,
+                        sortOrder: index,
+                      })),
+                    },
+                  }
+                : {}),
             },
           })
           createdProducts += 1

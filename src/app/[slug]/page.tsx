@@ -72,6 +72,12 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
       products: {
         where: { isActive: true, isInternalSupply: false },
         orderBy: { createdAt: 'desc' },
+        include: {
+          addons: {
+            where: { isAvailable: true },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          },
+        },
       },
     },
   })
@@ -115,6 +121,13 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
     secondaryImageUrl: p.secondaryImageUrl,
     trackStock: p.trackStock,
     variants: normalizeStoredVariants(p.variants),
+    addons: p.addons.map((addon) => ({
+      id: addon.id,
+      name: addon.name,
+      price: Number(addon.price),
+      isAvailable: addon.isAvailable,
+      sortOrder: addon.sortOrder,
+    })),
   }))
 
   // Etiquetas con respaldo en el preset del giro: corrige tiendas FOOD que

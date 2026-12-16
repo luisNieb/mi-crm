@@ -3,6 +3,12 @@ import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import type { ColorVariant } from '@/src/types/catalog'
 import type { StockDeductionItem } from '../inventory/stock.service'
 import { resolveUnitPrice } from '@/src/lib/pricing'
+import {
+  getAddonsUnitTotal,
+  resolveAddonSnapshots,
+  roundAddonMoney,
+  type SelectedAddonSnapshot,
+} from '@/src/lib/addons'
 import { roundCurrency } from './table.service'
 import type { TableSessionAddItemInput } from './table.types'
 
@@ -13,6 +19,8 @@ export interface PreparedTableSessionItem {
   variantLabel: string | null
   quantity: number
   unitPrice: number
+  selectedAddons: SelectedAddonSnapshot[]
+  addonsTotal: number
   notes: string | null
 }
 
@@ -61,6 +69,17 @@ export async function prepareTableSessionItemsInTx(
       retailPrice: true,
       variants: true,
       trackStock: true,
+      addons: {
+        where: { isAvailable: true },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          isAvailable: true,
+          sortOrder: true,
+        },
+      },
     },
   })
 
@@ -151,18 +170,29 @@ export async function prepareTableSessionItemsInTx(
       }
     }
 
+    const resolvedAddons = resolveAddonSnapshots(
+      product.addons ?? [],
+      input.selectedAddons,
+      product.name
+    )
+    if (!resolvedAddons.ok) {
+      throw new Error(resolvedAddons.error)
+    }
+    const addonsUnitTotal = getAddonsUnitTotal(resolvedAddons.addons)
+    const baseUnitPrice = resolveUnitPrice({
+      basePrice: Number(product.retailPrice),
+      variantPriceOverride,
+    }).unitPrice
+
     preparedItems.push({
       productId: product.id,
       variantId,
       productName: product.name,
       variantLabel,
       quantity,
-      unitPrice: roundCurrency(
-        resolveUnitPrice({
-          basePrice: Number(product.retailPrice),
-          variantPriceOverride,
-        }).unitPrice
-      ),
+      unitPrice: roundCurrency(baseUnitPrice + addonsUnitTotal),
+      selectedAddons: resolvedAddons.addons,
+      addonsTotal: roundAddonMoney(addonsUnitTotal * quantity),
       notes: input.notes?.trim() || null,
     })
   }

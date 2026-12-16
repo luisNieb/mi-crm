@@ -10,6 +10,11 @@ import type {
   CustomerSnapshot,
   LoyaltyProgramConfig,
 } from '@/src/modules/loyalty/loyalty.types'
+import {
+  formatSelectedAddonsInline,
+  getAddonsKey,
+  type SelectedAddonSnapshot,
+} from '@/src/lib/addons'
 
 export interface PosCartLine {
   key: string
@@ -22,6 +27,7 @@ export interface PosCartLine {
   wholesalePrice: number
   variantPriceOverride?: number | null
   maxStock?: number
+  selectedAddons: SelectedAddonSnapshot[]
 }
 
 export type PosCartLayout = 'drawer' | 'panel'
@@ -59,8 +65,15 @@ interface PosCartContentProps {
   onNewSale: () => void
 }
 
-function buildLineKey(productId: string, color: string, size: string) {
-  return `${productId}::${color.trim().toLowerCase()}::${size.trim().toLowerCase()}`
+function buildLineKey(
+  productId: string,
+  color: string,
+  size: string,
+  selectedAddons?: Array<{ id: string }>
+) {
+  return `${productId}::${color.trim().toLowerCase()}::${size
+    .trim()
+    .toLowerCase()}::${getAddonsKey(selectedAddons)}`
 }
 
 /**
@@ -102,7 +115,7 @@ export function PosCartContent({
 }: PosCartContentProps) {
   const pricedByKey = new Map(
     pricing.items.map((item) => [
-      buildLineKey(item.productId, item.color, item.size),
+      buildLineKey(item.productId, item.color, item.size, item.selectedAddons),
       item,
     ])
   )
@@ -206,11 +219,17 @@ export function PosCartContent({
                     <p className="text-[11px] text-gray-500">
                       {option1Label}: {item.color} · {option2Label}: {item.size}
                     </p>
+                    {item.selectedAddons.length > 0 && (
+                      <p className="mt-0.5 text-[10px] font-semibold text-sky-700">
+                        {formatSelectedAddonsInline(item.selectedAddons)}
+                      </p>
+                    )}
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                       <span className="font-bold text-gray-900">
                         $
                         {(
-                          priced?.appliedUnitPrice ?? item.retailPrice
+                          (priced?.appliedUnitPrice ?? item.retailPrice) +
+                          (priced?.addonsUnitTotal ?? 0)
                         ).toLocaleString('es-MX')}{' '}
                         c/u
                       </span>

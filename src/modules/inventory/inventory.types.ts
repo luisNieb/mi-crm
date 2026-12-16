@@ -1,3 +1,19 @@
+export interface ProductAddonInput {
+  id?: string
+  name: string
+  price: number
+  isAvailable?: boolean
+  sortOrder?: number
+}
+
+export interface ProductAddonRecord {
+  id: string
+  name: string
+  price: number
+  isAvailable: boolean
+  sortOrder: number
+}
+
 export interface CreateInventoryItemInput {
   name: string
   description?: string | null
@@ -12,7 +28,12 @@ export interface CreateInventoryItemInput {
   initialStock?: number
   initialTotalCost?: number
   deductInitialCostFromCash?: boolean
+  addons?: ProductAddonInput[]
 }
+
+export type UpdateProductAddonsActionResult =
+  | { success: true; addons: ProductAddonRecord[] }
+  | { success: false; error: string }
 
 export type CreateInventoryItemActionResult =
   | { success: true; productId: string }

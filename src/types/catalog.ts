@@ -45,6 +45,22 @@ export const ColorVariantSchema = z.object({
     ),
 })
 
+export const ProductAddonDraftSchema = z.object({
+  id: z.string().optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'El nombre del extra es obligatorio.')
+    .max(80, 'El nombre del extra es demasiado largo.'),
+  price: z
+    .number()
+    .finite('El precio del extra no es válido.')
+    .nonnegative('El precio del extra no puede ser negativo.')
+    .max(100000, 'El precio del extra es demasiado alto.'),
+  isAvailable: z.boolean().default(true),
+  sortOrder: z.number().int().optional(),
+})
+
 export const ParsedProductSchema = z.object({
   name: z
     .string()
@@ -77,8 +93,17 @@ export const ParsedProductSchema = z.object({
     .array(ColorVariantSchema)
     .min(1, 'Debes agregar al menos una variante antes de publicar.')
     .describe('Matriz de colores/acabados y sus respectivas tallas/números.'),
+  addons: z
+    .array(ProductAddonDraftSchema)
+    .max(40, 'Un producto tiene demasiados extras.')
+    .optional()
+    .default([])
+    .describe(
+      'Extras o modificadores opcionales con costo adicional (ej. Extra queso +$15, Orilla de queso +$20, Leche deslactosada $0).'
+    ),
 })
 
 export type ParsedProduct = z.infer<typeof ParsedProductSchema>
+export type ProductAddonDraft = z.infer<typeof ProductAddonDraftSchema>
 export type ColorVariant = z.infer<typeof ColorVariantSchema>
 export type SizeVariant = z.infer<typeof SizeVariantSchema>

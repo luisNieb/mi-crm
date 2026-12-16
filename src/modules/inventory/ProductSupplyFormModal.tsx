@@ -6,6 +6,11 @@ import { ImagePlus, X } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
 import { uploadProductPhoto } from '@/src/lib/cloudinary-upload'
+import {
+  AddonEditorList,
+  toAddonPayload,
+  type EditableAddon,
+} from '@/src/modules/products/components/AddonEditorList'
 import { createInventoryItemAction } from './inventory.actions'
 
 interface ProductSupplyFormModalProps {
@@ -51,6 +56,7 @@ export function ProductSupplyFormModal({
   const [initialStock, setInitialStock] = useState('')
   const [initialTotalCost, setInitialTotalCost] = useState('')
   const [deductInitialCostFromCash, setDeductInitialCostFromCash] = useState(false)
+  const [addons, setAddons] = useState<EditableAddon[]>([])
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -178,6 +184,20 @@ export function ProductSupplyFormModal({
       return
     }
 
+    let addonsPayload: Array<{
+      name: string
+      price: number
+      isAvailable: boolean
+    }> = []
+    if (!isInternalSupply) {
+      const parsedAddons = toAddonPayload(addons)
+      if (!parsedAddons.ok) {
+        setError(parsedAddons.error)
+        return
+      }
+      addonsPayload = parsedAddons.addons
+    }
+
     setIsSubmitting(true)
     try {
       let originalImage: string | null = null
@@ -207,6 +227,7 @@ export function ProductSupplyFormModal({
         deductInitialCostFromCash: Boolean(
           deductInitialCostFromCash && cost && cost > 0
         ),
+        addons: addonsPayload,
       })
 
       if (!result.success) {
@@ -453,6 +474,14 @@ export function ProductSupplyFormModal({
                 <span className="font-bold text-gray-700">Solo inventario</span>
               </div>
             </div>
+          )}
+
+          {!isInternalSupply && (
+            <AddonEditorList
+              addons={addons}
+              onChange={setAddons}
+              disabled={isSubmitting}
+            />
           )}
 
           <div>

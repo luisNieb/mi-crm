@@ -1,4 +1,8 @@
 import type { ColorVariant } from '@/src/types/catalog'
+import type {
+  ProductAddonOption,
+  SelectedAddonSnapshot,
+} from '@/src/lib/addons'
 
 export interface PublicProduct {
   id: string
@@ -12,6 +16,7 @@ export interface PublicProduct {
   secondaryImageUrl?: string | null
   trackStock: boolean
   variants: ColorVariant[]
+  addons?: ProductAddonOption[]
 }
 
 export interface PublicAddToCartItem {
@@ -23,6 +28,7 @@ export interface PublicAddToCartItem {
   wholesalePrice: number
   variantPriceOverride?: number | null
   maxStock?: number
+  selectedAddons?: SelectedAddonSnapshot[]
 }
 
 export type PublicAddToCart = (

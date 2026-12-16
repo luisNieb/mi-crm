@@ -7,7 +7,7 @@ import type { Prisma } from '@/src/generated/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { prisma } from '@/src/lib/prisma'
-import type { ColorVariant } from '@/src/types/catalog'
+import { ProductAddonDraftSchema, type ColorVariant } from '@/src/types/catalog'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 
@@ -15,8 +15,11 @@ import { getRawTotalProductStock } from './stock.service'
 import type {
   CreateInventoryItemActionResult,
   CreateInventoryItemInput,
+  ProductAddonInput,
+  ProductAddonRecord,
   RestockProductActionResult,
   RestockProductInput,
+  UpdateProductAddonsActionResult,
 } from './inventory.types'
 
 function roundCurrency(value: number): number {
@@ -96,10 +99,15 @@ const CreateInventoryItemBaseSchema = z.object({
     .nonnegative('El costo inicial no puede ser negativo.')
     .optional(),
   deductInitialCostFromCash: z.boolean().optional().default(false),
+  addons: z
+    .array(ProductAddonDraftSchema)
+    .max(40, 'Un producto tiene demasiados extras.')
+    .optional()
+    .default([]),
 })
 
-// Los insumos internos nunca persisten ni validan imágenes: cualquier URL
-// enviada por el cliente se ignora y se fuerza a null antes de guardar.
+// Los insumos internos nunca persisten ni validan imágenes ni extras:
+// cualquier dato enviado por el cliente se ignora antes de guardar.
 const CreateInventoryItemSchema = z.preprocess((input) => {
   if (
     input &&
@@ -110,6 +118,7 @@ const CreateInventoryItemSchema = z.preprocess((input) => {
       ...(input as Record<string, unknown>),
       originalImage: null,
       processedImage: null,
+      addons: [],
     }
   }
   return input
@@ -192,6 +201,16 @@ export async function createInventoryItemAction(
         openShiftId = openShift.id
       }
 
+      const addonsForCreate = data.isInternalSupply
+        ? []
+        : data.addons
+            .map((addon) => ({
+              name: addon.name.trim(),
+              price: roundCurrency(Math.max(0, addon.price)),
+              isAvailable: addon.isAvailable ?? true,
+            }))
+            .filter((addon) => addon.name.length > 0)
+
       const product = await tx.product.create({
         data: {
           storeId: store.id,
@@ -209,6 +228,18 @@ export async function createInventoryItemAction(
           lowStockThreshold: data.lowStockThreshold ?? null,
           trackStock: data.trackStock,
           isActive: true,
+          ...(addonsForCreate.length > 0
+            ? {
+                addons: {
+                  create: addonsForCreate.map((addon, index) => ({
+                    name: addon.name,
+                    price: addon.price,
+                    isAvailable: addon.isAvailable,
+                    sortOrder: index,
+                  })),
+                },
+              }
+            : {}),
         },
         select: { id: true },
       })
@@ -448,6 +479,139 @@ export async function restockProductAction(
       success: false,
       error:
         err instanceof Error ? err.message : 'No se pudo reabastecer el producto.',
+    }
+  }
+}
+
+const UpdateProductAddonsSchema = z.object({
+  productId: z.string().min(1, 'Producto inválido.'),
+  addons: z
+    .array(ProductAddonDraftSchema)
+    .max(40, 'Un producto tiene demasiados extras.')
+    .default([]),
+})
+
+/**
+ * Sincroniza la lista completa de extras de un producto de venta en una sola
+ * transacción: actualiza existentes por id, crea nuevos y elimina los quitados.
+ * El orden enviado se guarda en `sortOrder`.
+ */
+export async function updateProductAddonsAction(input: {
+  productId: string
+  addons: ProductAddonInput[]
+}): Promise<UpdateProductAddonsActionResult> {
+  const parsed = UpdateProductAddonsSchema.safeParse(input)
+  if (!parsed.success) {
+    return {
+      success: false,
+      error:
+        parsed.error.issues[0]?.message ||
+        'Revisa los datos e intenta de nuevo.',
+    }
+  }
+
+  try {
+    const store = await getAuthorizedInventoryStore()
+    const product = await prisma.product.findFirst({
+      where: { id: parsed.data.productId, storeId: store.id },
+      select: { id: true, isInternalSupply: true },
+    })
+    if (!product) {
+      return { success: false, error: 'Producto no encontrado.' }
+    }
+    if (product.isInternalSupply) {
+      return {
+        success: false,
+        error: 'Los insumos internos no pueden tener extras.',
+      }
+    }
+
+    const normalizedAddons = parsed.data.addons
+      .map((addon, index) => ({
+        id: addon.id,
+        name: addon.name.trim(),
+        price: roundCurrency(Math.max(0, addon.price)),
+        isAvailable: addon.isAvailable ?? true,
+        sortOrder: index,
+      }))
+      .filter((addon) => addon.name.length > 0)
+
+    const saved = await prisma.$transaction(async (tx) => {
+      const existing = await tx.productAddon.findMany({
+        where: { productId: product.id },
+        select: { id: true },
+      })
+      const existingIds = new Set(existing.map((addon) => addon.id))
+      const keptIds = new Set(
+        normalizedAddons
+          .map((addon) => addon.id)
+          .filter((id): id is string => Boolean(id && existingIds.has(id)))
+      )
+
+      if (keptIds.size < existingIds.size) {
+        await tx.productAddon.deleteMany({
+          where: {
+            productId: product.id,
+            id: { notIn: Array.from(keptIds) },
+          },
+        })
+      }
+
+      const result: ProductAddonRecord[] = []
+      for (const addon of normalizedAddons) {
+        if (addon.id && existingIds.has(addon.id)) {
+          const updated = await tx.productAddon.update({
+            where: { id: addon.id },
+            data: {
+              name: addon.name,
+              price: addon.price,
+              isAvailable: addon.isAvailable,
+              sortOrder: addon.sortOrder,
+            },
+          })
+          result.push({
+            id: updated.id,
+            name: updated.name,
+            price: Number(updated.price),
+            isAvailable: updated.isAvailable,
+            sortOrder: updated.sortOrder,
+          })
+        } else {
+          const created = await tx.productAddon.create({
+            data: {
+              productId: product.id,
+              name: addon.name,
+              price: addon.price,
+              isAvailable: addon.isAvailable,
+              sortOrder: addon.sortOrder,
+            },
+          })
+          result.push({
+            id: created.id,
+            name: created.name,
+            price: Number(created.price),
+            isAvailable: created.isAvailable,
+            sortOrder: created.sortOrder,
+          })
+        }
+      }
+
+      return result
+    })
+
+    revalidatePath('/inventario')
+    revalidatePath('/vender')
+    revalidatePath('/mesas')
+    revalidatePath('/pedidos')
+    revalidatePath('/dashboard')
+    revalidatePath(`/${store.slug}`)
+
+    return { success: true, addons: saved }
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : 'No se pudieron guardar los extras.',
     }
   }
 }

@@ -24,6 +24,11 @@ export interface SalesExportOrder {
     size: string
     quantity: number
     unitPrice: number
+    selectedAddons?: Array<{
+      id: string
+      name?: string
+      price?: number
+    }>
   }>
 }
 
@@ -106,10 +111,17 @@ export function buildSalesCsv(orders: SalesExportOrder[]): string {
       roundCurrency(total + discount - shipping - tip)
     )
     const products = order.items
-      .map(
-        (item) =>
-          `${item.quantity}x ${item.productName} (${item.color}/${item.size})`
-      )
+      .map((item) => {
+        const addons = (item.selectedAddons ?? [])
+          .map(
+            (addon) =>
+              `+${addon.name ?? 'Extra'} ($${Number(addon.price ?? 0).toFixed(2)})`
+          )
+          .join(', ')
+        return `${item.quantity}x ${item.productName} (${item.color}/${item.size})${
+          addons ? ` [Extras: ${addons}]` : ''
+        }`
+      })
       .join('; ')
 
     const row = [

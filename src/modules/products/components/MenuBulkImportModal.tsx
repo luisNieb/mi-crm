@@ -39,6 +39,12 @@ interface PreparedPhoto extends MenuImagePayload {
   sizeBytes: number
 }
 
+interface ReviewAddon {
+  id: string
+  name: string
+  price: string
+}
+
 interface ReviewItem {
   id: string
   selected: boolean
@@ -46,6 +52,7 @@ interface ReviewItem {
   description: string
   price: string
   variants: MenuImportVariantGroup[]
+  addons: ReviewAddon[]
 }
 
 interface ReviewCategory {
@@ -242,6 +249,11 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
             description: item.description ?? '',
             price: String(item.price),
             variants: item.variants ?? [],
+            addons: (item.addons ?? []).map((addon) => ({
+              id: createId('addon'),
+              name: addon.name,
+              price: String(addon.price ?? 0),
+            })),
           })),
         })
       )
@@ -296,6 +308,7 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
                   description: '',
                   price: '0',
                   variants: [],
+                  addons: [],
                 },
               ],
             }
@@ -362,6 +375,46 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
     })
   }
 
+  const handleAddAddon = (categoryId: string, itemId: string) => {
+    handleUpdateItem(categoryId, itemId, {
+      addons: [
+        ...(reviewCategories
+          .find((category) => category.id === categoryId)
+          ?.items.find((item) => item.id === itemId)?.addons ?? []),
+        { id: createId('addon'), name: '', price: '0' },
+      ],
+    })
+  }
+
+  const handleUpdateAddon = (
+    categoryId: string,
+    itemId: string,
+    addonId: string,
+    patch: Partial<ReviewAddon>
+  ) => {
+    const category = reviewCategories.find((entry) => entry.id === categoryId)
+    const item = category?.items.find((entry) => entry.id === itemId)
+    if (!item) return
+    handleUpdateItem(categoryId, itemId, {
+      addons: item.addons.map((addon) =>
+        addon.id === addonId ? { ...addon, ...patch } : addon
+      ),
+    })
+  }
+
+  const handleRemoveAddon = (
+    categoryId: string,
+    itemId: string,
+    addonId: string
+  ) => {
+    const category = reviewCategories.find((entry) => entry.id === categoryId)
+    const item = category?.items.find((entry) => entry.id === itemId)
+    if (!item) return
+    handleUpdateItem(categoryId, itemId, {
+      addons: item.addons.filter((addon) => addon.id !== addonId),
+    })
+  }
+
   const handleSetAllSelected = (selected: boolean) => {
     setReviewCategories((prev) =>
       prev.map((category) => ({
@@ -382,6 +435,12 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
             description: item.description.trim() || null,
             price: parsePriceInput(item.price),
             variants: item.variants,
+            addons: item.addons
+              .filter((addon) => addon.name.trim().length > 0)
+              .map((addon) => ({
+                name: addon.name.trim(),
+                price: parsePriceInput(addon.price || '0'),
+              })),
           })),
       }))
       .filter((category) => category.items.length > 0)
@@ -408,6 +467,14 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
           return {
             error: 'Revisa que cada platillo seleccionado tenga un precio válido.',
           } as const
+        }
+        for (const addon of item.addons) {
+          if (!addon.name.trim()) continue
+          if (!Number.isFinite(addon.price) || addon.price < 0) {
+            return {
+              error: `Revisa el precio del extra "${addon.name.trim()}".`,
+            } as const
+          }
         }
       }
     }
@@ -908,6 +975,95 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
                                     <Trash2 className="h-3.5 w-3.5" aria-hidden />
                                   </button>
                                 </div>
+                              </div>
+
+                              <div className="rounded-lg border border-sky-100 bg-sky-50/60 p-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-[10px] font-bold uppercase tracking-wide text-sky-800">
+                                    Extras / modificadores ({item.addons.length})
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleAddAddon(category.id, item.id)
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[10px] font-bold text-sky-800 ring-1 ring-sky-200 transition-colors hover:bg-sky-100 cursor-pointer"
+                                  >
+                                    <Plus className="h-3 w-3" aria-hidden />
+                                    Extra
+                                  </button>
+                                </div>
+
+                                {item.addons.length === 0 ? (
+                                  <p className="mt-1 text-[10px] text-sky-700/70">
+                                    Sin extras detectados. Puedes agregar
+                                    modificadores opcionales con costo.
+                                  </p>
+                                ) : (
+                                  <div className="mt-2 flex flex-col gap-1.5">
+                                    {item.addons.map((addon) => (
+                                      <div
+                                        key={addon.id}
+                                        className="flex items-center gap-1.5"
+                                      >
+                                        <input
+                                          type="text"
+                                          value={addon.name}
+                                          onChange={(event) =>
+                                            handleUpdateAddon(
+                                              category.id,
+                                              item.id,
+                                              addon.id,
+                                              { name: event.target.value }
+                                            )
+                                          }
+                                          placeholder="Ej. Extra queso"
+                                          aria-label="Nombre del extra"
+                                          className="h-7 min-w-0 flex-1 rounded-md border border-sky-200 bg-white px-2 text-[11px] text-gray-900 placeholder:text-gray-400 focus:border-sky-500 focus:outline-none"
+                                        />
+                                        <div className="relative w-20 shrink-0">
+                                          <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-gray-400">
+                                            $
+                                          </span>
+                                          <input
+                                            type="number"
+                                            inputMode="decimal"
+                                            min={0}
+                                            step="0.5"
+                                            value={addon.price}
+                                            onChange={(event) =>
+                                              handleUpdateAddon(
+                                                category.id,
+                                                item.id,
+                                                addon.id,
+                                                { price: event.target.value }
+                                              )
+                                            }
+                                            aria-label="Precio del extra"
+                                            className="h-7 w-full rounded-md border border-sky-200 bg-white pl-5 pr-1.5 text-right text-[11px] font-bold text-gray-900 focus:border-sky-500 focus:outline-none"
+                                          />
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleRemoveAddon(
+                                              category.id,
+                                              item.id,
+                                              addon.id
+                                            )
+                                          }
+                                          aria-label={`Quitar extra ${addon.name || ''}`}
+                                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sky-700/60 transition-colors hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                                        >
+                                          <Trash2
+                                            className="h-3 w-3"
+                                            aria-hidden
+                                          />
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </div>

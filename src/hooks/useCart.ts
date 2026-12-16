@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { buildWhatsAppOrderUrl, CartItem, evaluateCartWholesale, StoreWholesaleConfig } from '../lib/watsapp'
+import { getAddonsKey } from '../lib/addons'
 import { trackStoreEventAction } from '../app/actions/store.actions'
 
 function clampToStock(quantity: number, maxStock?: number) {
@@ -53,12 +54,14 @@ export function useCart(storeId: string, storeSlug: string, config: StoreWholesa
   }, [items, storageKey, hydrated])
 
   const addItem = useCallback((newItem: Omit<CartItem, 'quantity'>, quantity = 1) => {
+    const nextAddonsKey = getAddonsKey(newItem.selectedAddons)
     setItems((prev) => {
       const existingIndex = prev.findIndex(
         (i) =>
           i.productId === newItem.productId &&
           i.color === newItem.color &&
-          i.size === newItem.size
+          i.size === newItem.size &&
+          getAddonsKey(i.selectedAddons) === nextAddonsKey
       )
 
       if (existingIndex > -1) {
@@ -82,14 +85,21 @@ export function useCart(storeId: string, storeSlug: string, config: StoreWholesa
   }, [])
 
   const updateQuantity = useCallback(
-    (productId: string, color: string, size: string, delta: number) => {
+    (
+      productId: string,
+      color: string,
+      size: string,
+      delta: number,
+      addonsKey = ''
+    ) => {
       setItems((prev) =>
         prev
           .map((item) => {
             if (
               item.productId === productId &&
               item.color === color &&
-              item.size === size
+              item.size === size &&
+              getAddonsKey(item.selectedAddons) === addonsKey
             ) {
               return {
                 ...item,

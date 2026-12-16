@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/src/lib/auth'
 import { getMexicoDayBounds } from '@/src/lib/date-mx'
 import { prisma } from '@/src/lib/prisma'
 import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
+import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
 import { ColorVariant } from '@/src/types/catalog'
 import { PedidosOperaciones } from '@/src/modules/orders/conponents/PedidosOperaciones'
 import { getPendingTableRounds } from '@/src/modules/tables/table.queries'
@@ -148,6 +149,8 @@ export default async function PedidosPage() {
       size: item.size,
       quantity: item.quantity,
       unitPrice: Number(item.unitPrice),
+      selectedAddons: parseSelectedAddonsSnapshot(item.selectedAddons),
+      addonsTotal: Number(item.addonsTotal),
     })),
   }))
 

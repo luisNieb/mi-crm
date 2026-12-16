@@ -18,6 +18,10 @@ import {
 } from '@/src/modules/orders/delivery.schema'
 import { trackStoreEventAction } from '@/src/app/actions/store.actions'
 import { CartSummary, StoreWholesaleConfig } from '@/src/lib/watsapp'
+import {
+  formatSelectedAddonsInline,
+  getAddonsKey,
+} from '@/src/lib/addons'
 import { getBusinessPreset } from '@/src/config/business-presets'
 import {
   getSurfaceThemeClasses,
@@ -96,7 +100,8 @@ interface CartDrawerProps {
     productId: string,
     color: string,
     size: string,
-    delta: number
+    delta: number,
+    addonsKey?: string
   ) => void
   onClear: () => void
 }
@@ -293,6 +298,9 @@ export function CartDrawer({
           size: item.size,
           quantity: item.quantity,
           unitPrice: item.appliedUnitPrice,
+          selectedAddons: (item.selectedAddons ?? []).map((addon) => ({
+            id: addon.id,
+          })),
         })),
       })
 
@@ -308,9 +316,9 @@ export function CartDrawer({
       // 2. Construir mensaje de WhatsApp con folio, etiquetas dinámicas y nota
       const lines = summary.items.map((i) => {
         const itemTier = i.isWholesaleItem ? wholesaleLabel : retailLabel
-        return `• ${i.quantity}x ${i.productName} (${i.color}, ${i.size}) [${itemTier}] - $${(
-          i.appliedUnitPrice * i.quantity
-        ).toLocaleString('es-MX')}`
+        const addonsLabel = formatSelectedAddonsInline(i.selectedAddons)
+        const addonsSuffix = addonsLabel ? ` · Extras: ${addonsLabel}` : ''
+        return `• ${i.quantity}x ${i.productName} (${i.color}, ${i.size}) [${itemTier}]${addonsSuffix} - $${i.subtotal.toLocaleString('es-MX')}`
       })
 
       const summaryLines: string[] = []
@@ -488,9 +496,10 @@ export function CartDrawer({
                   typeof item.maxStock === 'number' &&
                   item.quantity >= item.maxStock
 
+                const addonsKey = getAddonsKey(item.selectedAddons)
                 return (
                   <div
-                    key={`${item.productId}-${item.color}-${item.size}`}
+                    key={`${item.productId}-${item.color}-${item.size}-${addonsKey}`}
                     className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${theme.cardSoft}`}
                   >
                     <div className="min-w-0 flex-1">
@@ -500,9 +509,22 @@ export function CartDrawer({
                       <p className={`text-xs ${theme.muted}`}>
                         {option1Label}: {item.color} · {option2Label}: {item.size}
                       </p>
+                      {item.selectedAddons && item.selectedAddons.length > 0 && (
+                        <p
+                          className={`mt-1 text-[10px] font-semibold ${
+                            theme.isDark ? 'text-emerald-300' : 'text-emerald-700'
+                          }`}
+                        >
+                          {formatSelectedAddonsInline(item.selectedAddons)}
+                        </p>
+                      )}
                       <div className="mt-1 flex items-center gap-2 text-xs">
                         <span className={`font-bold ${theme.heading}`}>
-                          ${item.appliedUnitPrice.toLocaleString('es-MX')} c/u
+                          $
+                          {(
+                            item.appliedUnitPrice + item.addonsUnitTotal
+                          ).toLocaleString('es-MX')}{' '}
+                          c/u
                         </span>
                         {item.isWholesaleItem && (
                           <span
@@ -524,7 +546,13 @@ export function CartDrawer({
                         <button
                           type="button"
                           onClick={() =>
-                            onUpdateQuantity(item.productId, item.color, item.size, -1)
+                            onUpdateQuantity(
+                              item.productId,
+                              item.color,
+                              item.size,
+                              -1,
+                              addonsKey
+                            )
                           }
                           className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border font-bold ${
                             theme.isDark
@@ -546,7 +574,13 @@ export function CartDrawer({
                               : 'Agregar una unidad'
                           }
                           onClick={() =>
-                            onUpdateQuantity(item.productId, item.color, item.size, 1)
+                            onUpdateQuantity(
+                              item.productId,
+                              item.color,
+                              item.size,
+                              1,
+                              addonsKey
+                            )
                           }
                           className={`flex h-8 w-8 items-center justify-center rounded-lg border font-bold ${
                             theme.isDark

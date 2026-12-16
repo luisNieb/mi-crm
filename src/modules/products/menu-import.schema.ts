@@ -5,6 +5,7 @@ const MAX_ITEMS_PER_CATEGORY = 150
 const MAX_TOTAL_ITEMS = 300
 const MAX_VARIANT_GROUPS = 4
 const MAX_VARIANT_OPTIONS = 12
+const MAX_ADDONS_PER_ITEM = 30
 
 /** Normaliza el nombre de una categoría para compararla sin acentos ni mayúsculas. */
 export function normalizeCategoryName(name: string): string {
@@ -66,6 +67,24 @@ export const MenuImportVariantGroupSchema = z
   })
   .strict()
 
+export const MenuImportAddonSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'El extra necesita un nombre.')
+      .max(80, 'El nombre del extra es demasiado largo.'),
+    price: z.preprocess(
+      (value) => (value === null || value === undefined ? 0 : value),
+      z
+        .number()
+        .finite('El precio del extra no es válido.')
+        .min(0, 'El precio del extra no puede ser negativo.')
+        .max(100000, 'El precio del extra es demasiado alto.')
+    ),
+  })
+  .strict()
+
 export const MenuImportItemSchema = z
   .object({
     name: z
@@ -84,6 +103,13 @@ export const MenuImportItemSchema = z
       z
         .array(MenuImportVariantGroupSchema)
         .max(MAX_VARIANT_GROUPS, 'Un platillo tiene demasiados grupos de variantes.')
+        .optional()
+    ),
+    addons: z.preprocess(
+      (value) => (value === null || value === undefined ? [] : value),
+      z
+        .array(MenuImportAddonSchema)
+        .max(MAX_ADDONS_PER_ITEM, 'Un platillo tiene demasiados extras.')
         .optional()
     ),
   })
@@ -148,6 +174,7 @@ export const ExtractMenuImagesSchema = z
   })
   .strict()
 
+export type MenuImportAddon = z.infer<typeof MenuImportAddonSchema>
 export type MenuImportVariantOption = z.infer<
   typeof MenuImportVariantOptionSchema
 >

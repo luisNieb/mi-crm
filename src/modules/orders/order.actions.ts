@@ -44,9 +44,28 @@ import {
   reverseLoyaltyForCancelledOrderInTx,
 } from '../loyalty/loyalty.service'
 import { OPEN_SHIFT_REQUIRED_ERROR } from '../cash-register/cash.types'
+import {
+  getAddonsUnitTotal,
+  parseSelectedAddonsSnapshot,
+} from '@/src/lib/addons'
+import type { Prisma } from '@/src/generated/prisma'
+import type { NormalizedOrderItem } from './order-pricing'
 
 function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
+}
+
+function toOrderItemsCreate(items: NormalizedOrderItem[]) {
+  return items.map((item) => ({
+    productId: item.productId,
+    productName: item.productName,
+    color: item.color,
+    size: item.size,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    selectedAddons: item.selectedAddons as unknown as Prisma.InputJsonValue,
+    addonsTotal: item.addonsTotal,
+  }))
 }
 
 // Helper exclusivo de acciones de venta: dueño autenticado + tienda operativa.
@@ -69,6 +88,13 @@ function toPricingProducts(
     variants: unknown
     isActive: boolean
     trackStock?: boolean
+    addons?: Array<{
+      id: string
+      name: string
+      price: unknown
+      isAvailable?: boolean
+      sortOrder?: number
+    }>
   }>
 ): OrderPricingProduct[] {
   return products.map((product) => ({
@@ -79,6 +105,13 @@ function toPricingProducts(
     variants: normalizeStoredVariants(product.variants),
     isActive: product.isActive,
     trackStock: product.trackStock !== false,
+    addons: (product.addons ?? []).map((addon) => ({
+      id: addon.id,
+      name: addon.name,
+      price: Number(addon.price),
+      isAvailable: addon.isAvailable,
+      sortOrder: addon.sortOrder,
+    })),
   }))
 }
 
@@ -176,6 +209,17 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
               variants: true,
               isActive: true,
               trackStock: true,
+              addons: {
+                where: { isAvailable: true },
+                orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+                select: {
+                  id: true,
+                  name: true,
+                  price: true,
+                  isAvailable: true,
+                  sortOrder: true,
+                },
+              },
             },
           })
         : []
@@ -370,7 +414,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           deliveryFee: deliveryFeeAmount,
           notes: baseNotes,
           items: {
-            create: quoted.items,
+            create: toOrderItemsCreate(quoted.items),
           },
         },
         select: orderSelect,
@@ -535,6 +579,17 @@ export async function createManualOrderAction(
           variants: true,
           isActive: true,
           trackStock: true,
+          addons: {
+            where: { isAvailable: true },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+            select: {
+              id: true,
+              name: true,
+              price: true,
+              isAvailable: true,
+              sortOrder: true,
+            },
+          },
         },
       })
 
@@ -614,7 +669,7 @@ export async function createManualOrderAction(
           // cocina/barra marca la comanda como terminada.
           confirmedAt: initialStatus === 'COMPLETED' ? now : null,
           items: {
-            create: quoted.items,
+            create: toOrderItemsCreate(quoted.items),
           },
         },
         select: {
@@ -734,7 +789,9 @@ export async function createManualOrderAction(
           color: item.color,
           size: item.size,
           quantity: item.quantity,
-          unitPrice: item.appliedUnitPrice,
+          unitPrice: roundMoney(item.appliedUnitPrice + item.addonsUnitTotal),
+          selectedAddons: item.selectedAddons,
+          addonsTotal: item.addonsTotal,
         })),
       },
     }
@@ -792,14 +849,25 @@ export async function updateOrderDetailsAction(input: UpdateOrderDetailsInput) {
           totalAmount: parsed.data.totalAmount,
           notes: parsed.data.notes ?? null,
           items: {
-            create: parsed.data.items.map((item) => ({
-              productId: item.productId || null,
-              productName: item.productName,
-              color: item.color,
-              size: item.size,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-            })),
+            create: parsed.data.items.map((item) => {
+              const selectedAddons = parseSelectedAddonsSnapshot(
+                item.selectedAddons
+              )
+              const addonsTotal = roundMoney(
+                getAddonsUnitTotal(selectedAddons) * item.quantity
+              )
+              return {
+                productId: item.productId || null,
+                productName: item.productName,
+                color: item.color,
+                size: item.size,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                selectedAddons:
+                  selectedAddons as unknown as Prisma.InputJsonValue,
+                addonsTotal,
+              }
+            }),
           },
         },
       })

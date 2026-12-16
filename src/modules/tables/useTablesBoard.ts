@@ -6,6 +6,11 @@ import { useRouter } from 'next/navigation'
 import { useOrdersSync } from '@/src/hooks/useOrdersSync'
 import { resolveUnitPrice } from '@/src/lib/pricing'
 import {
+  getAddonsUnitTotal,
+  roundAddonMoney,
+  type SelectedAddonSnapshot,
+} from '@/src/lib/addons'
+import {
   addItemsToTableSessionAction,
   cancelTableItemAction,
   moveTableSessionAction,
@@ -40,6 +45,8 @@ export interface TableCartLine {
   variantLabel: string | null
   quantity: number
   unitPrice: number
+  selectedAddons: SelectedAddonSnapshot[]
+  addonsTotal: number
   notes: string
   maxStock?: number
 }
@@ -231,13 +238,22 @@ export function useTablesBoard(data: TablesBoardData) {
 
   const addComboToCart = (
     product: TableProduct,
-    combo: TableProductCombo
+    combo: TableProductCombo,
+    selectedAddons: SelectedAddonSnapshot[] = []
   ) => {
     const key = `line-${lineCounter.current++}`
     const variantLabel =
       product.variants.length > 0
         ? `${combo.color} · ${combo.size}`
         : null
+    const addonsUnitTotal = getAddonsUnitTotal(selectedAddons)
+    const baseUnitPrice = resolveUnitPrice({
+      basePrice: product.retailPrice,
+      wholesalePrice: product.wholesalePrice,
+      quantity: 1,
+      variantPriceOverride: combo.priceOverride ?? null,
+      qualifiesWholesale: false,
+    }).unitPrice
 
     setCart((previous) => [
       ...previous,
@@ -249,13 +265,9 @@ export function useTablesBoard(data: TablesBoardData) {
         size: combo.size,
         variantLabel,
         quantity: 1,
-        unitPrice: resolveUnitPrice({
-          basePrice: product.retailPrice,
-          wholesalePrice: product.wholesalePrice,
-          quantity: 1,
-          variantPriceOverride: combo.priceOverride ?? null,
-          qualifiesWholesale: false,
-        }).unitPrice,
+        unitPrice: roundAddonMoney(baseUnitPrice + addonsUnitTotal),
+        selectedAddons,
+        addonsTotal: addonsUnitTotal,
         notes: '',
         maxStock: combo.stock,
       },
@@ -268,7 +280,10 @@ export function useTablesBoard(data: TablesBoardData) {
       setFeedback(`"${product.name}" está agotado.`)
       return
     }
-    if (combos.length === 1) {
+    const hasAddons = (product.addons ?? []).some(
+      (addon) => addon.isAvailable !== false
+    )
+    if (combos.length === 1 && !hasAddons) {
       addComboToCart(product, combos[0])
       setFeedback(`+1 ${product.name}`)
       return
@@ -328,6 +343,9 @@ export function useTablesBoard(data: TablesBoardData) {
           size: line.size,
           quantity: line.quantity,
           notes: line.notes.trim() || null,
+          selectedAddons: line.selectedAddons.map((addon) => ({
+            id: addon.id,
+          })),
         })),
       })
 

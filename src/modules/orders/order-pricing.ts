@@ -5,6 +5,14 @@ import {
   getVariantPriceOverride,
   resolveUnitPrice,
 } from '@/src/lib/pricing'
+import {
+  getAddonsKey,
+  getAddonsUnitTotal,
+  resolveAddonSnapshots,
+  roundAddonMoney,
+  type ProductAddonOption,
+  type SelectedAddonSnapshot,
+} from '@/src/lib/addons'
 
 export { resolveUnitPrice }
 
@@ -60,6 +68,8 @@ export interface OrderPricingProduct {
   isActive?: boolean
   /** Control de existencias individual del producto. */
   trackStock?: boolean
+  /** Extras disponibles del producto (ya filtrados o con isAvailable). */
+  addons?: ProductAddonOption[]
 }
 
 export interface OrderPricingLine {
@@ -69,6 +79,13 @@ export interface OrderPricingLine {
   quantity: number
   /** Precio específico de la variante/talla elegida (si ya se conoce). */
   variantPriceOverride?: number | null
+  /** Snapshots ya resueltos de extras (servidor o checkout de mesa). */
+  selectedAddons?: SelectedAddonSnapshot[]
+  /**
+   * IDs de extras elegidos por el cliente. Si no hay snapshots, se resuelven
+   * contra `product.addons`.
+   */
+  selectedAddonIds?: string[]
 }
 
 export interface EvaluatedOrderItem {
@@ -79,8 +96,15 @@ export interface EvaluatedOrderItem {
   quantity: number
   retailPrice: number
   wholesalePrice: number
+  /** Precio unitario base (sin extras). */
   appliedUnitPrice: number
+  /** Suma de extras por unidad. */
+  addonsUnitTotal: number
+  /** Total de extras de la línea (por unidad × cantidad). */
+  addonsTotal: number
+  selectedAddons: SelectedAddonSnapshot[]
   isWholesaleItem: boolean
+  /** (appliedUnitPrice + addonsUnitTotal) × cantidad */
   subtotal: number
   savings: number
 }
@@ -101,7 +125,11 @@ export interface NormalizedOrderItem {
   color: string
   size: string
   quantity: number
+  /** Precio unitario total (base/variante + extras por unidad). */
   unitPrice: number
+  selectedAddons: SelectedAddonSnapshot[]
+  /** Total de extras de la línea (por unidad × cantidad). */
+  addonsTotal: number
 }
 
 export interface StockValidationIssue {
@@ -183,17 +211,32 @@ export function calculateOrderPricing(
   config: OrderPricingStoreConfig
 ): OrderPricingResult {
   const lines = rawLines
-    .map((line) => ({
-      ...line,
-      quantity: toPositiveInteger(line.quantity),
-      variantPriceOverride:
-        line.variantPriceOverride ??
-        getVariantPriceOverride(
-          line.product.variants,
-          line.color,
-          line.size
-        ),
-    }))
+    .map((line) => {
+      let selectedAddons = line.selectedAddons
+      if (!selectedAddons) {
+        const resolved = resolveAddonSnapshots(
+          line.product.addons ?? [],
+          (line.selectedAddonIds ?? []).map((id) => ({ id })),
+          line.product.name
+        )
+        if (!resolved.ok) {
+          throw new Error(resolved.error)
+        }
+        selectedAddons = resolved.addons
+      }
+      return {
+        ...line,
+        selectedAddons,
+        quantity: toPositiveInteger(line.quantity),
+        variantPriceOverride:
+          line.variantPriceOverride ??
+          getVariantPriceOverride(
+            line.product.variants,
+            line.color,
+            line.size
+          ),
+      }
+    })
     .filter((line) => line.quantity > 0)
 
   const totalPieces = lines.reduce((sum, line) => sum + line.quantity, 0)
@@ -201,10 +244,11 @@ export function calculateOrderPricing(
     lines.reduce(
       (sum, line) =>
         sum +
-        getEffectiveBasePrice(
+        (getEffectiveBasePrice(
           line.product.retailPrice,
           line.variantPriceOverride
-        ) *
+        ) +
+          getAddonsUnitTotal(line.selectedAddons)) *
           line.quantity,
       0
     )
@@ -242,6 +286,8 @@ export function calculateOrderPricing(
       variantPriceOverride: line.variantPriceOverride,
       qualifiesWholesale,
     })
+    const selectedAddons = line.selectedAddons ?? []
+    const addonsUnitTotal = getAddonsUnitTotal(selectedAddons)
 
     return {
       productId: line.product.id,
@@ -252,8 +298,11 @@ export function calculateOrderPricing(
       retailPrice: roundCurrency(Math.max(0, line.product.retailPrice)),
       wholesalePrice: roundCurrency(Math.max(0, line.product.wholesalePrice)),
       appliedUnitPrice: unitPrice,
+      addonsUnitTotal,
+      addonsTotal: roundAddonMoney(addonsUnitTotal * line.quantity),
+      selectedAddons,
       isWholesaleItem: isWholesale,
-      subtotal: calculateSubtotal(unitPrice, line.quantity),
+      subtotal: calculateSubtotal(unitPrice + addonsUnitTotal, line.quantity),
       savings: roundCurrency(savingsPerUnit * line.quantity),
     }
   })
@@ -465,7 +514,9 @@ export function buildOrderItemsForPersistence(
     color: item.color,
     size: item.size,
     quantity: item.quantity,
-    unitPrice: item.appliedUnitPrice,
+    unitPrice: roundCurrency(item.appliedUnitPrice + item.addonsUnitTotal),
+    selectedAddons: item.selectedAddons,
+    addonsTotal: item.addonsTotal,
   }))
 }
 
@@ -483,6 +534,7 @@ export function prepareOrderPricing(input: {
     color: string
     size: string
     quantity: number
+    selectedAddons?: Array<{ id: string }>
   }>
   products: OrderPricingProduct[]
   store: OrderPricingStoreConfig
@@ -490,7 +542,13 @@ export function prepareOrderPricing(input: {
   const productMap = new Map(input.products.map((product) => [product.id, product]))
   const merged = new Map<
     string,
-    { product: OrderPricingProduct; color: string; size: string; quantity: number }
+    {
+      product: OrderPricingProduct
+      color: string
+      size: string
+      quantity: number
+      selectedAddons: SelectedAddonSnapshot[]
+    }
   >()
 
   for (const item of input.items) {
@@ -521,13 +579,25 @@ export function prepareOrderPricing(input: {
       }
     }
 
-    const key = `${product.id}::${normalizeOption(color)}::${normalizeOption(size)}`
+    const resolvedAddons = resolveAddonSnapshots(
+      product.addons ?? [],
+      item.selectedAddons,
+      product.name
+    )
+    if (!resolvedAddons.ok) {
+      return { success: false, error: resolvedAddons.error }
+    }
+
+    const key = `${product.id}::${normalizeOption(color)}::${normalizeOption(
+      size
+    )}::${getAddonsKey(resolvedAddons.addons)}`
     const current = merged.get(key)
     merged.set(key, {
       product,
       color,
       size,
       quantity: (current?.quantity || 0) + quantity,
+      selectedAddons: resolvedAddons.addons,
     })
   }
 

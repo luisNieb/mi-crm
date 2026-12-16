@@ -60,6 +60,18 @@ const geminiMenuResponseSchema: Schema = {
                     required: ['groupName', 'options'],
                   },
                 },
+                addons: {
+                  type: Type.ARRAY,
+                  nullable: true,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      name: { type: Type.STRING },
+                      price: { type: Type.NUMBER, nullable: true },
+                    },
+                    required: ['name'],
+                  },
+                },
               },
               required: ['name', 'description', 'price'],
             },
@@ -96,12 +108,16 @@ REGLAS ESTRICTAS:
    - Si el platillo muestra varias presentaciones con precios distintos, usa el precio de la presentación base y modela las diferencias en "variants" con "priceDelta".
    - Si no hay precio legible para un platillo, omítelo.
 4. "description" es opcional: incluye una descripción breve solo si el menú trae ingredientes o detalles del platillo. No inventes características; si no hay descripción usa null.
-5. "variants" solo se usa cuando el menú liste opciones reales del platillo (tamaño, sabor, tipo de leche, término, extras, etc.). No agregues variantes si el platillo no las tiene.
-   - Cada grupo lleva "groupName" (ej. "Tamaño", "Extras") y "options".
+5. "variants" solo se usa cuando el menú liste opciones reales del platillo que cambian su presentación o receta base (tamaño, sabor, tipo de preparación, término, etc.). No agregues variantes si el platillo no las tiene.
+   - Cada grupo lleva "groupName" (ej. "Tamaño", "Sabor") y "options".
    - Cada opción lleva "name" y "priceDelta" (aumento en pesos respecto al precio base; 0 si cuesta lo mismo). Si un tamaño/opción tiene un precio absoluto, calcula priceDelta = precio_opción - price.
    - No repitas el nombre del grupo dentro del nombre de cada opción.
-6. Si una foto está borrosa o cortada, incluye solo lo que se alcance a leer con confianza. Prefiere omitir antes que inventar platillos o precios.
-7. No incluyas notas, leyendas publicitarias, propinas ni textos que no sean platillos o categorías.
+6. "addons" detecta TODOS los extras / modificadores opcionales con costo adicional que el menú asocie al platillo o a una sección general del menú (ej. "Ingredientes extra +$15", "Extra pepperoni $15", "Salsas extra $10", "Orilla de queso +$20", "Leche deslactosada").
+   - Cada extra lleva "name" (sin el signo + ni el precio) y "price" (monto adicional en pesos; 0 si el menú indica que es sin costo).
+   - Si un extra aparece en una sección de "Extras" o "Agrega..." aplicable a varios platillos de la categoría, inclúyelo en cada platillo correspondiente.
+   - No coloques extras en "variants": van separados en "addons". Si el platillo no tiene extras, usa [].
+7. Si una foto está borrosa o cortada, incluye solo lo que se alcance a leer con confianza. Prefiere omitir antes que inventar platillos o precios.
+8. No incluyas notas, leyendas publicitarias, propinas ni textos que no sean platillos o categorías.
 `.trim()
 
   const contents: Array<

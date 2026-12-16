@@ -16,6 +16,7 @@ import { useMemo, useState } from 'react';
 import { QuickStockModal } from '@/src/modules/inventory/QuickStockModal';
 import { RestockModal } from '@/src/modules/inventory/RestockModal';
 import { ProductSupplyFormModal } from '@/src/modules/inventory/ProductSupplyFormModal';
+import { ProductAddonsModal } from '@/src/modules/inventory/ProductAddonsModal';
 import { UpdateProductImageModal } from './UpdateProductImageModal';
 import { MenuBulkImportButton } from '@/src/modules/products/components/MenuBulkImportButton';
 
@@ -48,6 +49,7 @@ export function InventoryClientView({
   const [stockTarget, setStockTarget] = useState<InventoryProduct | null>(null)
   const [restockTarget, setRestockTarget] = useState<InventoryProduct | null>(null)
   const [imageTarget, setImageTarget] = useState<InventoryProduct | null>(null)
+  const [addonsTarget, setAddonsTarget] = useState<InventoryProduct | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -76,6 +78,7 @@ export function InventoryClientView({
     handleUpdateVariantPrice,
     handleUpdatePrices,
     handleImageUpdated,
+    handleAddonsUpdated,
     executeBulkAction,
   } = useInventoryManager(initialProducts)
 
@@ -239,6 +242,7 @@ export function InventoryClientView({
               onOpenRestockModal={setRestockTarget}
               onOpenCopyModal={setCopyTarget}
               onOpenImageModal={setImageTarget}
+              onOpenAddonsModal={setAddonsTarget}
             />
           ))}
         </div>
@@ -278,6 +282,16 @@ export function InventoryClientView({
                 : prev
             )
           }}
+        />
+      )}
+
+      {addonsTarget && (
+        <ProductAddonsModal
+          productId={addonsTarget.id}
+          productName={addonsTarget.name}
+          initialAddons={addonsTarget.addons ?? []}
+          onClose={() => setAddonsTarget(null)}
+          onSaved={(addons) => handleAddonsUpdated(addonsTarget.id, addons)}
         />
       )}
 

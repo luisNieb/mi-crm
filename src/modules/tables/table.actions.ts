@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
 import { z } from 'zod'
 
-import { TableStatus } from '@/src/generated/prisma'
+import { TableStatus, type Prisma } from '@/src/generated/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
@@ -98,6 +98,14 @@ const TableSessionAddItemSchema = z.object({
     .min(1, 'La cantidad mínima es 1.')
     .max(999, 'La cantidad es demasiado alta.'),
   notes: z.string().trim().max(200, 'La nota del platillo es demasiado larga.').optional().nullable(),
+  selectedAddons: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1, 'El extra seleccionado no es válido.'),
+      })
+    )
+    .max(40, 'Demasiados extras en una partida.')
+    .optional(),
 })
 
 const AddItemsToTableSessionSchema = z.object({
@@ -567,6 +575,9 @@ export async function addItemsToTableSessionAction(
           variantLabel: item.variantLabel,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
+          selectedAddons:
+            item.selectedAddons as unknown as Prisma.InputJsonValue,
+          addonsTotal: item.addonsTotal,
           roundNumber,
           notes: item.notes,
           status: 'PENDING_KITCHEN',
@@ -1053,6 +1064,9 @@ export async function checkoutTableSessionAction(
                 size: variant.size,
                 quantity: line.quantityToPay,
                 unitPrice: line.unitPrice,
+                selectedAddons:
+                  line.selectedAddons as unknown as Prisma.InputJsonValue,
+                addonsTotal: line.addonsTotal,
               }
             }),
           },
@@ -1227,6 +1241,8 @@ export async function checkoutTableSessionAction(
             size: variant.size,
             quantity: line.quantityToPay,
             unitPrice: line.unitPrice,
+            selectedAddons: line.selectedAddons,
+            addonsTotal: line.addonsTotal,
           }
         }),
       },

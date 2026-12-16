@@ -3,6 +3,7 @@ import { roundUnitPrice } from '@/src/lib/pricing'
 import type { ColorVariant, SizeVariant } from '@/src/types/catalog'
 
 import type {
+  MenuImportAddon,
   MenuImportItem,
   MenuImportVariantGroup,
 } from './menu-import.schema'
@@ -113,4 +114,29 @@ export function buildMenuProductVariants(
       ),
     }
   })
+}
+
+/** Extras detectados en el menú, listos para persistir como ProductAddon. */
+export function buildMenuProductAddons(
+  item: Pick<MenuImportItem, 'addons'>
+): Array<{ name: string; price: number; isAvailable: boolean }> {
+  const addons: MenuImportAddon[] = item.addons ?? []
+  const seen = new Set<string>()
+  const result: Array<{ name: string; price: number; isAvailable: boolean }> = []
+
+  for (const addon of addons) {
+    const name = addon.name.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const rawPrice = Number(addon.price)
+    const price =
+      Number.isFinite(rawPrice) && rawPrice > 0
+        ? roundUnitPrice(rawPrice)
+        : 0
+    result.push({ name, price, isAvailable: true })
+  }
+
+  return result
 }

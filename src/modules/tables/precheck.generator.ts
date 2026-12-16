@@ -1,4 +1,5 @@
 import { MEXICO_TIME_ZONE, getMexicoDateKey } from '@/src/lib/date-mx'
+import { formatSelectedAddonsInline } from '@/src/lib/addons'
 
 export interface PrecheckStoreInfo {
   name: string
@@ -13,6 +14,8 @@ export interface PrecheckItemData {
   unitPrice: number
   roundNumber: number
   notes?: string | null
+  selectedAddons?: Array<{ id: string; name: string; price: number }>
+  addonsTotal?: number
   status?: string
 }
 
@@ -114,6 +117,9 @@ export async function generatePrecheckPngBlob(
         const nameLines = wrapPlainText(item.productName || 'Producto', 40)
         const detailParts: string[] = []
         if (item.variantLabel?.trim()) detailParts.push(item.variantLabel.trim())
+        if (item.selectedAddons && item.selectedAddons.length > 0) {
+          detailParts.push(formatSelectedAddonsInline(item.selectedAddons))
+        }
         if (item.notes?.trim()) detailParts.push(`Nota: ${item.notes.trim()}`)
         const detailLines =
           detailParts.length > 0

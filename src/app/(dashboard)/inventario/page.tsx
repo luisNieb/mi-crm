@@ -50,6 +50,16 @@ export default async function InventarioPage() {
         unitCost: true,
         lowStockThreshold: true,
         variants: true,
+        addons: {
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            isAvailable: true,
+            sortOrder: true,
+          },
+        },
       },
     }),
     prisma.cashShift.findFirst({
@@ -73,6 +83,13 @@ export default async function InventarioPage() {
     unitCost: p.unitCost !== null ? Number(p.unitCost) : null,
     lowStockThreshold: p.lowStockThreshold,
     variants: normalizeStoredVariants(p.variants),
+    addons: p.addons.map((addon) => ({
+      id: addon.id,
+      name: addon.name,
+      price: Number(addon.price),
+      isAvailable: addon.isAvailable,
+      sortOrder: addon.sortOrder,
+    })),
   }))
 
   const canUpload = canManageCatalog(user.storeRole)

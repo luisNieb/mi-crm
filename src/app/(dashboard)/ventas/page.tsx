@@ -9,6 +9,7 @@ import {
 import { prisma } from '@/src/lib/prisma'
 import { OrdersDashboard } from '@/src/modules/orders/conponents/OrdersDashboard'
 import { canExportSales } from '@/src/modules/auth/store-permissions'
+import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
 import { ColorVariant } from '@/src/types/catalog'
 import { redirect } from 'next/navigation'
 
@@ -194,6 +195,8 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
       size: i.size,
       quantity: i.quantity,
       unitPrice: Number(i.unitPrice),
+      selectedAddons: parseSelectedAddonsSnapshot(i.selectedAddons),
+      addonsTotal: Number(i.addonsTotal),
     })),
   }))
 

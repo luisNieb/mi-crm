@@ -90,6 +90,9 @@ Extrae y genera la ficha comercial del producto en español:
   * Si el comerciante menciona variantes en voz o notas (ej. "Caliente y Frío en 12 oz y 16 oz" o "Negro y Blanco en S, M, L"), respétalas exactamente.
   * Si no menciona variantes, infiere una opción lógica para el giro (ej. en alimentos/bebidas: color = "Estándar" o sabor principal, size = "Individual" o "16 oz"; en ropa: color visible y tallas "S", "M", "L").
   * Para cada elemento en "variants" incluye "hex" con un hexadecimal aproximado al tono visible (ej. Café/Moka -> #4B2E2B, Fresa -> #E11D48, Rojo -> #DC2626). Si menciona existencias/porciones disponibles, incluye "stock" numérico.
+- addons: Lista de extras o modificadores opcionales con costo adicional que el comerciante mencione (ej. "Extra queso +$15", "Extra pepperoni $20", "Orilla de queso +$25", "Leche deslactosada sin costo"). Si no menciona extras, devuelve [].
+  * Cada extra lleva "name" y "price" (monto adicional en pesos; 0 si es gratuito) e "isAvailable" true.
+  * Si un grupo de opciones del menú es claramente un extra opcional con costo, colócalo en "addons" en lugar de "variants".
 `
 
     parts.push({ text: prompt })
@@ -138,6 +141,18 @@ Extrae y genera la ficha comercial del producto en español:
                   required: ['color', 'hex', 'sizes'],
                 },
               },
+              addons: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    name: { type: Type.STRING },
+                    price: { type: Type.NUMBER },
+                    isAvailable: { type: Type.BOOLEAN },
+                  },
+                  required: ['name', 'price'],
+                },
+              },
             },
             required: [
               'name',
@@ -146,6 +161,7 @@ Extrae y genera la ficha comercial del producto en español:
               'retailPrice',
               'wholesalePrice',
               'variants',
+              'addons',
             ],
           },
         },
@@ -168,6 +184,13 @@ Extrae y genera la ficha comercial del producto en español:
         ...variant,
         hex: ensureHex(variant.hex, variant.color),
       })),
+      addons: (Array.isArray(parsed.addons) ? parsed.addons : [])
+        .map((addon) => ({
+          name: String(addon?.name ?? '').trim(),
+          price: Math.max(0, Number(addon?.price) || 0),
+          isAvailable: addon?.isAvailable !== false,
+        }))
+        .filter((addon) => addon.name.length > 0),
     }
 
     return NextResponse.json({ product })

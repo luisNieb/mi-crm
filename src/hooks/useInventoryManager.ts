@@ -7,6 +7,7 @@ import {
   getRawTotalProductStock,
   resolveLowStockThreshold,
 } from '@/src/modules/inventory/stock.service'
+import type { ProductAddonRecord } from '@/src/modules/inventory/inventory.types'
 import {
   bulkUpdateProductsAction,
   toggleProductActiveAction,
@@ -33,6 +34,7 @@ export interface InventoryProduct {
   unitCost: number | null
   lowStockThreshold: number | null
   variants: ColorVariant[]
+  addons?: ProductAddonRecord[]
 }
 
 export type StatusFilter = 'ALL' | 'PUBLIC' | 'INTERNAL' | 'LOW_STOCK'
@@ -325,6 +327,19 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     )
   }
 
+  // 4.5. Actualización instantánea de extras/modificadores
+  const handleAddonsUpdated = (
+    productId: string,
+    addons: ProductAddonRecord[]
+  ) => {
+    setError(null)
+    setProducts((prev) =>
+      prev.map((product) =>
+        product.id === productId ? { ...product, addons } : product
+      )
+    )
+  }
+
   // 5. Selección múltiple y acciones masivas
   const toggleSelect = (productId: string) => {
     setSelectedIds((prev) =>
@@ -406,6 +421,7 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     handleUpdateVariantPrice,
     handleUpdatePrices,
     handleImageUpdated,
+    handleAddonsUpdated,
     executeBulkAction,
   }
 }

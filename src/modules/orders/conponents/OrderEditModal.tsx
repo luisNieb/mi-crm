@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { OrderItemInput } from '../order.schema'
 import { updateOrderDetailsAction } from '../order.actions'
 import { Button } from '@/src/components/ui/Button'
+import { formatSelectedAddonsInline } from '@/src/lib/addons'
 
 export interface CatalogProductOption {
   id: string
@@ -178,9 +179,22 @@ export function OrderEditModal({
                 className="rounded-xl border border-gray-200 bg-gray-50 p-2.5 flex flex-col gap-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-xs font-bold text-gray-900">
-                    {item.productName}
-                  </p>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-gray-900">
+                      {item.productName}
+                    </p>
+                    {item.selectedAddons && item.selectedAddons.length > 0 && (
+                      <p className="mt-0.5 text-[10px] font-semibold text-sky-700">
+                        {formatSelectedAddonsInline(
+                          item.selectedAddons.filter(
+                            (addon) =>
+                              typeof addon.name === 'string' &&
+                              typeof addon.price === 'number'
+                          ) as Array<{ name: string; price: number }>
+                        )}
+                      </p>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"

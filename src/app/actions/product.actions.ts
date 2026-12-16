@@ -129,6 +129,14 @@ export async function createProductAction(
       }),
     }))
 
+    const addonsForCreate = (data.addons ?? [])
+      .map((addon) => ({
+        name: addon.name.trim(),
+        price: Math.max(0, Math.round((addon.price + Number.EPSILON) * 100) / 100),
+        isAvailable: addon.isAvailable ?? true,
+      }))
+      .filter((addon) => addon.name.length > 0)
+
     const product = await prisma.product.create({
       data: {
         storeId: store.id,
@@ -142,6 +150,16 @@ export async function createProductAction(
         secondaryImageUrl: data.secondaryImageUrl ?? null,
         variants: normalizedVariants,
         trackStock: productTrackStock,
+        ...(addonsForCreate.length > 0
+          ? {
+              addons: {
+                create: addonsForCreate.map((addon, index) => ({
+                  ...addon,
+                  sortOrder: index,
+                })),
+              },
+            }
+          : {}),
       },
     })
 

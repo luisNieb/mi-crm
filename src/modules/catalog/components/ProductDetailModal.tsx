@@ -15,6 +15,12 @@ import type {
 } from '@/src/modules/catalog/product.types'
 import type { SizeVariant } from '@/src/types/catalog'
 import { getEffectiveBasePrice } from '@/src/lib/pricing'
+import {
+  formatAddonPrice,
+  getAddonsUnitTotal,
+  roundAddonMoney,
+  type SelectedAddonSnapshot,
+} from '@/src/lib/addons'
 
 interface ProductDetailModalProps {
   product: PublicProduct
@@ -92,6 +98,19 @@ export function ProductDetailModal({
   const [quantity, setQuantity] = useState(1)
   const [justAdded, setJustAdded] = useState(false)
   const [activeImageIndex, setActiveImageIndex] = useState(0)
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
+
+  const availableAddons = (product.addons ?? []).filter(
+    (addon) => addon.isAvailable !== false
+  )
+  const selectedAddons: SelectedAddonSnapshot[] = availableAddons
+    .filter((addon) => selectedAddonIds.includes(addon.id))
+    .map((addon) => ({
+      id: addon.id,
+      name: addon.name,
+      price: roundAddonMoney(Math.max(0, Number(addon.price) || 0)),
+    }))
+  const addonsUnitTotal = getAddonsUnitTotal(selectedAddons)
 
   const activeVariant = product.variants.find(
     (variant) => variant.color === selectedColor
@@ -221,6 +240,15 @@ export function ProductDetailModal({
     setJustAdded(false)
   }
 
+  const toggleAddon = (addonId: string) => {
+    setJustAdded(false)
+    setSelectedAddonIds((previous) =>
+      previous.includes(addonId)
+        ? previous.filter((id) => id !== addonId)
+        : [...previous, addonId]
+    )
+  }
+
   const handleAdd = () => {
     if (!hasAvailableSizes || justAdded) return
 
@@ -241,6 +269,7 @@ export function ProductDetailModal({
         wholesalePrice: product.wholesalePrice,
         variantPriceOverride: selectedPriceOverride,
         maxStock,
+        selectedAddons,
       },
       effectiveQuantity
     )
@@ -626,6 +655,59 @@ export function ProductDetailModal({
             </div>
           )}
 
+          {/* Extras / modificadores opcionales */}
+          {availableAddons.length > 0 && (
+            <div className={`mt-4 border-t pt-4 ${theme.border}`}>
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className={`text-xs font-bold uppercase tracking-wide ${theme.muted}`}>
+                  Agrega extras (opcional)
+                </h3>
+                {addonsUnitTotal > 0 && (
+                  <span className={`text-[11px] font-bold ${theme.isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                    +${addonsUnitTotal.toLocaleString('es-MX', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                )}
+              </div>
+              <div className="mt-2 flex flex-col gap-1.5">
+                {availableAddons.map((addon) => {
+                  const checked = selectedAddonIds.includes(addon.id)
+                  return (
+                    <label
+                      key={addon.id}
+                      className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors ${
+                        checked
+                          ? theme.isDark
+                            ? 'border-emerald-500/60 bg-emerald-950/40'
+                            : 'border-emerald-300 bg-emerald-50'
+                          : theme.isDark
+                            ? 'border-slate-700 bg-slate-800/50 hover:border-slate-500'
+                            : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleAddon(addon.id)}
+                          className="h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
+                        />
+                        <span className={`truncate font-semibold ${theme.heading}`}>
+                          {addon.name}
+                        </span>
+                      </span>
+                      <span className={`shrink-0 text-[11px] font-bold ${theme.isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                        {addon.price > 0 ? formatAddonPrice(addon.price) : 'Gratis'}
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Cantidad + CTA */}
           <div className="mt-4 flex items-center gap-3">
             <div
@@ -683,7 +765,14 @@ export function ProductDetailModal({
                 ? 'Agotado'
                 : justAdded
                   ? '✓ Agregado al carrito'
-                  : 'Agregar al carrito'}
+                  : `Agregar al carrito${
+                      selectedUnitPrice + addonsUnitTotal > 0
+                        ? ` · $${(
+                            (selectedUnitPrice + addonsUnitTotal) *
+                            effectiveQuantity
+                          ).toLocaleString('es-MX')}`
+                        : ''
+                    }`}
             </Button>
           </div>
 

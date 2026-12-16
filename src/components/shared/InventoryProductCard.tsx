@@ -45,6 +45,7 @@ interface InventoryProductCardProps {
   onSavePrices: (id: string, retail: number, wholesale: number) => void
   onOpenStockModal?: (product: InventoryProduct) => void
   onOpenRestockModal?: (product: InventoryProduct) => void
+  onOpenAddonsModal?: (product: InventoryProduct) => void
 }
 
 export function InventoryProductCard({
@@ -63,6 +64,7 @@ export function InventoryProductCard({
   onSavePrices,
   onOpenStockModal,
   onOpenRestockModal,
+  onOpenAddonsModal,
 }: InventoryProductCardProps) {
   const { retailLabel, wholesaleLabel } = getStoreLabels(storeInfo)
   const retailShort = retailLabel.split(' ')[0]
@@ -287,6 +289,22 @@ export function InventoryProductCard({
                 className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100 cursor-pointer"
               >
                 <span>✨ Copy IA</span>
+              </button>
+            )}
+
+            {onOpenAddonsModal && !product.isInternalSupply && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onOpenAddonsModal(product)}
+                className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-800 transition-colors hover:bg-sky-100 cursor-pointer"
+              >
+                <span>
+                  ＋ Extras
+                  {(product.addons?.length ?? 0) > 0
+                    ? ` (${product.addons?.length})`
+                    : ''}
+                </span>
               </button>
             )}
           </div>
