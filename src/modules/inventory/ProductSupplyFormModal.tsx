@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ImagePlus, X } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
 import { uploadProductPhoto } from '@/src/lib/cloudinary-upload'
+import { useImageStudio } from '@/src/hooks/useImageStudio'
+import { usePreviewImageFallback } from '@/src/hooks/usePreviewImageFallback'
 import {
   AddonEditorList,
   toAddonPayload,
@@ -33,6 +35,22 @@ function formatMoney(value: number): string {
   })}`
 }
 
+function friendlySaveError(error: unknown): string {
+  const fallback =
+    'No se pudo guardar el producto o insumo. Revisa tu conexión e intenta de nuevo.'
+  const raw = error instanceof Error ? error.message.trim() : ''
+  if (!raw) return fallback
+
+  const looksTechnical =
+    raw.startsWith('{') ||
+    raw.startsWith('[') ||
+    /cloudinary|fetch failed|failed to fetch|load failed|network|ECONNRESET|ETIMEDOUT|timeout|AbortError|status \d{3}/i.test(
+      raw
+    )
+
+  return looksTechnical ? fallback : raw
+}
+
 export function ProductSupplyFormModal({
   openCashShiftId,
   onClose,
@@ -48,8 +66,17 @@ export function ProductSupplyFormModal({
   const [retailPrice, setRetailPrice] = useState('')
   const [wholesalePrice, setWholesalePrice] = useState('')
   const [imageFile, setImageFile] = useState<File | null>(null)
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
-  const imagePreviewUrlRef = useRef<string | null>(null)
+  const [removeBg, setRemoveBg] = useState(true)
+  const imageStudio = useImageStudio()
+  const { src: previewUrl, handleError: advancePreviewFallback } =
+    usePreviewImageFallback(
+      imageStudio.activePreviewUrl,
+      imageStudio.originalPreviewUrl
+    )
+  const handlePreviewError = () => {
+    console.error('[CUTOUT_PREVIEW_ERROR]', previewUrl)
+    advancePreviewFallback(previewUrl)
+  }
   const imageInputRef = useRef<HTMLInputElement>(null)
   const [trackStock, setTrackStock] = useState(true)
   const [lowStockThreshold, setLowStockThreshold] = useState('3')
@@ -74,34 +101,31 @@ export function ProductSupplyFormModal({
     return parsedInitialCost / parsedInitialStock
   }, [parsedInitialCost, parsedInitialStock])
 
-  const setImagePreview = (nextUrl: string | null) => {
-    if (imagePreviewUrlRef.current) {
-      URL.revokeObjectURL(imagePreviewUrlRef.current)
-    }
-    imagePreviewUrlRef.current = nextUrl
-    setImagePreviewUrl(nextUrl)
-  }
-
   const clearSelectedImage = () => {
     setImageFile(null)
-    setImagePreview(null)
+    imageStudio.clear()
     if (imageInputRef.current) imageInputRef.current.value = ''
   }
 
-  useEffect(() => {
-    return () => {
-      if (imagePreviewUrlRef.current) {
-        URL.revokeObjectURL(imagePreviewUrlRef.current)
-      }
-    }
-  }, [])
-
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null
-    if (!file) return
-    setImageFile(file)
-    setImagePreview(URL.createObjectURL(file))
     event.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setError('Selecciona un archivo de imagen válido.')
+      return
+    }
+    setImageFile(file)
+    setError(null)
+    void imageStudio.prepare(file, removeBg)
+  }
+
+  const handleToggleRemoveBg = (next: boolean) => {
+    setRemoveBg(next)
+    setError(null)
+    if (imageFile) {
+      void imageStudio.prepare(imageFile, next)
+    }
   }
 
   const handleModeChange = (nextMode: 'PUBLIC' | 'INTERNAL') => {
@@ -120,7 +144,7 @@ export function ProductSupplyFormModal({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (isSubmitting) return
+    if (isSubmitting || imageStudio.isPreparing) return
     setError(null)
 
     if (!name.trim()) {
@@ -204,9 +228,23 @@ export function ProductSupplyFormModal({
       let processedImage: string | null = null
 
       if (imageFile && !isInternalSupply) {
-        const uploaded = await uploadProductPhoto(imageFile, {
-          removeBackground: true,
-        })
+        if (!imageStudio.prepared) {
+          setError('Espera a que termine de procesarse la foto seleccionada.')
+          return
+        }
+        const useCutout = Boolean(
+          imageStudio.showCutout &&
+            imageStudio.prepared.hasTransparentBg &&
+            imageStudio.prepared.cutoutBlob
+        )
+        const preparedToUpload = useCutout
+          ? imageStudio.prepared
+          : {
+              ...imageStudio.prepared,
+              cutoutBlob: null,
+              hasTransparentBg: false,
+            }
+        const uploaded = await uploadProductPhoto(preparedToUpload)
         originalImage = uploaded.originalImage
         processedImage = uploaded.processedImage
       }
@@ -243,11 +281,7 @@ export function ProductSupplyFormModal({
       router.refresh()
       onClose()
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo guardar el producto o insumo. Revisa tu conexión.'
-      )
+      setError(friendlySaveError(err))
     } finally {
       setIsSubmitting(false)
     }
@@ -369,39 +403,100 @@ export function ProductSupplyFormModal({
                   className="hidden"
                 />
 
-                {imagePreviewUrl && imageFile ? (
-                  <div className="flex min-h-10 items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-1.5">
-                    <img
-                      src={imagePreviewUrl}
-                      alt="Vista previa de la foto"
-                      className="h-10 w-10 shrink-0 rounded-lg border border-gray-200 bg-white object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[11px] font-semibold text-gray-800">
-                        {imageFile.name}
-                      </p>
-                      <p className="text-[10px] text-gray-400">
-                        Foto lista para subir
-                      </p>
+                {imageFile ? (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex min-h-10 items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-1.5">
+                      <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white">
+                        {previewUrl && (
+                          <img
+                            key={previewUrl}
+                            src={previewUrl}
+                            alt="Vista previa de la foto"
+                            onError={handlePreviewError}
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[11px] font-semibold text-gray-800">
+                          {imageFile.name}
+                        </p>
+                        <p className="text-[10px] text-gray-400">
+                          {imageStudio.isPreparing
+                            ? `Mejorando imagen y recortando fondo... ${imageStudio.progress}%`
+                            : 'Foto lista para subir'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => imageInputRef.current?.click()}
+                        disabled={isSubmitting || imageStudio.isPreparing}
+                        className="shrink-0 cursor-pointer rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-bold text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50"
+                      >
+                        Cambiar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clearSelectedImage}
+                        disabled={isSubmitting}
+                        aria-label="Quitar foto"
+                        title="Quitar foto"
+                        className="shrink-0 cursor-pointer rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => imageInputRef.current?.click()}
-                      disabled={isSubmitting}
-                      className="shrink-0 cursor-pointer rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-bold text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50"
-                    >
-                      Cambiar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={clearSelectedImage}
-                      disabled={isSubmitting}
-                      aria-label="Quitar foto"
-                      title="Quitar foto"
-                      className="shrink-0 cursor-pointer rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden />
-                    </button>
+
+                    {imageStudio.isPreparing && (
+                      <div className="h-1.5 overflow-hidden rounded-full bg-gray-100">
+                        <div
+                          className="h-full rounded-full bg-gray-900 transition-all duration-300"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, imageStudio.progress))}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {imageStudio.cutoutPreviewUrl && (
+                      <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 text-[10px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => imageStudio.setShowCutout(true)}
+                          disabled={isSubmitting}
+                          className={`rounded-lg px-1.5 py-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                            imageStudio.showCutout
+                              ? 'bg-white text-gray-900 shadow-sm'
+                              : 'text-gray-500 hover:text-gray-800'
+                          }`}
+                        >
+                          Con fondo recortado
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => imageStudio.setShowCutout(false)}
+                          disabled={isSubmitting}
+                          className={`rounded-lg px-1.5 py-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                            !imageStudio.showCutout
+                              ? 'bg-white text-gray-900 shadow-sm'
+                              : 'text-gray-500 hover:text-gray-800'
+                          }`}
+                        >
+                          Usar foto original
+                        </button>
+                      </div>
+                    )}
+
+                    {imageStudio.warning && (
+                      <p className="rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-800">
+                        {imageStudio.warning}
+                      </p>
+                    )}
+                    {imageStudio.error && (
+                      <p className="rounded-lg bg-red-50 px-2 py-1 text-[10px] font-medium text-red-600">
+                        {imageStudio.error}
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <button
@@ -417,6 +512,19 @@ export function ProductSupplyFormModal({
               </div>
             )}
           </div>
+
+          {!isInternalSupply && (
+            <label className="flex cursor-pointer select-none items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700">
+              <input
+                type="checkbox"
+                checked={removeBg}
+                disabled={isSubmitting || imageStudio.isPreparing}
+                onChange={(event) => handleToggleRemoveBg(event.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-gray-900"
+              />
+              <span>Quitar fondo automáticamente</span>
+            </label>
+          )}
 
           {!isInternalSupply ? (
             <div className="grid grid-cols-2 gap-3">
@@ -661,6 +769,7 @@ export function ProductSupplyFormModal({
               type="submit"
               className="flex-1 bg-emerald-600 hover:bg-emerald-700"
               isLoading={isSubmitting}
+              disabled={imageStudio.isPreparing}
             >
               Guardar
             </Button>

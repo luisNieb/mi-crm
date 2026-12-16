@@ -15,7 +15,7 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 export class MenuImportFormatError extends Error {
   constructor() {
     super(
-      'La IA no devolvió un menú válido. Intenta de nuevo o usa fotos más claras.'
+      'No pudimos leer el menú. Intenta de nuevo o usa fotos más claras.'
     )
     this.name = 'MenuImportFormatError'
   }

@@ -16,7 +16,7 @@ export function MenuBulkImportButton() {
         className="inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-800 shadow-sm transition-colors hover:bg-emerald-100 sm:w-auto sm:px-4 sm:text-sm"
       >
         <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
-        Importar menú (IA)
+        Importar menú
       </button>
       {isOpen && <MenuBulkImportModal onClose={() => setIsOpen(false)} />}
     </>

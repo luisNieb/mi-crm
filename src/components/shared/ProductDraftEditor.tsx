@@ -13,6 +13,7 @@ import { Input } from '@/src/components/ui/Input'
 import { Button } from '@/src/components/ui/Button'
 import { Chip } from '@/src/components/ui/Chip'
 import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
+import { usePreviewImageFallback } from '@/src/hooks/usePreviewImageFallback'
 import {
   AddonEditorList,
   createEditableAddon,
@@ -22,6 +23,11 @@ import {
 
 interface ProductDraftEditorProps {
   imageUrl: string
+  originalImageUrl?: string | null
+  cutoutFallbackImageUrl?: string | null
+  hasCutoutImage?: boolean
+  useOriginalImage?: boolean
+  onToggleImageVariant?: (useOriginal: boolean) => void
   secondaryPreviewUrl?: string | null
   secondaryImageUrl?: string | null
   isUploadingSecondary?: boolean
@@ -40,6 +46,11 @@ interface ProductDraftEditorProps {
 
 export function ProductDraftEditor({
   imageUrl,
+  originalImageUrl,
+  cutoutFallbackImageUrl,
+  hasCutoutImage = false,
+  useOriginalImage = false,
+  onToggleImageVariant,
   secondaryPreviewUrl,
   secondaryImageUrl,
   isUploadingSecondary = false,
@@ -56,6 +67,17 @@ export function ProductDraftEditor({
 }: ProductDraftEditorProps) {
   const { opt1, opt2, retailLabel, wholesaleLabel, isFood, itemSingular } =
     getStoreLabels(storeInfo)
+  const previewFallbacks =
+    hasCutoutImage && !useOriginalImage
+      ? [cutoutFallbackImageUrl, originalImageUrl]
+      : [originalImageUrl]
+  const { src: previewUrl, handleError: advancePreviewFallback } =
+    usePreviewImageFallback(imageUrl, previewFallbacks)
+  const mainPreviewUrl = previewUrl || imageUrl
+  const handlePreviewError = () => {
+    console.error('[CUTOUT_PREVIEW_ERROR]', mainPreviewUrl)
+    advancePreviewFallback(mainPreviewUrl)
+  }
 
   const suggestedSizes = (() => {
     const label = opt2.toLowerCase()
@@ -346,13 +368,15 @@ export function ProductDraftEditor({
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
         <img
-          src={imageUrl}
+          key={mainPreviewUrl}
+          src={mainPreviewUrl}
           alt={draft.name}
+          onError={handlePreviewError}
           className="h-16 w-16 rounded-xl object-cover bg-white border border-emerald-100"
         />
         <div className="min-w-0 flex-1">
           <span className="text-xs font-bold uppercase tracking-wide text-emerald-800">
-            ✨ Borrador generado por IA
+            ✨ Borrador listo para revisar
           </span>
           <p className="text-xs text-emerald-700 mt-0.5">
             Revisa que los precios, {opt1.toLowerCase()} y {opt2.toLowerCase()}{' '}
@@ -379,11 +403,39 @@ export function ProductDraftEditor({
             </p>
             <div className="relative aspect-square overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
               <img
-                src={imageUrl}
+                key={mainPreviewUrl}
+                src={mainPreviewUrl}
                 alt={draft.name}
+                onError={handlePreviewError}
                 className="h-full w-full object-cover"
               />
             </div>
+            {hasCutoutImage && originalImageUrl && onToggleImageVariant && (
+              <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 text-[10px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => onToggleImageVariant(false)}
+                  className={`rounded-lg px-1.5 py-1.5 transition-colors cursor-pointer ${
+                    !useOriginalImage
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  Con fondo recortado
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleImageVariant(true)}
+                  className={`rounded-lg px-1.5 py-1.5 transition-colors cursor-pointer ${
+                    useOriginalImage
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  Usar foto original
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="min-w-0">
@@ -409,7 +461,7 @@ export function ProductDraftEditor({
                 {isUploadingSecondary ? (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-white/80 px-2 text-center text-[11px] font-semibold text-gray-700 backdrop-blur-xs">
                     <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-900 border-t-transparent" />
-                    Optimizando y subiendo...
+                    Preparando y subiendo...
                   </div>
                 ) : (
                   <div className="absolute inset-x-2 bottom-2 flex gap-1.5">
@@ -445,7 +497,7 @@ export function ProductDraftEditor({
                   <>
                     <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-900 border-t-transparent" />
                     <span className="text-[11px] font-semibold text-gray-700">
-                      Optimizando y subiendo...
+                      Preparando y subiendo...
                     </span>
                   </>
                 ) : (
@@ -455,7 +507,7 @@ export function ProductDraftEditor({
                       Agregar foto secundaria
                     </span>
                     <span className="text-[10px] leading-snug text-gray-500">
-                      Opcional · se optimiza a WebP
+                      Opcional · se optimiza automáticamente
                     </span>
                   </>
                 )}

@@ -6,7 +6,16 @@ import {
 export interface UploadedProductImages {
   originalImage: string
   processedImage: string
+  /** Cutout transparente sin e_dropshadow (fallback antes de la original). */
+  cutoutFallbackImage: string | null
   publicId: string
+  hasTransparentBg: boolean
+}
+
+export interface ProductPhotoUploadInput {
+  originalFile: Blob
+  cutoutBlob?: Blob | null
+  hasTransparentBg?: boolean
 }
 
 export interface UploadedSecondaryProductImage {
@@ -27,6 +36,16 @@ const PRODUCT_IMAGE_COMPRESSION: ImageCompressionOptions = {
   quality: 0.78,
   mimeType: 'image/webp',
 }
+
+// Transformaciones estándar de Cloudinary (100% gratuitas): sin add-ons de IA.
+export const STANDARD_PHOTO_TRANSFORMATIONS =
+  'c_limit,w_1000,e_improve,e_sharpen:40,f_auto,q_auto'
+
+export const TRANSPARENT_CUTOUT_TRANSFORMATIONS =
+  'c_limit,w_1000,e_improve,e_sharpen:50,e_dropshadow:azimuth_215;elevation_45;spread_15,f_auto,q_auto'
+
+export const CUTOUT_WITHOUT_SHADOW_TRANSFORMATIONS =
+  'c_limit,w_1000,e_improve,e_sharpen:50,f_auto,q_auto'
 
 interface CloudinarySignatureResponse {
   signature: string
@@ -101,18 +120,28 @@ async function uploadBlobToCloudinary(
 }
 
 /**
- * Genera la URL transformada on-the-fly en Cloudinary con remoción de fondo
- * y fondo claro uniforme ideal para catálogos de ropa, calzado y joyería.
+ * Construye URLs de entrega usando solo transformaciones gratuitas de
+ * Cloudinary (mejora, nitidez, sombra suave, formato y calidad automáticos).
  */
-export function buildCatalogImageUrls(cloudName: string, publicId: string) {
+export function buildCatalogImageUrls(
+  cloudName: string,
+  publicId: string,
+  options: { cutoutPublicId?: string | null; hasTransparentBg?: boolean } = {}
+) {
   const baseUrl = `https://res.cloudinary.com/${cloudName}/image/upload`
 
-  const originalImage = `${baseUrl}/f_auto,q_auto,w_1000/${publicId}`
+  const originalImage = `${baseUrl}/${STANDARD_PHOTO_TRANSFORMATIONS}/${publicId}`
+  const hasCutout = Boolean(
+    options.hasTransparentBg && options.cutoutPublicId
+  )
+  const cutoutFallbackImage = hasCutout
+    ? `${baseUrl}/${CUTOUT_WITHOUT_SHADOW_TRANSFORMATIONS}/${options.cutoutPublicId}`
+    : null
+  const processedImage = hasCutout
+    ? `${baseUrl}/${TRANSPARENT_CUTOUT_TRANSFORMATIONS}/${options.cutoutPublicId}`
+    : originalImage
 
-  // e_background_removal remueve el fondo del local/maniquí; b_rgb:f8fafc pone un fondo estudio neutro
-  const processedImage = `${baseUrl}/e_background_removal/b_rgb:f8fafc,c_pad,w_1000,h_1250,f_auto,q_auto/${publicId}`
-
-  return { originalImage, processedImage }
+  return { originalImage, processedImage, cutoutFallbackImage }
 }
 
 /**
@@ -127,99 +156,84 @@ export function buildSecondaryProductImageUrl(
   return `${baseUrl}/f_auto,q_auto,w_900/${publicId}`
 }
 
-const BACKGROUND_REMOVAL_PROBE_TIMEOUT_MS = 5000
-
 /**
- * Sondea la transformación de remoción de fondo antes de usarla.
+ * Flujo completo cliente: Recibe la imagen ya preparada en el dispositivo
+ * (original WebP pre-redimensionado + recorte transparente opcional), sube los
+ * blobs a Cloudinary y devuelve las URLs optimizadas.
  *
- * Cloudinary responde con 402/423/429 (o puede colgarse) cuando la cuota de
- * add-ons de IA se agota o queda bloqueada. En cualquier error o timeout
- * devolvemos `false` para que el llamador use la imagen original optimizada.
- */
-async function isBackgroundRemovalAvailable(url: string): Promise<boolean> {
-  const controller = new AbortController()
-  const timeoutId = setTimeout(
-    () => controller.abort(),
-    BACKGROUND_REMOVAL_PROBE_TIMEOUT_MS
-  )
-
-  try {
-    const response = await fetch(url, {
-      method: 'GET',
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-
-    // No necesitamos descargar el cuerpo completo para conocer el estado.
-    try {
-      await response.body?.cancel()
-    } catch {
-      // El cancel es best-effort.
-    }
-
-    if (response.ok) return true
-
-    console.warn('[CLOUDINARY_BG_REMOVAL_FALLBACK]', {
-      status: response.status,
-      cloudinaryError: response.headers.get('x-cld-error'),
-      url,
-    })
-    return false
-  } catch (error) {
-    console.warn('[CLOUDINARY_BG_REMOVAL_FALLBACK]', {
-      reason:
-        error instanceof Error
-          ? error.name === 'AbortError'
-            ? 'timeout'
-            : error.message
-          : 'unknown',
-      url,
-    })
-    return false
-  } finally {
-    clearTimeout(timeoutId)
-  }
-}
-
-/**
- * Flujo completo cliente: Comprime -> Pide firma -> Sube a Cloudinary -> Devuelve URLs
+ * Se conserva compatibilidad con `File` directo para logos/banners: en ese
+ * caso solo se comprime y se aplica la transformación estándar gratuita.
  */
 export async function uploadProductPhoto(
-  file: File,
-  options: { removeBackground?: boolean } = { removeBackground: true }
+  input: ProductPhotoUploadInput | File,
+  options: { removeBackground?: boolean } = {}
 ): Promise<UploadedProductImages> {
-  // 1. Comprimir en el dispositivo del usuario
-  const compressedBlob = await compressImageBlob(
-    file,
-    PRODUCT_IMAGE_COMPRESSION
-  )
+  if (!(input instanceof File) && 'originalFile' in input) {
+    const hasCutout = Boolean(input.hasTransparentBg && input.cutoutBlob)
+    const originalBlob = input.originalFile
+    const cutoutBlob = hasCutout ? input.cutoutBlob : null
 
-  // 2. Firmar y subir directamente a Cloudinary
+    const [uploadedOriginal, uploadedCutout] = await Promise.all([
+      uploadBlobToCloudinary(
+        originalBlob,
+        `producto.${getBlobExtension(originalBlob)}`
+      ),
+      cutoutBlob
+        ? uploadBlobToCloudinary(
+            cutoutBlob,
+            `producto-recorte.${getBlobExtension(cutoutBlob)}`
+          )
+        : Promise.resolve(null),
+    ])
+
+    const { originalImage, processedImage, cutoutFallbackImage } =
+      buildCatalogImageUrls(
+        uploadedOriginal.cloudName,
+        uploadedOriginal.public_id,
+        {
+          cutoutPublicId: uploadedCutout?.public_id,
+          hasTransparentBg: hasCutout,
+        }
+      )
+
+    return {
+      originalImage,
+      processedImage,
+      cutoutFallbackImage,
+      publicId: uploadedCutout?.public_id ?? uploadedOriginal.public_id,
+      hasTransparentBg: hasCutout,
+    }
+  }
+
+  if (options.removeBackground) {
+    const { prepareImageForUpload } = await import('@/src/lib/image-studio')
+    const prepared = await prepareImageForUpload(input as File, {
+      removeBg: true,
+    })
+    return uploadProductPhoto(prepared)
+  }
+
+  const compressedBlob = await compressImageBlob(input as File, {
+    maxWidth: 1000,
+    maxHeight: 1000,
+    quality: 0.9,
+    mimeType: 'image/webp',
+  })
+
   const uploaded = await uploadBlobToCloudinary(
     compressedBlob,
     `producto.${getBlobExtension(compressedBlob)}`
   )
 
-  const { originalImage, processedImage } = buildCatalogImageUrls(
-    uploaded.cloudName,
-    uploaded.public_id
-  )
-
-  // 3. Si se pidió quitar fondo, verificamos la transformación con un fallback
-  //    seguro: si la cuota de IA falla, usamos la foto original optimizada.
-  let safeProcessedImage = originalImage
-  if (options.removeBackground) {
-    const backgroundRemovalAvailable =
-      await isBackgroundRemovalAvailable(processedImage)
-    safeProcessedImage = backgroundRemovalAvailable
-      ? processedImage
-      : originalImage
-  }
+  const { originalImage, processedImage, cutoutFallbackImage } =
+    buildCatalogImageUrls(uploaded.cloudName, uploaded.public_id)
 
   return {
     originalImage,
-    processedImage: safeProcessedImage,
+    processedImage,
+    cutoutFallbackImage,
     publicId: uploaded.public_id,
+    hasTransparentBg: false,
   }
 }
 

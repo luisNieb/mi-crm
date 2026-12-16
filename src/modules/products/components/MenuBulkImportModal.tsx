@@ -557,10 +557,10 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
                 id="menu-bulk-import-title"
                 className="truncate text-sm font-extrabold text-gray-900 sm:text-base"
               >
-                Importar desde menú (IA)
+                Importar menú desde fotos
               </h2>
               <p className="truncate text-[11px] text-gray-500 sm:text-xs">
-                Detecta platillos, precios y opciones desde fotos de tu carta.
+                Detecta platillos, precios y extras desde fotos de tu carta.
               </p>
             </div>
           </div>
@@ -671,7 +671,7 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
                 {isPreparingPhotos && (
                   <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-500">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                    Optimizando fotos en tu dispositivo...
+                    Preparando fotos...
                   </p>
                 )}
               </div>
@@ -727,6 +727,19 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {isAnalyzing && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs font-semibold text-emerald-900"
+                >
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+                  <span>
+                    Analizando tu menú para detectar platillos, precios y
+                    extras...
+                  </span>
                 </div>
               )}
 
@@ -1208,7 +1221,7 @@ export function MenuBulkImportModal({ onClose }: MenuBulkImportModalProps) {
               }
             >
               {!isAnalyzing && <Sparkles className="h-4 w-4" aria-hidden />}
-              {isAnalyzing ? 'Analizando menú...' : 'Analizar menú con IA'}
+              {isAnalyzing ? 'Analizando tu menú...' : 'Analizar menú'}
             </Button>
           </div>
         )}

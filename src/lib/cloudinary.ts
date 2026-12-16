@@ -8,7 +8,7 @@ cloudinary.config({
 })
 
 // Prefijos de transformación que Cloudinary usa en las URLs
-// (f_auto, q_auto, w_1000, e_background_removal, c_pad, b_rgb, etc.).
+// (f_auto, q_auto, w_1000, c_limit, e_improve, e_sharpen, etc.).
 const TRANSFORMATION_KEYS = new Set([
   'a', 'ac', 'af', 'ar', 'b', 'bo', 'c', 'co', 'cs', 'd', 'df', 'dl', 'dn',
   'dpr', 'du', 'e', 'eo', 'f', 'fl', 'fn', 'fps', 'g', 'h', 'if', 'ki', 'l',
@@ -23,15 +23,14 @@ function isTransformationOrVersionSegment(segment: string): boolean {
   // Transformaciones compuestas: "f_auto,q_auto" o "b_rgb:f8fafc,c_pad"
   if (segment.includes(',') || segment.includes(':')) return true
 
-  // Transformación simple: "w_1000", "e_background_removal", "c_pad"
+  // Transformación simple: "w_1000", "e_improve", "c_limit"
   const match = /^([a-z]{1,3})_/i.exec(segment)
   return Boolean(match && TRANSFORMATION_KEYS.has(match[1].toLowerCase()))
 }
 
 /**
- * Devuelve una URL limpia y optimizada de Cloudinary SIN transformaciones de
- * IA (como `e_background_removal`), útil para Gemini o como fallback cuando la
- * cuota de remoción de fondo está agotada o bloqueada.
+ * Devuelve una URL limpia y optimizada de Cloudinary con transformaciones
+ * gratuitas, útil para Gemini o como fallback de entrega.
  *
  * Si la URL no es de Cloudinary o no se puede interpretar, la devuelve tal cual.
  */
@@ -59,7 +58,7 @@ export function buildCleanCloudinaryImageUrl(
  * Ejemplos soportados:
  * - https://res.cloudinary.com/demo/image/upload/v123456/carpeta/foto.jpg -> carpeta/foto
  * - https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_1000/carpeta/foto.jpg -> carpeta/foto
- * - https://res.cloudinary.com/demo/image/upload/e_background_removal/b_rgb:f8fafc,c_pad,w_1000/carpeta/foto.jpg -> carpeta/foto
+ * - https://res.cloudinary.com/demo/image/upload/e_improve,e_sharpen:40,w_1000/carpeta/foto.jpg -> carpeta/foto
  *
  * Devuelve `null` cuando la URL no es de Cloudinary o no se puede interpretar.
  */

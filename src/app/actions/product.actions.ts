@@ -250,8 +250,13 @@ export async function updateProductImageAction(
     }
 
     const previousImageUrl = product.processedImage
+    const previousOriginalImage = product.originalImage
     const previousSecondaryImageUrl = product.secondaryImageUrl
     const nextImageUrl = imageUrl ?? previousImageUrl
+    const nextOriginalImage =
+      imageUrl !== undefined && originalImage
+        ? originalImage
+        : previousOriginalImage
     const nextSecondaryImageUrl =
       secondaryImageUrl === undefined
         ? previousSecondaryImageUrl
@@ -269,8 +274,19 @@ export async function updateProductImageAction(
     })
 
     // Liberamos el espacio de las fotos anteriores solo si realmente cambiaron.
+    const staleMainUrls = new Set<string>()
     if (previousImageUrl && previousImageUrl !== nextImageUrl) {
-      await deleteCloudinaryImageByUrl(previousImageUrl)
+      staleMainUrls.add(previousImageUrl)
+    }
+    if (
+      previousOriginalImage &&
+      previousOriginalImage !== nextOriginalImage &&
+      previousOriginalImage !== nextImageUrl
+    ) {
+      staleMainUrls.add(previousOriginalImage)
+    }
+    for (const staleUrl of staleMainUrls) {
+      await deleteCloudinaryImageByUrl(staleUrl)
     }
 
     if (

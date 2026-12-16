@@ -1,13 +1,13 @@
 const SATURATED_MESSAGE =
-  'El asistente de IA está saturado en este momento. Por favor intenta de nuevo en unos segundos.'
+  'El servicio está saturado en este momento. Por favor intenta de nuevo en unos segundos.'
 const QUOTA_MESSAGE =
-  'Se alcanzó el límite temporal de consultas a la IA. Espera un minuto e intenta nuevamente.'
+  'Se alcanzó el límite temporal de solicitudes. Espera un minuto e intenta nuevamente.'
 const AUTH_MESSAGE =
-  'No se pudo conectar con el servicio de IA. Contacta a soporte.'
+  'No se pudo conectar con el servicio. Contacta a soporte.'
 const NETWORK_MESSAGE =
   'La conexión tardó demasiado. Verifica tu internet e intenta de nuevo.'
 const GENERIC_MESSAGE =
-  'No pudimos procesar tu solicitud con IA en este momento. Intenta de nuevo.'
+  'No pudimos procesar tu solicitud en este momento. Intenta de nuevo.'
 
 // Mensajes ya traducidos: así formatear dos veces no degrada el mensaje original.
 const FRIENDLY_MESSAGES = new Set([

@@ -19,6 +19,12 @@ import {
   discardUnsavedProductImageAction,
 } from '../app/actions/product.actions'
 import { formatAiErrorMessage } from '../lib/ai-errors'
+import {
+  IMAGE_STUDIO_BG_TIMEOUT_MS,
+  IMAGE_STUDIO_FALLBACK_WARNING,
+  removeBackgroundFromImage,
+  resizeImageForStudio,
+} from '../lib/image-studio'
 
 // Cualquier mensaje técnico o JSON crudo que llegue a la UI se traduce aquí.
 function safeDisplayError(err: unknown, fallback: string): string {
@@ -28,7 +34,7 @@ function safeDisplayError(err: unknown, fallback: string): string {
   const looksRaw =
     raw.startsWith('{') ||
     raw.startsWith('[') ||
-    /fetch failed|failed to fetch|load failed|network|ECONNRESET|ETIMEDOUT|timeout|AbortError/i.test(
+    /cloudinary|fetch failed|failed to fetch|load failed|network|ECONNRESET|ETIMEDOUT|timeout|AbortError|status \d{3}/i.test(
       raw
     )
 
@@ -49,11 +55,46 @@ function friendlyUploadError(err: unknown, fallback: string): string {
   return looksTechnical ? fallback : raw
 }
 
+async function requestProductParse(
+  imageBlob: Blob,
+  notes: string,
+  audioBlob: Blob | null
+): Promise<ParsedProduct> {
+  const formData = new FormData()
+  const extension =
+    imageBlob.type === 'image/webp'
+      ? 'webp'
+      : imageBlob.type === 'image/png'
+        ? 'png'
+        : 'jpg'
+  formData.append('image', imageBlob, `producto.${extension}`)
+  if (notes.trim()) formData.append('notes', notes.trim())
+  if (audioBlob) formData.append('audio', audioBlob, 'nota-voz.webm')
+
+  const res = await fetch('/api/ai/parse-product', {
+    method: 'POST',
+    body: formData,
+  })
+
+  const data = await res.json()
+  if (!res.ok) {
+    const rawError = typeof data?.error === 'string' ? data.error.trim() : ''
+    const shouldFormat =
+      !rawError || res.status >= 500 || rawError.startsWith('{') || rawError.startsWith('[')
+
+    throw new Error(shouldFormat ? formatAiErrorMessage(rawError) : rawError)
+  }
+
+  return data.product as ParsedProduct
+}
+
 export type CreationStep = 'CAPTURE' | 'ANALYZING' | 'REVIEW'
 
 interface UploadedMainImages {
   originalImage: string
   processedImage: string
+  cutoutFallbackImage?: string | null
+  hasTransparentBg?: boolean
 }
 
 export function useProductCreation(
@@ -65,7 +106,12 @@ export function useProductCreation(
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [textNote, setTextNote] = useState('')
-  const [removeBg, setRemoveBg] = useState(false)
+  const [removeBg, setRemoveBg] = useState(true)
+  const [bgProgress, setBgProgress] = useState(0)
+  const [isRemovingBg, setIsRemovingBg] = useState(false)
+  const [bgWarning, setBgWarning] = useState<string | null>(null)
+  const [preferOriginalImage, setPreferOriginalImage] = useState(false)
+  const analyzeRunRef = useRef(0)
 
   const [uploadedUrls, setUploadedUrls] = useState<UploadedMainImages | null>(
     null
@@ -105,7 +151,8 @@ export function useProductCreation(
     if (!current) return
     uploadedUrlsRef.current = null
     setUploadedUrls(null)
-    discardTempImage(current.processedImage)
+    const uniqueUrls = new Set([current.processedImage, current.originalImage])
+    uniqueUrls.forEach((url) => discardTempImage(url))
   }, [discardTempImage])
 
   const revokeSecondaryPreview = useCallback(() => {
@@ -127,12 +174,17 @@ export function useProductCreation(
   }, [discardTempImage, revokeSecondaryPreview])
 
   const resetCreation = useCallback(() => {
+    analyzeRunRef.current += 1
     setPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev)
       return null
     })
     setImageFile(null)
     setTextNote('')
+    setBgProgress(0)
+    setIsRemovingBg(false)
+    setBgWarning(null)
+    setPreferOriginalImage(false)
     uploadedUrlsRef.current = null
     setUploadedUrls(null)
     // Las imágenes ya quedaron persistidas: solo limpiamos estado local.
@@ -154,11 +206,15 @@ export function useProductCreation(
     })
     setImageFile(file)
     setError(null)
+    setBgWarning(null)
+    setBgProgress(0)
+    setPreferOriginalImage(false)
     // Si existía una subida previa aún no publicada, la liberamos.
     discardUploadedMain()
   }
 
-  // Paso 1 -> Paso 2: Subir foto a Cloudinary y procesar con Gemini 2.5 Flash
+  // Paso 1 -> Paso 2: pre-redimensiona, analiza con Gemini y quita el fondo
+  // localmente en paralelo; después sube los blobs preparados a Cloudinary.
   const analyzeWithAI = async (audioBlob: Blob | null) => {
     if (!imageFile) {
       setError('Primero toma o selecciona una foto del producto.')
@@ -166,58 +222,94 @@ export function useProductCreation(
     }
 
     setError(null)
+    setBgWarning(null)
+    setPreferOriginalImage(false)
+    setBgProgress(0)
+    setIsRemovingBg(false)
     setStep('ANALYZING')
     discardUploadedMain()
 
+    const runId = analyzeRunRef.current + 1
+    analyzeRunRef.current = runId
     let uploadedMain: UploadedMainImages | null = null
 
     try {
-      const images = await uploadProductPhoto(imageFile, {
-        removeBackground: removeBg,
+      // 1. Pre-resize rápido en el cliente (WebP máx. 1000 px).
+      const originalFile = await resizeImageForStudio(imageFile)
+      if (analyzeRunRef.current !== runId) return
+      setBgProgress(removeBg ? 10 : 100)
+
+      // 2. Gemini usa la foto original limpia mientras la IA local recorta.
+      const parsePromise = requestProductParse(originalFile, textNote, audioBlob)
+
+      let bgPromise: Promise<{
+        cutoutBlob: Blob | null
+        warning: string | null
+      }>
+
+      if (removeBg) {
+        setIsRemovingBg(true)
+        bgPromise = removeBackgroundFromImage(originalFile, {
+          timeoutMs: IMAGE_STUDIO_BG_TIMEOUT_MS,
+          onProgress: (pct) => {
+            if (analyzeRunRef.current === runId) {
+              setBgProgress(Math.round(10 + (pct / 100) * 90))
+            }
+          },
+        })
+          .then((cutoutBlob) => {
+            if (analyzeRunRef.current === runId) setBgProgress(100)
+            return { cutoutBlob, warning: null }
+          })
+          .catch((err) => {
+            console.warn('[IMAGE_STUDIO_BG_FALLBACK]', err)
+            const message = IMAGE_STUDIO_FALLBACK_WARNING
+            if (analyzeRunRef.current === runId) {
+              setBgWarning(message)
+              setBgProgress(100)
+            }
+            return { cutoutBlob: null, warning: message }
+          })
+          .finally(() => {
+            if (analyzeRunRef.current === runId) setIsRemovingBg(false)
+          })
+      } else {
+        bgPromise = Promise.resolve({ cutoutBlob: null, warning: null })
+      }
+
+      const [product, bgResult] = await Promise.all([
+        parsePromise,
+        bgPromise,
+      ])
+      if (analyzeRunRef.current !== runId) return
+
+      // 3. Subir original + recorte opcional (transformaciones gratis).
+      const images = await uploadProductPhoto({
+        originalFile,
+        cutoutBlob: bgResult.cutoutBlob,
+        hasTransparentBg: Boolean(bgResult.cutoutBlob),
       })
+
       uploadedMain = {
         originalImage: images.originalImage,
         processedImage: images.processedImage,
+        cutoutFallbackImage: images.cutoutFallbackImage,
+        hasTransparentBg: images.hasTransparentBg,
       }
       setMainUploadedUrls(uploadedMain)
-
-      const formData = new FormData()
-      formData.append('imageUrl', images.processedImage)
-      formData.append('originalImage', images.originalImage)
-      if (textNote.trim()) {
-        formData.append('notes', textNote.trim())
-      }
-      if (audioBlob) {
-        formData.append('audio', audioBlob, 'nota-voz.webm')
-      }
-
-      const res = await fetch('/api/ai/parse-product', {
-        method: 'POST',
-        body: formData,
-      })
-
-      const data = await res.json()
-      if (!res.ok) {
-        const rawError =
-          typeof data?.error === 'string' ? data.error.trim() : ''
-        const shouldFormat =
-          !rawError ||
-          res.status >= 500 ||
-          rawError.startsWith('{') ||
-          rawError.startsWith('[')
-
-        throw new Error(
-          shouldFormat ? formatAiErrorMessage(rawError) : rawError
-        )
-      }
-
-      setDraft(data.product)
+      setDraft(product)
       setStep('REVIEW')
     } catch (err) {
+      analyzeRunRef.current += 1
+      setIsRemovingBg(false)
       if (uploadedMain) {
         uploadedUrlsRef.current = null
         setUploadedUrls(null)
-        discardTempImage(uploadedMain.processedImage)
+        const uniqueUrls = new Set([
+          uploadedMain.processedImage,
+          uploadedMain.originalImage,
+        ])
+        uniqueUrls.forEach((url) => discardTempImage(url))
       }
       setError(
         safeDisplayError(err, 'Ocurrió un error al procesar el producto.')
@@ -339,6 +431,9 @@ export function useProductCreation(
     }))
 
     const mainImages = uploadedUrls
+    const selectedProcessedImage = preferOriginalImage
+      ? mainImages.originalImage
+      : mainImages.processedImage
 
     startSaveTransition(async () => {
       try {
@@ -346,13 +441,22 @@ export function useProductCreation(
           ...candidate,
           variants,
           originalImage: mainImages.originalImage,
-          processedImage: mainImages.processedImage,
+          processedImage: selectedProcessedImage,
           secondaryImageUrl: secondaryImageUrl ?? null,
           trackStock: productTrackStock,
         })
 
         if (!result.success) {
           throw new Error(result.error)
+        }
+
+        // Si el comerciante prefirió la original, liberamos el recorte que no
+        // quedó referenciado en el producto.
+        if (
+          preferOriginalImage &&
+          mainImages.processedImage !== mainImages.originalImage
+        ) {
+          discardTempImage(mainImages.processedImage)
         }
 
         // Limpiar todos los datos del producto recién creado
@@ -374,6 +478,16 @@ export function useProductCreation(
     })
   }
 
+  const hasCutoutImage = Boolean(
+    uploadedUrls?.hasTransparentBg &&
+      uploadedUrls.originalImage !== uploadedUrls.processedImage
+  )
+  const selectedMainImageUrl = uploadedUrls
+    ? (preferOriginalImage
+        ? uploadedUrls.originalImage
+        : uploadedUrls.processedImage) || uploadedUrls.originalImage
+    : null
+
   return {
     step,
     setStep,
@@ -383,6 +497,13 @@ export function useProductCreation(
     setTextNote,
     removeBg,
     setRemoveBg,
+    bgProgress,
+    isRemovingBg,
+    bgWarning,
+    preferOriginalImage,
+    setPreferOriginalImage,
+    hasCutoutImage,
+    selectedMainImageUrl,
     uploadedUrls,
     secondaryPreviewUrl,
     secondaryImageUrl,

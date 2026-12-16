@@ -25,40 +25,57 @@ export async function POST(request: Request) {
     const formData = await request.formData()
     const imageUrl = formData.get('imageUrl') as string | null
     const originalImage = formData.get('originalImage') as string | null
+    const imageField = formData.get('image')
+    const uploadedImage =
+      imageField &&
+      typeof imageField !== 'string' &&
+      typeof imageField.arrayBuffer === 'function'
+        ? imageField
+        : null
     const notes = (formData.get('notes') as string | null) || ''
     const audioFile = formData.get('audio') as File | null
 
-    if (!imageUrl && !originalImage) {
+    if (!uploadedImage && !imageUrl && !originalImage) {
       return NextResponse.json(
-        { error: 'Falta la URL de la imagen procesada' },
+        { error: 'Falta la imagen para analizar' },
         { status: 400 }
       )
     }
 
-    // 1. Descargar la imagen limpia de Cloudinary (sin e_background_removal)
-    //    para que Gemini funcione aunque la cuota de remoción de fondo falle.
-    const sourceImageUrl = originalImage || imageUrl || ''
-    const cleanImageUrl =
-      buildCleanCloudinaryImageUrl(sourceImageUrl, 1200) || sourceImageUrl
+    let imgBuffer: Buffer
+    let imgMimeType: string
 
-    const imgResponse = await fetch(cleanImageUrl)
-    if (!imgResponse.ok) {
-      const cloudinaryError = imgResponse.headers.get('x-cld-error')
-      console.error('[AI_PARSE_PRODUCT_IMAGE_FETCH_ERROR]', {
-        imageUrl: cleanImageUrl,
-        sourceImageUrl,
-        status: imgResponse.status,
-        statusText: imgResponse.statusText,
-        cloudinaryError,
-      })
-      throw new Error(
-        `No se pudo descargar la imagen desde Cloudinary (status ${imgResponse.status}${
-          cloudinaryError ? `: ${cloudinaryError}` : ''
-        })`
-      )
+    if (uploadedImage) {
+      // La imagen ya viene pre-redimensionada en el cliente (WebP <= 1000 px),
+      // lista para analizarse en paralelo con la remoción de fondo local.
+      imgBuffer = Buffer.from(await uploadedImage.arrayBuffer())
+      imgMimeType = uploadedImage.type || 'image/webp'
+    } else {
+      // Compatibilidad: descarga la imagen limpia de Cloudinary usando solo
+      // transformaciones gratuitas.
+      const sourceImageUrl = originalImage || imageUrl || ''
+      const cleanImageUrl =
+        buildCleanCloudinaryImageUrl(sourceImageUrl, 1200) || sourceImageUrl
+
+      const imgResponse = await fetch(cleanImageUrl)
+      if (!imgResponse.ok) {
+        const cloudinaryError = imgResponse.headers.get('x-cld-error')
+        console.error('[AI_PARSE_PRODUCT_IMAGE_FETCH_ERROR]', {
+          imageUrl: cleanImageUrl,
+          sourceImageUrl,
+          status: imgResponse.status,
+          statusText: imgResponse.statusText,
+          cloudinaryError,
+        })
+        throw new Error(
+          `No se pudo descargar la imagen desde Cloudinary (status ${imgResponse.status}${
+            cloudinaryError ? `: ${cloudinaryError}` : ''
+          })`
+        )
+      }
+      imgBuffer = Buffer.from(await imgResponse.arrayBuffer())
+      imgMimeType = imgResponse.headers.get('content-type') || 'image/jpeg'
     }
-    const imgBuffer = Buffer.from(await imgResponse.arrayBuffer())
-    const imgMimeType = imgResponse.headers.get('content-type') || 'image/jpeg'
 
     const parts: Array<
       | { text: string }

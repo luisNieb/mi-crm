@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
+import { useImageStudio } from '@/src/hooks/useImageStudio'
+import { usePreviewImageFallback } from '@/src/hooks/usePreviewImageFallback'
 import {
   uploadProductPhoto,
   uploadProductSecondaryPhoto,
@@ -49,6 +51,15 @@ function discardTempImage(url: string | null | undefined) {
   })
 }
 
+function discardUploadedMain(
+  images: { originalImage: string; processedImage: string } | null
+) {
+  if (!images) return
+  new Set([images.processedImage, images.originalImage]).forEach((url) =>
+    discardTempImage(url)
+  )
+}
+
 export function UpdateProductImageModal({
   productId,
   productName,
@@ -62,8 +73,25 @@ export function UpdateProductImageModal({
   const secondaryInputRef = useRef<HTMLInputElement>(null)
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [removeBg, setRemoveBg] = useState(false)
+  const [removeBg, setRemoveBg] = useState(true)
+  const mainStudio = useImageStudio()
+  const { src: previewUrl, handleError: advancePreviewFallback } =
+    usePreviewImageFallback(
+      mainStudio.activePreviewUrl,
+      mainStudio.originalPreviewUrl
+    )
+  const handlePreviewError = () => {
+    console.error('[CUTOUT_PREVIEW_ERROR]', previewUrl)
+    advancePreviewFallback(previewUrl)
+  }
+  const {
+    src: currentPreviewUrl,
+    handleError: advanceCurrentPreviewFallback,
+  } = usePreviewImageFallback(currentImageUrl, null)
+  const handleCurrentPreviewError = () => {
+    console.error('[CUTOUT_PREVIEW_ERROR]', currentPreviewUrl)
+    advanceCurrentPreviewFallback(currentPreviewUrl)
+  }
 
   const [secondaryFile, setSecondaryFile] = useState<File | null>(null)
   const [secondaryPreviewUrl, setSecondaryPreviewUrl] = useState<string | null>(
@@ -75,12 +103,8 @@ export function UpdateProductImageModal({
   const [error, setError] = useState<string | null>(null)
 
   const isBusy = status === 'uploading' || status === 'saving'
-
-  useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl)
-    }
-  }, [previewUrl])
+  const isProcessing = mainStudio.isPreparing
+  const isDisabled = isBusy || isProcessing
 
   useEffect(() => {
     return () => {
@@ -105,9 +129,17 @@ export function UpdateProductImageModal({
     }
 
     setSelectedFile(file)
-    setPreviewUrl(URL.createObjectURL(file))
     setError(null)
     setStatus('idle')
+    void mainStudio.prepare(file, removeBg)
+  }
+
+  const handleToggleRemoveBg = (next: boolean) => {
+    setRemoveBg(next)
+    setError(null)
+    if (selectedFile) {
+      void mainStudio.prepare(selectedFile, next)
+    }
   }
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -150,6 +182,10 @@ export function UpdateProductImageModal({
       setError('Primero toma o selecciona una nueva foto o ajusta la secundaria.')
       return
     }
+    if (isProcessing) {
+      setError('Espera a que termine de procesarse la foto principal.')
+      return
+    }
 
     setError(null)
     setStatus('uploading')
@@ -162,9 +198,27 @@ export function UpdateProductImageModal({
 
     try {
       if (selectedFile) {
-        uploadedMain = await uploadProductPhoto(selectedFile, {
-          removeBackground: removeBg,
-        })
+        if (!mainStudio.prepared) {
+          setError(
+            mainStudio.error ||
+              'No se pudo preparar la foto principal. Selecciónala de nuevo.'
+          )
+          setStatus('idle')
+          return
+        }
+        const useCutout = Boolean(
+          mainStudio.showCutout &&
+            mainStudio.prepared.hasTransparentBg &&
+            mainStudio.prepared.cutoutBlob
+        )
+        const preparedToUpload = useCutout
+          ? mainStudio.prepared
+          : {
+              ...mainStudio.prepared,
+              cutoutBlob: null,
+              hasTransparentBg: false,
+            }
+        uploadedMain = await uploadProductPhoto(preparedToUpload)
       }
 
       if (secondaryFile) {
@@ -189,7 +243,7 @@ export function UpdateProductImageModal({
       })
 
       if (!result.success) {
-        discardTempImage(uploadedMain?.processedImage)
+        discardUploadedMain(uploadedMain)
         discardTempImage(uploadedSecondary?.secondaryImageUrl)
         setError(result.error)
         setStatus('idle')
@@ -200,7 +254,7 @@ export function UpdateProductImageModal({
       onSaved(result.imageUrl, result.secondaryImageUrl)
     } catch (err) {
       const message = friendlyError(err)
-      discardTempImage(uploadedMain?.processedImage)
+      discardUploadedMain(uploadedMain)
       discardTempImage(uploadedSecondary?.secondaryImageUrl)
       setError(message)
       setStatus('idle')
@@ -256,8 +310,8 @@ export function UpdateProductImageModal({
                   ¡Fotos actualizadas!
                 </p>
                 <p className="mt-1 text-xs text-emerald-700">
-                  Las imágenes anteriores reemplazadas se eliminaron de
-                  Cloudinary.
+                  Las fotos anteriores reemplazadas se eliminaron para liberar
+                  espacio.
                 </p>
               </div>
               <Button type="button" className="mt-1" onClick={onClose}>
@@ -271,10 +325,12 @@ export function UpdateProductImageModal({
                   Foto principal actual
                 </p>
                 <div className="flex h-40 items-center justify-center overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
-                  {currentImageUrl ? (
+                  {currentPreviewUrl ? (
                     <img
-                      src={currentImageUrl}
+                      key={currentPreviewUrl}
+                      src={currentPreviewUrl}
                       alt={`Foto actual de ${productName}`}
+                      onError={handleCurrentPreviewError}
                       className="h-40 w-full object-contain"
                     />
                   ) : (
@@ -311,12 +367,12 @@ export function UpdateProductImageModal({
                 className="hidden"
               />
 
-              {!previewUrl ? (
+              {!selectedFile ? (
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
-                    disabled={isBusy}
+                    disabled={isDisabled}
                     className="flex h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 text-gray-700 transition-colors hover:border-gray-900 hover:bg-gray-100 disabled:opacity-50 cursor-pointer"
                   >
                     <span className="text-xl">📸</span>
@@ -325,7 +381,7 @@ export function UpdateProductImageModal({
                   <button
                     type="button"
                     onClick={() => galleryInputRef.current?.click()}
-                    disabled={isBusy}
+                    disabled={isDisabled}
                     className="flex h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 text-gray-700 transition-colors hover:border-gray-900 hover:bg-gray-100 disabled:opacity-50 cursor-pointer"
                   >
                     <span className="text-xl">🖼️</span>
@@ -338,30 +394,81 @@ export function UpdateProductImageModal({
                     Nueva foto principal
                   </p>
                   <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
-                    <img
-                      src={previewUrl}
-                      alt="Vista previa de la nueva foto"
-                      className="h-40 w-full object-contain"
-                    />
-                    <div className="absolute inset-x-2 bottom-2 flex gap-2">
+                    {previewUrl && (
+                      <img
+                        key={previewUrl}
+                        src={previewUrl}
+                        alt="Vista previa de la nueva foto"
+                        onError={handlePreviewError}
+                        className="h-40 w-full object-contain"
+                      />
+                    )}
+                    {isProcessing ? (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/80 px-4 text-center backdrop-blur-xs">
+                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-900 border-t-transparent" />
+                        <span className="text-[11px] font-semibold text-gray-700">
+                          Mejorando imagen y recortando fondo...{' '}
+                          {mainStudio.progress}%
+                        </span>
+                        <div className="h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-gray-200">
+                          <div
+                            className="h-full rounded-full bg-gray-900 transition-all duration-300"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, mainStudio.progress))}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="absolute inset-x-2 bottom-2 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => cameraInputRef.current?.click()}
+                          disabled={isDisabled}
+                          className="flex-1 rounded-lg bg-gray-900/85 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xs disabled:opacity-50 cursor-pointer"
+                        >
+                          Volver a tomar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => galleryInputRef.current?.click()}
+                          disabled={isDisabled}
+                          className="flex-1 rounded-lg bg-white/90 py-1.5 text-[11px] font-semibold text-gray-900 backdrop-blur-xs disabled:opacity-50 cursor-pointer"
+                        >
+                          Elegir otra
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {mainStudio.cutoutPreviewUrl && (
+                    <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 text-[11px] font-bold">
                       <button
                         type="button"
-                        onClick={() => cameraInputRef.current?.click()}
-                        disabled={isBusy}
-                        className="flex-1 rounded-lg bg-gray-900/85 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xs disabled:opacity-50 cursor-pointer"
+                        onClick={() => mainStudio.setShowCutout(true)}
+                        disabled={isDisabled}
+                        className={`rounded-lg px-2 py-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                          mainStudio.showCutout
+                            ? 'bg-white text-gray-900 shadow-sm'
+                            : 'text-gray-500 hover:text-gray-800'
+                        }`}
                       >
-                        Volver a tomar
+                        Con fondo recortado
                       </button>
                       <button
                         type="button"
-                        onClick={() => galleryInputRef.current?.click()}
-                        disabled={isBusy}
-                        className="flex-1 rounded-lg bg-white/90 py-1.5 text-[11px] font-semibold text-gray-900 backdrop-blur-xs disabled:opacity-50 cursor-pointer"
+                        onClick={() => mainStudio.setShowCutout(false)}
+                        disabled={isDisabled}
+                        className={`rounded-lg px-2 py-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                          !mainStudio.showCutout
+                            ? 'bg-white text-gray-900 shadow-sm'
+                            : 'text-gray-500 hover:text-gray-800'
+                        }`}
                       >
-                        Elegir otra
+                        Usar foto original
                       </button>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 
@@ -369,12 +476,23 @@ export function UpdateProductImageModal({
                 <input
                   type="checkbox"
                   checked={removeBg}
-                  disabled={isBusy}
-                  onChange={(event) => setRemoveBg(event.target.checked)}
+                  disabled={isDisabled}
+                  onChange={(event) =>
+                    handleToggleRemoveBg(event.target.checked)
+                  }
                   className="h-4 w-4 rounded border-gray-300 text-gray-900"
                 />
-                <span>Quitar fondo IA a la foto principal</span>
+                <span>Quitar fondo automáticamente</span>
               </label>
+
+              {mainStudio.warning && (
+                <p
+                  role="status"
+                  className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800"
+                >
+                  {mainStudio.warning}
+                </p>
+              )}
 
               {/* Foto secundaria opcional (detalle / ángulo adicional) */}
               <div className="border-t border-gray-100 pt-3">
@@ -430,8 +548,28 @@ export function UpdateProductImageModal({
 
               <p className="text-[11px] leading-relaxed text-gray-500">
                 Al guardar, las fotos anteriores reemplazadas o eliminadas se
-                eliminarán automáticamente de Cloudinary para liberar espacio.
+                eliminarán automáticamente para liberar espacio.
               </p>
+
+              {isProcessing && (
+                <div
+                  role="status"
+                  className="flex flex-col gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-700"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-900 border-t-transparent" />
+                    Mejorando imagen y recortando fondo... {mainStudio.progress}%
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-gray-200">
+                    <div
+                      className="h-full rounded-full bg-gray-900 transition-all duration-300"
+                      style={{
+                        width: `${Math.min(100, Math.max(0, mainStudio.progress))}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
 
               {isBusy && (
                 <div
@@ -445,12 +583,12 @@ export function UpdateProductImageModal({
                 </div>
               )}
 
-              {error && (
+              {(error || mainStudio.error) && (
                 <p
                   role="alert"
                   className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
                 >
-                  {error}
+                  {error || mainStudio.error}
                 </p>
               )}
             </div>
@@ -472,7 +610,7 @@ export function UpdateProductImageModal({
               type="button"
               className="flex-1"
               isLoading={isBusy}
-              disabled={!hasAnyChange}
+              disabled={!hasAnyChange || isDisabled}
               onClick={handleSave}
             >
               {status === 'uploading'

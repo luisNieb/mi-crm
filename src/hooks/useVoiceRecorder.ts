@@ -67,7 +67,7 @@ export function useVoiceRecorder() {
     } catch (err) {
       if (!window.isSecureContext) {
         setMicError(
-          'El micrófono requiere HTTPS o localhost. Si pruebas desde celular, usa pnpm next dev --experimental-https.'
+          'El micrófono no está disponible en esta conexión. Escribe los datos en el campo de texto de abajo.'
         )
         return
       }
@@ -75,20 +75,20 @@ export function useVoiceRecorder() {
       if (err instanceof DOMException) {
         if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
           setMicError(
-            'Permiso denegado. Activa el micrófono en el ícono de ajustes junto a la URL.'
+            'Permiso denegado. Activa el micrófono en los ajustes del navegador e intenta de nuevo.'
           )
           return
         }
         if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
           setMicError(
-            'No se detectó ningún micrófono conectado en este dispositivo. Usa el campo de texto abajo.'
+            'No se detectó ningún micrófono. Usa el campo de texto de abajo.'
           )
           return
         }
       }
 
       setMicError(
-        'No se pudo iniciar el micrófono. Verifica los permisos del navegador o escribe abajo.'
+        'No se pudo iniciar el micrófono. Verifica los permisos o escribe los datos en el campo de texto de abajo.'
       )
     }
   }, [])
