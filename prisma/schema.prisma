@@ -276,6 +276,8 @@ model Order {
   paymentMethod PaymentMethod @default(CASH)
   isWholesale   Boolean       @default(false)
   totalAmount   Decimal       @db.Decimal(10, 2)
+  cashReceived  Decimal?      @db.Decimal(10, 2)
+  changeGiven   Decimal?      @db.Decimal(10, 2)
   couponCode    String?
   discountAmount Float        @default(0)
   fulfillmentType      FulfillmentType @default(PICKUP)

@@ -10,6 +10,7 @@ import { prisma } from '@/src/lib/prisma'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
+import { validateCashTender } from '@/src/modules/orders/cash-tendered'
 import { notifyLowStockIfNeeded } from '@/src/modules/notifications/low-stock.service'
 import {
   awardLoyaltyInTx,
@@ -1112,6 +1113,27 @@ export async function checkoutTableSessionAction(
         })
       }
 
+      let storedCashReceived: number | null = null
+      let storedChangeGiven: number | null = null
+      if (data.paymentMethod === 'CASH') {
+        const cashResult = validateCashTender(
+          finalTotalAmount,
+          data.cashReceived
+        )
+        if (!cashResult.success) {
+          throw new Error(cashResult.error)
+        }
+        storedCashReceived = cashResult.cashReceived
+        storedChangeGiven = cashResult.changeGiven
+        await tx.order.update({
+          where: { id: createdOrder.id },
+          data: {
+            cashReceived: storedCashReceived,
+            changeGiven: storedChangeGiven,
+          },
+        })
+      }
+
       if (customer) {
         await awardLoyaltyInTx(tx, {
           storeId: store.id,
@@ -1186,6 +1208,8 @@ export async function checkoutTableSessionAction(
         now,
         totalAmount: finalTotalAmount,
         discountAmount: combinedDiscountAmount,
+        storedCashReceived,
+        storedChangeGiven,
       }
     })
 
@@ -1211,6 +1235,8 @@ export async function checkoutTableSessionAction(
       now,
       totalAmount,
       discountAmount,
+      storedCashReceived,
+      storedChangeGiven,
     } = result
 
     return {
@@ -1223,6 +1249,8 @@ export async function checkoutTableSessionAction(
         status: 'COMPLETED',
         source: 'POS',
         paymentMethod: data.paymentMethod,
+        cashReceived: storedCashReceived,
+        changeGiven: storedChangeGiven,
         isWholesale: false,
         totalAmount,
         couponCode: calculation.couponCode,

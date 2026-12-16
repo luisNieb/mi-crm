@@ -8,6 +8,10 @@ import type {
   CustomerSnapshot,
   LoyaltyProgramConfig,
 } from '@/src/modules/loyalty/loyalty.types'
+import {
+  getCashTenderedValues,
+  type CashTenderedValues,
+} from '@/src/modules/orders/cash-tendered'
 import { checkoutTableSessionAction } from './table.actions'
 import {
   buildTableCheckoutLines,
@@ -52,6 +56,9 @@ export function useTableCheckout({
   const [splitQuantities, setSplitQuantities] = useState<
     Record<string, number>
   >({})
+  const [cashTendered, setCashTendered] = useState<CashTenderedValues>(() =>
+    getCashTenderedValues(0, 0)
+  )
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [completed, setCompleted] = useState<
@@ -178,11 +185,16 @@ export function useTableCheckout({
   const totalAmount = roundCurrency(
     Math.max(0, discountedBase - loyaltyDiscountAmount) + tipAmount
   )
+  const resolvedCashTendered = useMemo(
+    () => getCashTenderedValues(totalAmount, cashTendered.cashReceived),
+    [totalAmount, cashTendered.cashReceived]
+  )
   const canSubmit =
     linesResult.success &&
     !couponValidation.couponError &&
     isCustomTipValid &&
     !(redeemReward && !canRedeemReward) &&
+    (paymentMethod !== 'CASH' || resolvedCashTendered.isValid) &&
     !isSubmitting
 
   const setSelectedCustomer = (customer: CustomerSnapshot | null) => {
@@ -244,6 +256,8 @@ export function useTableCheckout({
         setError(couponValidation.couponError)
       } else if (!isCustomTipValid) {
         setError('Ingresa una propina válida (0 o mayor).')
+      } else if (paymentMethod === 'CASH' && !resolvedCashTendered.isValid) {
+        setError('Ingresa un monto recibido igual o mayor al total a pagar.')
       }
       return null
     }
@@ -262,6 +276,10 @@ export function useTableCheckout({
           mode === 'SPLIT_ITEMS' ? selectedSplitItems : undefined,
         customerId: selectedCustomer?.id ?? null,
         redeemReward: redeemReward && canRedeemReward,
+        cashReceived:
+          paymentMethod === 'CASH' ? resolvedCashTendered.cashReceived : null,
+        changeGiven:
+          paymentMethod === 'CASH' ? resolvedCashTendered.changeGiven : null,
       })
 
       if ('error' in result) {
@@ -310,6 +328,8 @@ export function useTableCheckout({
     selectionError,
     subtotal,
     totalAmount,
+    cashTendered: resolvedCashTendered,
+    setCashTendered,
     canSubmit,
     isSubmitting,
     error,

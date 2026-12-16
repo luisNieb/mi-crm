@@ -118,6 +118,8 @@ export default async function PedidosPage() {
     status: order.status,
     source: order.source,
     paymentMethod: order.paymentMethod,
+    cashReceived: order.cashReceived != null ? Number(order.cashReceived) : null,
+    changeGiven: order.changeGiven != null ? Number(order.changeGiven) : null,
     isWholesale: order.isWholesale,
     totalAmount: Number(order.totalAmount),
     couponCode: order.couponCode,

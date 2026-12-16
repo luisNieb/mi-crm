@@ -3,6 +3,8 @@
 import { useState } from 'react'
 
 import { Button } from '@/src/components/ui/Button'
+import { CashTenderedPanel } from '@/src/components/shared/CashTenderedPanel'
+import { formatCashMoney } from '@/src/modules/orders/cash-tendered'
 import {
   getPaymentMethodIcon,
   getPaymentMethodLabel,
@@ -139,6 +141,27 @@ export function TableCheckoutDrawer({
                       · Descuento -${formatMoney(receipt.discountAmount)} MXN
                     </p>
                   )}
+                  {receipt.paymentMethod === 'CASH' &&
+                    receipt.cashReceived != null && (
+                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-left">
+                        <div>
+                          <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                            Recibido
+                          </span>
+                          <span className="text-sm font-extrabold text-gray-900">
+                            ${formatCashMoney(receipt.cashReceived)} MXN
+                          </span>
+                        </div>
+                        <div>
+                          <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                            Cambio
+                          </span>
+                          <span className="text-sm font-extrabold text-emerald-700">
+                            ${formatCashMoney(receipt.changeGiven ?? 0)} MXN
+                          </span>
+                        </div>
+                      </div>
+                    )}
                 </div>
 
                 <div
@@ -496,6 +519,16 @@ export function TableCheckoutDrawer({
                     </span>
                   </div>
                 </div>
+
+                {checkout.paymentMethod === 'CASH' && (
+                  <CashTenderedPanel
+                    totalAmount={checkout.totalAmount}
+                    onChange={checkout.setCashTendered}
+                    disabled={checkout.isSubmitting}
+                    compact
+                    className="mt-4"
+                  />
+                )}
 
                 {checkout.error && (
                   <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">

@@ -3,6 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/src/components/ui/Button'
+import { CashTenderedPanel } from '@/src/components/shared/CashTenderedPanel'
+import { PaymentMethodSelector } from '@/src/modules/orders/PaymentMethodSelector'
+import {
+  formatCashMoney,
+  getCashTenderedValues,
+  type CashTenderedValues,
+} from '@/src/modules/orders/cash-tendered'
 import { createManualOrderAction } from '@/src/modules/orders/order.actions'
 import {
   calculateOrderPricing,
@@ -422,6 +429,10 @@ export function PosClient({
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false)
+  const [cashTendered, setCashTendered] = useState<CashTenderedValues>(() =>
+    getCashTenderedValues(0, 0)
+  )
   const [successOrder, setSuccessOrder] = useState<ManualOrderReceipt | null>(
     null
   )
@@ -648,8 +659,24 @@ export function PosClient({
     setError(null)
   }
 
+  const resolvedCashTendered = useMemo(
+    () => getCashTenderedValues(finalTotal, cashTendered.cashReceived),
+    [finalTotal, cashTendered.cashReceived]
+  )
+
+  const handleOpenCheckout = () => {
+    if (cart.length === 0 || isSubmitting) return
+    setError(null)
+    setCashTendered(getCashTenderedValues(finalTotal, 0))
+    setIsCheckoutModalOpen(true)
+  }
+
   const handleRegister = async () => {
     if (cart.length === 0 || isSubmitting) return
+    if (paymentMethod === 'CASH' && !resolvedCashTendered.isValid) {
+      setError('Ingresa un monto recibido igual o mayor al total a pagar.')
+      return
+    }
 
     setError(null)
     setIsSubmitting(true)
@@ -671,6 +698,10 @@ export function PosClient({
         notes: enableOrderNotes ? notes.trim() || undefined : undefined,
         redeemReward: redeemReward && canRedeemReward,
         paymentMethod,
+        cashReceived:
+          paymentMethod === 'CASH' ? resolvedCashTendered.cashReceived : null,
+        changeGiven:
+          paymentMethod === 'CASH' ? resolvedCashTendered.changeGiven : null,
       })
 
       if (!result.success) {
@@ -686,6 +717,8 @@ export function PosClient({
       setRedeemReward(false)
       setNotes('')
       setPaymentMethod('CASH')
+      setIsCheckoutModalOpen(false)
+      setCashTendered(getCashTenderedValues(0, 0))
       setIsCartOpen(true)
       flash(
         result.order.status === 'PREPARING'
@@ -706,6 +739,8 @@ export function PosClient({
   const handleNewSale = () => {
     setSuccessOrder(null)
     setIsCartOpen(false)
+    setIsCheckoutModalOpen(false)
+    setCashTendered(getCashTenderedValues(0, 0))
     setError(null)
     setSearch('')
     setSelectedCategory('ALL')
@@ -784,6 +819,14 @@ export function PosClient({
                     ${successOrder.totalAmount.toLocaleString('es-MX')} MXN ·{' '}
                     {successOrder.customerName}
                   </p>
+                  {successOrder.paymentMethod === 'CASH' &&
+                    successOrder.cashReceived != null && (
+                      <p className="mt-1 text-[11px] font-semibold text-gray-700">
+                        Recibido: ${formatCashMoney(successOrder.cashReceived)}{' '}
+                        · Cambio: $
+                        {formatCashMoney(successOrder.changeGiven ?? 0)}
+                      </p>
+                    )}
                 </div>
                 <button
                   type="button"
@@ -1008,7 +1051,7 @@ export function PosClient({
             onRedeemRewardChange={setRedeemReward}
             onNotesChange={setNotes}
             onClear={handleClear}
-            onRegister={handleRegister}
+            onRegister={handleOpenCheckout}
             onOpenReceipt={() => setIsReceiptOpen(true)}
             onNewSale={handleNewSale}
           />
@@ -1091,10 +1134,104 @@ export function PosClient({
         onRedeemRewardChange={setRedeemReward}
         onNotesChange={setNotes}
         onClear={handleClear}
-        onRegister={handleRegister}
+        onRegister={handleOpenCheckout}
         onOpenReceipt={() => setIsReceiptOpen(true)}
         onNewSale={handleNewSale}
       />
+
+      {isCheckoutModalOpen && (
+        <div className="fixed inset-0 z-[85] flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pos-checkout-title"
+            className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-gray-200 px-5 py-4">
+              <div>
+                <h2
+                  id="pos-checkout-title"
+                  className="text-base font-extrabold text-gray-900"
+                >
+                  Confirmar cobro
+                </h2>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {pricing.totalPieces}{' '}
+                  {pricing.totalPieces === 1 ? 'pieza' : 'piezas'} · Total $
+                  {formatCashMoney(finalTotal)} MXN
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSubmitting) return
+                  setIsCheckoutModalOpen(false)
+                  setError(null)
+                }}
+                disabled={isSubmitting}
+                aria-label="Cerrar cobro"
+                className="rounded-lg px-2 py-1 text-sm font-bold text-gray-500 hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              <PaymentMethodSelector
+                value={paymentMethod}
+                onChange={setPaymentMethod}
+                disabled={isSubmitting}
+              />
+
+              {paymentMethod === 'CASH' && (
+                <CashTenderedPanel
+                  totalAmount={finalTotal}
+                  onChange={setCashTendered}
+                  disabled={isSubmitting}
+                  className="mt-3"
+                />
+              )}
+
+              {error && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-600"
+                >
+                  {error}
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-2 border-t border-gray-100 bg-gray-50 px-5 py-4">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setIsCheckoutModalOpen(false)
+                  setError(null)
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                className="flex-1"
+                isLoading={isSubmitting}
+                disabled={
+                  isSubmitting ||
+                  (paymentMethod === 'CASH' && !resolvedCashTendered.isValid)
+                }
+                style={{ backgroundColor: primaryColor }}
+                onClick={() => void handleRegister()}
+              >
+                {isSubmitting ? 'Cobrando...' : 'Confirmar cobro'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {isReceiptOpen && successOrder && (
         <ReceiptPreviewModal

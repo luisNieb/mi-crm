@@ -49,6 +49,18 @@ export const CheckoutTableSessionSchema = z.object({
     .max(300, 'Las notas son demasiado largas.')
     .optional()
     .nullable(),
+  cashReceived: z
+    .number()
+    .finite('El monto recibido no es válido.')
+    .nonnegative('El monto recibido no puede ser negativo.')
+    .optional()
+    .nullable(),
+  changeGiven: z
+    .number()
+    .finite('El cambio no es válido.')
+    .nonnegative('El cambio no puede ser negativo.')
+    .optional()
+    .nullable(),
 })
 
 export const MoveTableSessionSchema = z.object({

@@ -234,6 +234,8 @@ export interface CheckoutTableSessionInput {
   customerName?: string | null
   redeemReward?: boolean
   notes?: string | null
+  cashReceived?: number | null
+  changeGiven?: number | null
 }
 
 export interface MoveTableSessionInput {
@@ -259,6 +261,8 @@ export interface TableCheckoutReceiptData {
   status: 'COMPLETED'
   source: 'POS'
   paymentMethod: PaymentMethod
+  cashReceived: number | null
+  changeGiven: number | null
   isWholesale: boolean
   totalAmount: number
   couponCode: string | null

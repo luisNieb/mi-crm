@@ -164,6 +164,8 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
     status: o.status,
     source: o.source,
     paymentMethod: o.paymentMethod,
+    cashReceived: o.cashReceived != null ? Number(o.cashReceived) : null,
+    changeGiven: o.changeGiven != null ? Number(o.changeGiven) : null,
     isWholesale: o.isWholesale,
     totalAmount: Number(o.totalAmount),
     couponCode: o.couponCode,

@@ -13,6 +13,12 @@ import {
   CatalogProductOption,
 } from './OrderEditModal'
 import { Button } from '@/src/components/ui/Button'
+import { CashTenderedPanel } from '@/src/components/shared/CashTenderedPanel'
+import {
+  formatCashMoney,
+  getCashTenderedValues,
+  type CashTenderedValues,
+} from '../cash-tendered'
 import { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
 import { ReceiptPreviewModal } from '../../receipt/ReceiptPreviewModal'
 import type { SerializedOrder } from '../order.types'
@@ -77,6 +83,9 @@ export function OrdersDashboard({
         : 'COMPLETED'
   )
   const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
+  const [cashModalOrder, setCashModalOrder] = useState<SerializedOrder | null>(
+    null
+  )
   const [error, setError] = useState<string | null>(null)
   const [paymentMethods, setPaymentMethods] = useState<
     Record<string, PaymentMethod>
@@ -143,15 +152,36 @@ export function OrdersDashboard({
     })
   }
 
-  const handleConfirm = (order: SerializedOrder) => {
+  const executeConfirm = (
+    order: SerializedOrder,
+    paymentMethod: PaymentMethod,
+    cashTender?: { cashReceived?: number | null; changeGiven?: number | null }
+  ) => {
     setError(null)
     startTransition(async () => {
-      const res = await confirmOrderAction(
-        order.id,
-        getOrderPaymentMethod(order)
-      )
+      const res = await confirmOrderAction(order.id, paymentMethod, cashTender)
       if ('error' in res) setError(res.error)
       else router.refresh()
+    })
+  }
+
+  const handleConfirm = (order: SerializedOrder) => {
+    const method = getOrderPaymentMethod(order)
+    if (method === 'CASH') {
+      setError(null)
+      setCashModalOrder(order)
+      return
+    }
+    executeConfirm(order, method)
+  }
+
+  const handleCashConfirm = (cash: CashTenderedValues) => {
+    if (!cashModalOrder) return
+    const target = cashModalOrder
+    setCashModalOrder(null)
+    executeConfirm(target, 'CASH', {
+      cashReceived: cash.cashReceived,
+      changeGiven: cash.changeGiven,
     })
   }
 
@@ -668,9 +698,98 @@ export function OrdersDashboard({
           onClose={() => setEditingOrder(null)}
         />
       )}
+
+      {cashModalOrder && (
+        <OrdersCashConfirmModal
+          key={cashModalOrder.id}
+          order={cashModalOrder}
+          isBusy={isPending}
+          onCancel={() => {
+            if (isPending) return
+            setCashModalOrder(null)
+          }}
+          onConfirm={handleCashConfirm}
+        />
+      )}
     </div>
+  )
+}
 
-
+function OrdersCashConfirmModal({
+  order,
+  isBusy,
+  onCancel,
+  onConfirm,
+}: {
+  order: SerializedOrder
+  isBusy: boolean
+  onCancel: () => void
+  onConfirm: (cash: CashTenderedValues) => void
+}) {
+  const [cash, setCash] = useState<CashTenderedValues>(() =>
+    getCashTenderedValues(order.totalAmount, 0)
   )
 
+  return (
+    <div className="fixed inset-0 z-[85] flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="orders-cash-confirm-title"
+        className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-gray-200 px-5 py-4">
+          <div>
+            <h2
+              id="orders-cash-confirm-title"
+              className="text-base font-extrabold text-gray-900"
+            >
+              Cobro en efectivo · #{order.folio}
+            </h2>
+            <p className="mt-0.5 text-xs text-gray-500">
+              {order.customerName} · Total ${formatCashMoney(order.totalAmount)}{' '}
+              MXN
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isBusy}
+            aria-label="Cerrar cobro"
+            className="rounded-lg px-2 py-1 text-sm font-bold text-gray-500 hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          <CashTenderedPanel
+            totalAmount={order.totalAmount}
+            onChange={setCash}
+            disabled={isBusy}
+            compact
+          />
+        </div>
+        <div className="flex gap-2 border-t border-gray-100 bg-gray-50 px-5 py-4">
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            disabled={isBusy}
+            onClick={onCancel}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+            isLoading={isBusy}
+            disabled={isBusy || !cash.isValid}
+            onClick={() => onConfirm(cash)}
+          >
+            Confirmar cobro
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
 }

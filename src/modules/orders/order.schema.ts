@@ -81,6 +81,18 @@ export const CreateManualOrderSchema = z.object({
   redeemReward: z.boolean().optional(),
   /** Preparado para el corte de caja; aún no se muestra en la UI. */
   paymentMethod: ManualOrderPaymentMethodSchema.optional(),
+  cashReceived: z
+    .number()
+    .finite('El monto recibido no es válido.')
+    .nonnegative('El monto recibido no puede ser negativo.')
+    .optional()
+    .nullable(),
+  changeGiven: z
+    .number()
+    .finite('El cambio no es válido.')
+    .nonnegative('El cambio no puede ser negativo.')
+    .optional()
+    .nullable(),
 })
 
 export type ManualOrderPaymentMethod = z.infer<
@@ -104,6 +116,8 @@ export interface ManualOrderReceipt {
   confirmedAt: string | null
   createdAt: string
   paymentMethod: ManualOrderPaymentMethod | null
+  cashReceived: number | null
+  changeGiven: number | null
   items: {
     productName: string
     color: string

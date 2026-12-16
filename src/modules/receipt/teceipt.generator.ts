@@ -19,7 +19,10 @@ export interface ReceiptOrderData {
   /** Permite imprimir "COMANDA / Por preparar" en alimentos. */
   status?: 'PENDING' | 'PREPARING' | 'COMPLETED' | 'CANCELLED'
   isWholesale: boolean
+  paymentMethod?: 'CASH' | 'TRANSFER' | 'CARD' | null
   totalAmount: number
+  cashReceived?: number | null
+  changeGiven?: number | null
   couponCode?: string | null
   discountAmount?: number
   fulfillmentType?: 'PICKUP' | 'DELIVERY'
@@ -205,6 +208,25 @@ export async function generateReceiptPngBlob(
         valueColor: '#0369A1',
       })
     }
+  }
+  const formatCash = (value: number) =>
+    value.toLocaleString('es-MX', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  if (order.cashReceived != null) {
+    breakdownRows.push({
+      label: 'Recibido',
+      value: `$${formatCash(order.cashReceived)} MXN`,
+      valueColor: '#111827',
+    })
+  }
+  if (order.changeGiven != null) {
+    breakdownRows.push({
+      label: 'Cambio',
+      value: `$${formatCash(order.changeGiven)} MXN`,
+      valueColor: '#047857',
+    })
   }
   const breakdownBoxHeight =
     breakdownRows.length > 0 ? 20 + breakdownRows.length * 26 : 0

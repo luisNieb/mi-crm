@@ -50,6 +50,7 @@ import {
 } from '@/src/lib/addons'
 import type { Prisma } from '@/src/generated/prisma'
 import type { NormalizedOrderItem } from './order-pricing'
+import { validateCashTender } from './cash-tendered'
 
 function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
@@ -709,6 +710,27 @@ export async function createManualOrderAction(
         })
       }
 
+      let storedCashReceived: number | null = null
+      let storedChangeGiven: number | null = null
+      if (paymentMethod === 'CASH') {
+        const cashResult = validateCashTender(
+          finalTotalAmount,
+          parsed.data.cashReceived
+        )
+        if (!cashResult.success) {
+          throw new Error(cashResult.error)
+        }
+        storedCashReceived = cashResult.cashReceived
+        storedChangeGiven = cashResult.changeGiven
+        await tx.order.update({
+          where: { id: created.id },
+          data: {
+            cashReceived: storedCashReceived,
+            changeGiven: storedChangeGiven,
+          },
+        })
+      }
+
       if (customer && initialStatus === 'COMPLETED') {
         await awardLoyaltyInTx(tx, {
           storeId: store.id,
@@ -746,6 +768,8 @@ export async function createManualOrderAction(
         finalTotalAmount,
         rewardDiscount,
         finalNotes,
+        storedCashReceived,
+        storedChangeGiven,
       }
     })
 
@@ -784,6 +808,8 @@ export async function createManualOrderAction(
           initialStatus === 'COMPLETED' ? result.now.toISOString() : null,
         createdAt: result.created.createdAt.toISOString(),
         paymentMethod,
+        cashReceived: result.storedCashReceived,
+        changeGiven: result.storedChangeGiven,
         items: result.pricing.items.map((item) => ({
           productName: item.productName,
           color: item.color,
@@ -887,8 +913,18 @@ export async function updateOrderDetailsAction(input: UpdateOrderDetailsInput) {
   }
 }
 
+type CashTenderPayload = {
+  cashReceived?: number | null
+  changeGiven?: number | null
+}
+
 type FinalizeOrderResult =
-  | { success: true; completedAt: string }
+  | {
+      success: true
+      completedAt: string
+      cashReceived: number | null
+      changeGiven: number | null
+    }
   | { error: string }
 
 /**
@@ -900,12 +936,13 @@ type FinalizeOrderResult =
 async function finalizeOrder(
   orderId: string,
   allowedStatuses: Array<'PENDING' | 'PREPARING'>,
-  paymentMethod: ManualOrderPaymentMethod
+  paymentMethod: ManualOrderPaymentMethod,
+  cashTender?: CashTenderPayload
 ): Promise<FinalizeOrderResult> {
   try {
     const store = await getAuthorizedStore()
 
-    const completedAt = await prisma.$transaction(async (tx) => {
+    const finalized = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: { id: orderId, storeId: store.id },
         include: { items: true },
@@ -917,7 +954,11 @@ async function finalizeOrder(
 
       if (order.status === 'COMPLETED') {
         // Idempotente: un doble toque no vuelve a sumar ingresos ni stock.
-        return order.confirmedAt ?? new Date()
+        return {
+          completedAt: order.confirmedAt ?? new Date(),
+          cashReceived: order.cashReceived != null ? Number(order.cashReceived) : null,
+          changeGiven: order.changeGiven != null ? Number(order.changeGiven) : null,
+        }
       }
 
       if (order.status === 'CANCELLED') {
@@ -947,12 +988,28 @@ async function finalizeOrder(
         throw new Error(OPEN_SHIFT_REQUIRED_ERROR)
       }
 
+      let storedCashReceived: number | null = null
+      let storedChangeGiven: number | null = null
+      if (paymentMethod === 'CASH') {
+        const cashResult = validateCashTender(
+          Number(order.totalAmount),
+          cashTender?.cashReceived
+        )
+        if (!cashResult.success) {
+          throw new Error(cashResult.error)
+        }
+        storedCashReceived = cashResult.cashReceived
+        storedChangeGiven = cashResult.changeGiven
+      }
+
       await tx.order.update({
         where: { id: order.id },
         data: {
           status: 'COMPLETED',
           confirmedAt: now,
           paymentMethod,
+          cashReceived: storedCashReceived,
+          changeGiven: storedChangeGiven,
           cashShiftId: openCashShift?.id ?? null,
         },
       })
@@ -983,7 +1040,11 @@ async function finalizeOrder(
         )
       }
 
-      return now
+      return {
+        completedAt: now,
+        cashReceived: storedCashReceived,
+        changeGiven: storedChangeGiven,
+      }
     })
 
     revalidatePath('/pedidos')
@@ -992,7 +1053,12 @@ async function finalizeOrder(
     revalidatePath('/caja')
     revalidatePath('/inventario')
     revalidatePath(`/${store.slug}`)
-    return { success: true, completedAt: completedAt.toISOString() }
+    return {
+      success: true,
+      completedAt: finalized.completedAt.toISOString(),
+      cashReceived: finalized.cashReceived,
+      changeGiven: finalized.changeGiven,
+    }
   } catch (err) {
     return {
       error:
@@ -1007,13 +1073,19 @@ async function finalizeOrder(
  */
 export async function confirmOrderAction(
   orderId: string,
-  paymentMethod: ManualOrderPaymentMethod = 'CASH'
+  paymentMethod: ManualOrderPaymentMethod = 'CASH',
+  cashTender?: CashTenderPayload
 ) {
   const parsedMethod = ManualOrderPaymentMethodSchema.safeParse(paymentMethod)
   if (!parsedMethod.success) {
     return { error: 'Método de pago inválido.' }
   }
-  return finalizeOrder(orderId, ['PENDING', 'PREPARING'], parsedMethod.data)
+  return finalizeOrder(
+    orderId,
+    ['PENDING', 'PREPARING'],
+    parsedMethod.data,
+    cashTender
+  )
 }
 
 /**
@@ -1022,13 +1094,19 @@ export async function confirmOrderAction(
  */
 export async function completeOrderAction(
   orderId: string,
-  paymentMethod: ManualOrderPaymentMethod = 'CASH'
+  paymentMethod: ManualOrderPaymentMethod = 'CASH',
+  cashTender?: CashTenderPayload
 ) {
   const parsedMethod = ManualOrderPaymentMethodSchema.safeParse(paymentMethod)
   if (!parsedMethod.success) {
     return { error: 'Método de pago inválido.' }
   }
-  return finalizeOrder(orderId, ['PREPARING', 'PENDING'], parsedMethod.data)
+  return finalizeOrder(
+    orderId,
+    ['PREPARING', 'PENDING'],
+    parsedMethod.data,
+    cashTender
+  )
 }
 
 /**

@@ -5,7 +5,13 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
 import { Button } from '@/src/components/ui/Button'
+import { CashTenderedPanel } from '@/src/components/shared/CashTenderedPanel'
 import { useOrdersSync } from '@/src/hooks/useOrdersSync'
+import {
+  formatCashMoney,
+  getCashTenderedValues,
+  type CashTenderedValues,
+} from '../cash-tendered'
 import { OrderSoundToggle } from '../OrderSoundToggle'
 import { notifyOrdersChanged } from '../useOrderNotifications'
 import {
@@ -341,6 +347,12 @@ function OrderCard({
             {getOrderStatusLabel(order.status, { food: isFood })} ·{' '}
             {getPaymentMethodIcon(order.paymentMethod)}{' '}
             {getPaymentMethodLabel(order.paymentMethod)}
+            {order.paymentMethod === 'CASH' && order.cashReceived != null && (
+              <span className="mt-0.5 block text-[10px] text-gray-400">
+                Recibido: ${formatCashMoney(order.cashReceived)} · Cambio: $
+                {formatCashMoney(order.changeGiven ?? 0)}
+              </span>
+            )}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -395,6 +407,11 @@ export function PedidosOperaciones({
   const [clockNow, setClockNow] = useState<number | null>(null)
   const [receiptOrder, setReceiptOrder] = useState<SerializedOrder | null>(null)
   const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
+  const [cashModal, setCashModal] = useState<{
+    order: SerializedOrder
+    action: 'confirm' | 'complete'
+    paymentMethod: PaymentMethod
+  } | null>(null)
   const [paymentMethods, setPaymentMethods] = useState<
     Record<string, PaymentMethod>
   >({})
@@ -566,7 +583,12 @@ export function PedidosOperaciones({
 
   const runOrderAction = (
     order: SerializedOrder,
-    action: () => Promise<{ error?: string; success?: boolean }>,
+    action: () => Promise<{
+      error?: string
+      success?: boolean
+      cashReceived?: number | null
+      changeGiven?: number | null
+    }>,
     messages: { success: string; error: string },
     options?: { optimisticKey?: string; clearOptimisticOnSuccess?: boolean }
   ) => {
@@ -589,7 +611,11 @@ export function PedidosOperaciones({
         return
       }
 
-      setNotice(messages.success)
+      const changeSuffix =
+        result.changeGiven != null
+          ? ` · Cambio: $${formatCashMoney(result.changeGiven)}`
+          : ''
+      setNotice(`${messages.success}${changeSuffix}`)
       notifyOrdersChanged()
 
       // Al cerrar una comanda conservamos la entrada optimista hasta que llegue
@@ -607,7 +633,11 @@ export function PedidosOperaciones({
     })
   }
 
-  const handleComplete = (order: SerializedOrder) => {
+  const executeComplete = (
+    order: SerializedOrder,
+    paymentMethod: PaymentMethod,
+    cashTender?: { cashReceived?: number | null; changeGiven?: number | null }
+  ) => {
     // Actualización optimista inmediata: la tarjeta sale de "Por preparar".
     setOptimisticCompleted((previous) => ({
       ...previous,
@@ -619,7 +649,7 @@ export function PedidosOperaciones({
 
     runOrderAction(
       order,
-      () => completeOrderAction(order.id, getOrderPaymentMethod(order)),
+      () => completeOrderAction(order.id, paymentMethod, cashTender),
       {
         success: `Pedido #${order.folio} marcado como venta realizada.`,
         error: 'No se pudo marcar el pedido como terminado.',
@@ -628,15 +658,52 @@ export function PedidosOperaciones({
     )
   }
 
-  const handleConfirm = (order: SerializedOrder) => {
+  const handleComplete = (order: SerializedOrder) => {
+    const method = getOrderPaymentMethod(order)
+    if (method === 'CASH') {
+      setCashModal({ order, action: 'complete', paymentMethod: method })
+      return
+    }
+    executeComplete(order, method)
+  }
+
+  const executeConfirm = (
+    order: SerializedOrder,
+    paymentMethod: PaymentMethod,
+    cashTender?: { cashReceived?: number | null; changeGiven?: number | null }
+  ) => {
     runOrderAction(
       order,
-      () => confirmOrderAction(order.id, getOrderPaymentMethod(order)),
+      () => confirmOrderAction(order.id, paymentMethod, cashTender),
       {
         success: `Pedido #${order.folio} confirmado como venta realizada.`,
         error: 'No se pudo confirmar la venta.',
       }
     )
+  }
+
+  const handleConfirm = (order: SerializedOrder) => {
+    const method = getOrderPaymentMethod(order)
+    if (method === 'CASH') {
+      setCashModal({ order, action: 'confirm', paymentMethod: method })
+      return
+    }
+    executeConfirm(order, method)
+  }
+
+  const handleCashConfirm = (cash: CashTenderedValues) => {
+    if (!cashModal) return
+    const target = cashModal
+    setCashModal(null)
+    const tender = {
+      cashReceived: cash.cashReceived,
+      changeGiven: cash.changeGiven,
+    }
+    if (target.action === 'complete') {
+      executeComplete(target.order, target.paymentMethod, tender)
+    } else {
+      executeConfirm(target.order, target.paymentMethod, tender)
+    }
   }
 
   const handleCancel = (order: SerializedOrder) => {
@@ -984,6 +1051,100 @@ export function PedidosOperaciones({
           onClose={() => setEditingOrder(null)}
         />
       )}
+
+      {cashModal && (
+        <CashPaymentConfirmModal
+          key={`${cashModal.order.id}-${cashModal.action}`}
+          order={cashModal.order}
+          isBusy={busyOrderId === cashModal.order.id || isPending}
+          onCancel={() => {
+            if (busyOrderId) return
+            setCashModal(null)
+          }}
+          onConfirm={handleCashConfirm}
+        />
+      )}
+    </div>
+  )
+}
+
+function CashPaymentConfirmModal({
+  order,
+  isBusy,
+  onCancel,
+  onConfirm,
+}: {
+  order: SerializedOrder
+  isBusy: boolean
+  onCancel: () => void
+  onConfirm: (cash: CashTenderedValues) => void
+}) {
+  const [cash, setCash] = useState<CashTenderedValues>(() =>
+    getCashTenderedValues(order.totalAmount, 0)
+  )
+
+  return (
+    <div className="fixed inset-0 z-[85] flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cash-confirm-title"
+        className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-gray-200 px-5 py-4">
+          <div>
+            <h2
+              id="cash-confirm-title"
+              className="text-base font-extrabold text-gray-900"
+            >
+              Cobro en efectivo · #{order.folio}
+            </h2>
+            <p className="mt-0.5 text-xs text-gray-500">
+              {order.customerName} · Total ${formatCashMoney(order.totalAmount)}{' '}
+              MXN
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isBusy}
+            aria-label="Cerrar cobro"
+            className="rounded-lg px-2 py-1 text-sm font-bold text-gray-500 hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          <CashTenderedPanel
+            totalAmount={order.totalAmount}
+            onChange={setCash}
+            disabled={isBusy}
+            compact
+          />
+        </div>
+
+        <div className="flex gap-2 border-t border-gray-100 bg-gray-50 px-5 py-4">
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            disabled={isBusy}
+            onClick={onCancel}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+            isLoading={isBusy}
+            disabled={isBusy || !cash.isValid}
+            onClick={() => onConfirm(cash)}
+          >
+            Confirmar cobro
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }

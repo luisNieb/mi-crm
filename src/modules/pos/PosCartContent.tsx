@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/src/components/ui/Button'
+import { formatCashMoney } from '@/src/modules/orders/cash-tendered'
 import type { OrderPricingResult } from '@/src/modules/orders/order-pricing'
 import type { ManualOrderReceipt } from '@/src/modules/orders/order.schema'
 import type { PaymentMethod } from '@/src/modules/orders/payment-method'
@@ -157,6 +158,27 @@ export function PosCartContent({
                   Ya aparece en Pedidos. Márcala como terminada al entregarla.
                 </p>
               )}
+              {successOrder.paymentMethod === 'CASH' &&
+                successOrder.cashReceived != null && (
+                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-left">
+                    <div>
+                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                        Recibido
+                      </span>
+                      <span className="text-sm font-extrabold text-gray-900">
+                        ${formatCashMoney(successOrder.cashReceived)} MXN
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                        Cambio
+                      </span>
+                      <span className="text-sm font-extrabold text-emerald-700">
+                        ${formatCashMoney(successOrder.changeGiven ?? 0)} MXN
+                      </span>
+                    </div>
+                  </div>
+                )}
             </div>
 
             <Button
@@ -393,7 +415,7 @@ export function PosCartContent({
             style={{ backgroundColor: primaryColor }}
             onClick={onRegister}
           >
-            {isSubmitting ? 'Registrando...' : 'Registrar venta'}
+            {isSubmitting ? 'Cobrando...' : 'Cobrar'}
           </Button>
         </div>
       </div>
