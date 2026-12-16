@@ -29,6 +29,31 @@ function isTransformationOrVersionSegment(segment: string): boolean {
 }
 
 /**
+ * Devuelve una URL limpia y optimizada de Cloudinary SIN transformaciones de
+ * IA (como `e_background_removal`), útil para Gemini o como fallback cuando la
+ * cuota de remoción de fondo está agotada o bloqueada.
+ *
+ * Si la URL no es de Cloudinary o no se puede interpretar, la devuelve tal cual.
+ */
+export function buildCleanCloudinaryImageUrl(
+  imageUrl: string | null | undefined,
+  width = 1200
+): string {
+  if (!imageUrl) return ''
+  const publicId = extractCloudinaryPublicId(imageUrl)
+  if (!publicId) return imageUrl
+
+  try {
+    const parsed = new URL(imageUrl)
+    const cloudName = parsed.pathname.split('/').filter(Boolean)[0]
+    if (!cloudName || parsed.hostname !== 'res.cloudinary.com') return imageUrl
+    return `https://res.cloudinary.com/${cloudName}/image/upload/f_auto,q_auto,w_${width}/${publicId}`
+  } catch {
+    return imageUrl
+  }
+}
+
+/**
  * Extrae el `public_id` de una URL estándar de Cloudinary.
  *
  * Ejemplos soportados:

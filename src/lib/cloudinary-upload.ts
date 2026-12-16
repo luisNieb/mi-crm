@@ -127,6 +127,60 @@ export function buildSecondaryProductImageUrl(
   return `${baseUrl}/f_auto,q_auto,w_900/${publicId}`
 }
 
+const BACKGROUND_REMOVAL_PROBE_TIMEOUT_MS = 5000
+
+/**
+ * Sondea la transformación de remoción de fondo antes de usarla.
+ *
+ * Cloudinary responde con 402/423/429 (o puede colgarse) cuando la cuota de
+ * add-ons de IA se agota o queda bloqueada. En cualquier error o timeout
+ * devolvemos `false` para que el llamador use la imagen original optimizada.
+ */
+async function isBackgroundRemovalAvailable(url: string): Promise<boolean> {
+  const controller = new AbortController()
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    BACKGROUND_REMOVAL_PROBE_TIMEOUT_MS
+  )
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+
+    // No necesitamos descargar el cuerpo completo para conocer el estado.
+    try {
+      await response.body?.cancel()
+    } catch {
+      // El cancel es best-effort.
+    }
+
+    if (response.ok) return true
+
+    console.warn('[CLOUDINARY_BG_REMOVAL_FALLBACK]', {
+      status: response.status,
+      cloudinaryError: response.headers.get('x-cld-error'),
+      url,
+    })
+    return false
+  } catch (error) {
+    console.warn('[CLOUDINARY_BG_REMOVAL_FALLBACK]', {
+      reason:
+        error instanceof Error
+          ? error.name === 'AbortError'
+            ? 'timeout'
+            : error.message
+          : 'unknown',
+      url,
+    })
+    return false
+  } finally {
+    clearTimeout(timeoutId)
+  }
+}
+
 /**
  * Flujo completo cliente: Comprime -> Pide firma -> Sube a Cloudinary -> Devuelve URLs
  */
@@ -151,9 +205,20 @@ export async function uploadProductPhoto(
     uploaded.public_id
   )
 
+  // 3. Si se pidió quitar fondo, verificamos la transformación con un fallback
+  //    seguro: si la cuota de IA falla, usamos la foto original optimizada.
+  let safeProcessedImage = originalImage
+  if (options.removeBackground) {
+    const backgroundRemovalAvailable =
+      await isBackgroundRemovalAvailable(processedImage)
+    safeProcessedImage = backgroundRemovalAvailable
+      ? processedImage
+      : originalImage
+  }
+
   return {
     originalImage,
-    processedImage: options.removeBackground ? processedImage : originalImage,
+    processedImage: safeProcessedImage,
     publicId: uploaded.public_id,
   }
 }

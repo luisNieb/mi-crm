@@ -183,6 +183,7 @@ export function useProductCreation(
 
       const formData = new FormData()
       formData.append('imageUrl', images.processedImage)
+      formData.append('originalImage', images.originalImage)
       if (textNote.trim()) {
         formData.append('notes', textNote.trim())
       }

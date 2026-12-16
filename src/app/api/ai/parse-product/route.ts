@@ -10,6 +10,7 @@ import { ensureHex } from '@/src/lib/color-hex'
 import { ParsedProduct } from '@/src/types/catalog'
 import { getBusinessPreset } from '@/src/config/business-presets'
 import { formatAiErrorMessage, withGeminiRetry } from '@/src/lib/ai-errors'
+import { buildCleanCloudinaryImageUrl } from '@/src/lib/cloudinary'
 
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
@@ -23,20 +24,38 @@ export async function POST(request: Request) {
 
     const formData = await request.formData()
     const imageUrl = formData.get('imageUrl') as string | null
+    const originalImage = formData.get('originalImage') as string | null
     const notes = (formData.get('notes') as string | null) || ''
     const audioFile = formData.get('audio') as File | null
 
-    if (!imageUrl) {
+    if (!imageUrl && !originalImage) {
       return NextResponse.json(
         { error: 'Falta la URL de la imagen procesada' },
         { status: 400 }
       )
     }
 
-    // 1. Descargar la imagen de Cloudinary como buffer para enviarla inline a Gemini
-    const imgResponse = await fetch(imageUrl)
+    // 1. Descargar la imagen limpia de Cloudinary (sin e_background_removal)
+    //    para que Gemini funcione aunque la cuota de remoción de fondo falle.
+    const sourceImageUrl = originalImage || imageUrl || ''
+    const cleanImageUrl =
+      buildCleanCloudinaryImageUrl(sourceImageUrl, 1200) || sourceImageUrl
+
+    const imgResponse = await fetch(cleanImageUrl)
     if (!imgResponse.ok) {
-      throw new Error('No se pudo descargar la imagen desde Cloudinary')
+      const cloudinaryError = imgResponse.headers.get('x-cld-error')
+      console.error('[AI_PARSE_PRODUCT_IMAGE_FETCH_ERROR]', {
+        imageUrl: cleanImageUrl,
+        sourceImageUrl,
+        status: imgResponse.status,
+        statusText: imgResponse.statusText,
+        cloudinaryError,
+      })
+      throw new Error(
+        `No se pudo descargar la imagen desde Cloudinary (status ${imgResponse.status}${
+          cloudinaryError ? `: ${cloudinaryError}` : ''
+        })`
+      )
     }
     const imgBuffer = Buffer.from(await imgResponse.arrayBuffer())
     const imgMimeType = imgResponse.headers.get('content-type') || 'image/jpeg'
