@@ -16,10 +16,10 @@ import {
 interface UpdateProductImageModalProps {
   productId: string
   productName: string
-  currentImageUrl: string
+  currentImageUrl: string | null
   currentSecondaryImageUrl?: string | null
   onClose: () => void
-  onSaved: (imageUrl: string, secondaryImageUrl: string | null) => void
+  onSaved: (imageUrl: string | null, secondaryImageUrl: string | null) => void
 }
 
 type SaveStatus = 'idle' | 'uploading' | 'saving' | 'success'
@@ -270,12 +270,21 @@ export function UpdateProductImageModal({
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
                   Foto principal actual
                 </p>
-                <div className="overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
-                  <img
-                    src={currentImageUrl}
-                    alt={`Foto actual de ${productName}`}
-                    className="h-40 w-full object-contain"
-                  />
+                <div className="flex h-40 items-center justify-center overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
+                  {currentImageUrl ? (
+                    <img
+                      src={currentImageUrl}
+                      alt={`Foto actual de ${productName}`}
+                      className="h-40 w-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center gap-1 text-gray-400">
+                      <ImagePlus className="h-6 w-6" aria-hidden />
+                      <span className="text-[11px] font-semibold">
+                        Este producto aún no tiene foto
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

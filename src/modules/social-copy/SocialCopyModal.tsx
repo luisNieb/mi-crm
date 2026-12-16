@@ -13,7 +13,7 @@ interface GeneratedCopy {
 interface SocialCopyModalProps {
   productId: string
   productName: string
-  productImage: string
+  productImage: string | null
   onClose: () => void
 }
 
@@ -91,11 +91,20 @@ export function SocialCopyModal({
         {/* Cabecera */}
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src={productImage}
-              alt={productName}
-              className="h-10 w-10 shrink-0 rounded-xl border border-gray-200 object-cover bg-gray-100"
-            />
+            {productImage ? (
+              <img
+                src={productImage}
+                alt={productName}
+                className="h-10 w-10 shrink-0 rounded-xl border border-gray-200 object-cover bg-gray-100"
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-gray-100 text-sm font-extrabold text-gray-500"
+              >
+                {productName.trim().charAt(0).toUpperCase() || '?'}
+              </span>
+            )}
             <div className="min-w-0">
               <h3 className="truncate text-sm font-extrabold text-gray-900">
                 ✨ Copy IA para Redes

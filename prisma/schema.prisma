@@ -203,6 +203,7 @@ model Store {
   ownerId            String             @unique
   owner              User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   products           Product[]
+  categories         Category[]
 
 
   orders              Order[]
@@ -410,8 +411,10 @@ model Product {
   retailPrice    Decimal  @db.Decimal(10, 2)
   wholesalePrice Decimal  @db.Decimal(10, 2)
 
-  originalImage  String
-  processedImage String
+  // Las fotos son opcionales: los platillos importados desde un menú pueden
+  // publicarse sin imagen individual y agregarla después.
+  originalImage  String?
+  processedImage String?
   // Segunda ángulo o foto de detalle opcional para la ficha pública.
   secondaryImageUrl String?
 
@@ -429,6 +432,22 @@ model Product {
   updatedAt      DateTime @updatedAt
 
   @@index([storeId, isActive])
+}
+
+model Category {
+  id             String   @id @default(cuid())
+  storeId        String
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  name           String
+  normalizedName String
+  sortOrder      Int      @default(0)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([storeId, normalizedName])
+  @@index([storeId, sortOrder])
 }
 
 model StoreTable {

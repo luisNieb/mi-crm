@@ -2,7 +2,7 @@
 
 import { InventoryProduct } from '@/src/hooks/useInventoryManager'
 import { useState } from 'react'
-import { Camera } from 'lucide-react'
+import { Camera, ImagePlus } from 'lucide-react'
 import { Switch } from '../ui/Switch'
 import { Button } from '../ui/Button'
 import { getTotalProductStock } from '@/src/modules/inventory/stock.service'
@@ -130,26 +130,41 @@ export function InventoryProductCard({
             type="button"
             onClick={() => onOpenImageModal(product)}
             disabled={isBusy}
-            aria-label="Cambiar foto del producto"
-            title="Cambiar foto"
+            aria-label={
+              product.processedImage
+                ? 'Cambiar foto del producto'
+                : 'Agregar foto del producto'
+            }
+            title={product.processedImage ? 'Cambiar foto' : 'Agregar foto'}
             className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-gray-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 disabled:cursor-not-allowed"
           >
-            <img
-              src={product.processedImage}
-              alt={product.name}
-              className="h-full w-full object-cover"
-            />
+            {product.processedImage ? (
+              <img
+                src={product.processedImage}
+                alt={product.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="flex h-full w-full flex-col items-center justify-center gap-0.5 bg-gradient-to-br from-stone-50 to-stone-100 text-stone-400">
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                <span className="text-[9px] font-semibold">Sin foto</span>
+              </span>
+            )}
             <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/25" />
             <span className="absolute bottom-0.5 right-0.5 rounded-full bg-black/65 p-1 text-white">
               <Camera className="h-3 w-3" aria-hidden="true" />
             </span>
           </button>
-        ) : (
+        ) : product.processedImage ? (
           <img
             src={product.processedImage}
             alt={product.name}
             className="h-16 w-16 shrink-0 rounded-xl border border-gray-100 object-cover bg-gray-100"
           />
+        ) : (
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-gray-100 bg-gray-100 text-stone-400">
+            <ImagePlus className="h-5 w-5" aria-hidden="true" />
+          </span>
         )}
 
         <div className="min-w-0 flex-1">

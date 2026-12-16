@@ -21,7 +21,7 @@ export interface InventoryProduct {
   category: string | null
   retailPrice: number
   wholesalePrice: number
-  processedImage: string
+  processedImage: string | null
   secondaryImageUrl?: string | null
   isActive: boolean
   trackStock: boolean
@@ -292,7 +292,7 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
   // 4. Actualización instantánea de las fotos tras guardarlas en el modal
   const handleImageUpdated = (
     productId: string,
-    imageUrl: string,
+    imageUrl: string | null,
     secondaryImageUrl?: string | null
   ) => {
     setError(null)

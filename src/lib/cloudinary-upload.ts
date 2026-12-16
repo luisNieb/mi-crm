@@ -1,3 +1,8 @@
+import {
+  compressImageBlob,
+  type ImageCompressionOptions,
+} from '@/src/lib/image-compression'
+
 export interface UploadedProductImages {
   originalImage: string
   processedImage: string
@@ -14,16 +19,9 @@ export interface UploadedCatalogCover {
   publicId: string
 }
 
-interface CompressionOptions {
-  maxWidth?: number
-  maxHeight?: number
-  quality?: number
-  mimeType?: string
-}
-
 // Fotos del catálogo: WebP ligero (~80-120 KB) para cuidar almacenamiento y
 // ancho de banda de Cloudinary sin perder nitidez en tarjetas y detalle.
-const PRODUCT_IMAGE_COMPRESSION: CompressionOptions = {
+const PRODUCT_IMAGE_COMPRESSION: ImageCompressionOptions = {
   maxWidth: 900,
   maxHeight: 900,
   quality: 0.78,
@@ -48,79 +46,6 @@ function getBlobExtension(blob: Blob): string {
   if (blob.type === 'image/webp') return 'webp'
   if (blob.type === 'image/png') return 'png'
   return 'jpg'
-}
-
-/**
- * Comprime una imagen en el dispositivo antes de subirla.
- * Permite reutilizar el pipeline para productos (JPEG) y portadas (WebP).
- */
-async function compressImageForUpload(
-  file: File,
-  {
-    maxWidth = 1400,
-    maxHeight = 1400,
-    quality = 0.8,
-    mimeType = 'image/jpeg',
-  }: CompressionOptions = {}
-): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const objectUrl = URL.createObjectURL(file)
-
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl)
-
-      let { width, height } = img
-      if (width > maxWidth || height > maxHeight) {
-        const scale = Math.min(maxWidth / width, maxHeight / height)
-        width = Math.round(width * scale)
-        height = Math.round(height * scale)
-      }
-
-      const canvas = document.createElement('canvas')
-      canvas.width = width
-      canvas.height = height
-
-      const ctx = canvas.getContext('2d')
-      if (!ctx) {
-        reject(new Error('No se pudo inicializar el lienzo de compresión'))
-        return
-      }
-
-      ctx.drawImage(img, 0, 0, width, height)
-
-      const resolveBlob = (blob: Blob | null) => {
-        if (blob) {
-          resolve(blob)
-          return
-        }
-
-        // Algunos navegadores no soportan exportar WebP desde canvas.
-        if (mimeType !== 'image/jpeg') {
-          canvas.toBlob(
-            (jpegBlob) => {
-              if (jpegBlob) resolve(jpegBlob)
-              else reject(new Error('Error al comprimir la imagen'))
-            },
-            'image/jpeg',
-            quality
-          )
-          return
-        }
-
-        reject(new Error('Error al comprimir la imagen'))
-      }
-
-      canvas.toBlob(resolveBlob, mimeType, quality)
-    }
-
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl)
-      reject(new Error('Archivo de imagen inválido'))
-    }
-
-    img.src = objectUrl
-  })
 }
 
 async function requestCloudinarySignature(
@@ -210,7 +135,7 @@ export async function uploadProductPhoto(
   options: { removeBackground?: boolean } = { removeBackground: true }
 ): Promise<UploadedProductImages> {
   // 1. Comprimir en el dispositivo del usuario
-  const compressedBlob = await compressImageForUpload(
+  const compressedBlob = await compressImageBlob(
     file,
     PRODUCT_IMAGE_COMPRESSION
   )
@@ -240,7 +165,7 @@ export async function uploadProductPhoto(
 export async function uploadProductSecondaryPhoto(
   file: File
 ): Promise<UploadedSecondaryProductImage> {
-  const compressedBlob = await compressImageForUpload(
+  const compressedBlob = await compressImageBlob(
     file,
     PRODUCT_IMAGE_COMPRESSION
   )
@@ -266,7 +191,7 @@ export async function uploadProductSecondaryPhoto(
 export async function uploadCatalogCover(
   file: File
 ): Promise<UploadedCatalogCover> {
-  const compressedBlob = await compressImageForUpload(file, {
+  const compressedBlob = await compressImageBlob(file, {
     maxWidth: 1400,
     maxHeight: 1400,
     quality: 0.8,

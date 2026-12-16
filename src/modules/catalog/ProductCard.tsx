@@ -50,9 +50,23 @@ function ProductImage({
   product: PublicProduct
   className: string
 }) {
+  const imageUrl = product.processedImage || product.originalImage
+
+  if (!imageUrl) {
+    const monogram = product.name.trim().charAt(0).toUpperCase() || '?'
+    return (
+      <div
+        aria-hidden="true"
+        className={`flex items-center justify-center bg-gradient-to-br from-stone-100 via-stone-50 to-stone-200 text-3xl font-black text-stone-400 ${className}`}
+      >
+        {monogram}
+      </div>
+    )
+  }
+
   return (
     <img
-      src={product.processedImage || product.originalImage}
+      src={imageUrl}
       alt={product.name}
       loading="lazy"
       className={className}

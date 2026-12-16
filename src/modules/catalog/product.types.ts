@@ -7,8 +7,8 @@ export interface PublicProduct {
   category: string | null
   retailPrice: number
   wholesalePrice: number
-  processedImage: string
-  originalImage?: string
+  processedImage: string | null
+  originalImage?: string | null
   secondaryImageUrl?: string | null
   trackStock: boolean
   variants: ColorVariant[]

@@ -876,13 +876,19 @@ export function TablesBoardClient({
                             }`}
                           >
                             <div className="relative aspect-square w-full overflow-hidden bg-gray-100">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={product.processedImage}
-                                alt={product.name}
-                                loading="lazy"
-                                className="h-full w-full object-cover"
-                              />
+                              {product.processedImage ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img
+                                  src={product.processedImage}
+                                  alt={product.name}
+                                  loading="lazy"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-stone-50 to-stone-200 text-xl font-black text-stone-400">
+                                  {product.name.trim().charAt(0).toUpperCase() || '?'}
+                                </div>
+                              )}
                               {isSoldOut && (
                                 <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[9px] font-bold text-white">
                                   Agotado

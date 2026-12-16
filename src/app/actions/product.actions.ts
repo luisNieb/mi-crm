@@ -165,7 +165,7 @@ const UpdateProductImageSchema = z.object({
 })
 
 export type UpdateProductImageActionResult = ActionResult<{
-  imageUrl: string
+  imageUrl: string | null
   secondaryImageUrl: string | null
 }>
 

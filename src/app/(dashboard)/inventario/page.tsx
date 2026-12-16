@@ -6,6 +6,7 @@ import { prisma } from '@/src/lib/prisma'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { canManageCatalog } from '@/src/modules/auth/store-permissions'
 import { InventoryClientView } from '@/src/components/shared/InventoryClientView'
+import { MenuBulkImportButton } from '@/src/modules/products/components/MenuBulkImportButton'
 
 // Depende de la sesión y de los productos de la tienda: render por request
 
@@ -80,13 +81,16 @@ export default async function InventarioPage() {
           </p>
         </div>
         {canUpload && (
-          <Link
-            href="/nuevo"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 sm:px-4 sm:text-sm"
-          >
-            <Plus className="h-4 w-4" aria-hidden />
-            Subir producto con IA
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <MenuBulkImportButton />
+            <Link
+              href="/nuevo"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 sm:px-4 sm:text-sm"
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              Subir producto con IA
+            </Link>
+          </div>
         )}
       </div>
 

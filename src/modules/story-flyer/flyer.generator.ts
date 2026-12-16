@@ -15,13 +15,15 @@ export interface FlyerProductItem {
   name: string
   retailPrice: number
   wholesalePrice: number
-  processedImage: string
+  processedImage: string | null
 }
 
 /**
  * Carga una imagen externa (Cloudinary) habilitando CORS para poder exportar el canvas a PNG.
  */
-function loadImageCors(url: string): Promise<HTMLImageElement | null> {
+function loadImageCors(url: string | null): Promise<HTMLImageElement | null> {
+  if (!url) return Promise.resolve(null)
+
   return new Promise((resolve) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'

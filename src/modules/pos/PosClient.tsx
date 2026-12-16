@@ -27,7 +27,7 @@ export interface PosProduct {
   category: string | null
   retailPrice: number
   wholesalePrice: number
-  processedImage: string
+  processedImage: string | null
   trackStock: boolean
   variants: ColorVariant[]
 }
@@ -695,12 +695,18 @@ export function PosClient({
                     }`}
                   >
                     <div className="relative aspect-square w-full overflow-hidden bg-gray-100">
-                      <img
-                        src={product.processedImage}
-                        alt={product.name}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
+                      {product.processedImage ? (
+                        <img
+                          src={product.processedImage}
+                          alt={product.name}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-stone-50 to-stone-200 text-2xl font-black text-stone-400">
+                          {product.name.trim().charAt(0).toUpperCase() || '?'}
+                        </div>
+                      )}
                       {product.category && (
                         <span className="absolute left-2 top-2 max-w-[calc(100%_-_1rem)] truncate rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-gray-800">
                           {product.category}

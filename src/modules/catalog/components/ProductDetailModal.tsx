@@ -139,6 +139,7 @@ export function ProductDetailModal({
   for (const url of [mainImageUrl, product.secondaryImageUrl]) {
     if (url && !images.includes(url)) images.push(url)
   }
+  const monogram = product.name.trim().charAt(0).toUpperCase() || '?'
   const hasMultipleImages = images.length > 1
   const safeImageIndex = Math.min(
     activeImageIndex,
@@ -322,25 +323,47 @@ export function ProductDetailModal({
             touchStartXRef.current = null
           }}
         >
-          <div
-            className="flex h-full w-full transition-transform duration-300 ease-out"
-            style={{ transform: `translateX(-${safeImageIndex * 100}%)` }}
-          >
-            {images.map((imageUrl, index) => (
-              <div key={imageUrl} className="h-full w-full shrink-0">
-                <img
-                  src={imageUrl}
-                  alt={
-                    index === 0
-                      ? product.name
-                      : `${product.name} — detalle ${index}`
-                  }
-                  className="h-full w-full select-none object-cover object-top"
-                  draggable={false}
-                />
-              </div>
-            ))}
-          </div>
+          {images.length === 0 ? (
+            <div
+              aria-label={`${product.name} sin foto`}
+              className={`flex h-full w-full flex-col items-center justify-center gap-2.5 px-6 text-center ${
+                theme.isDark ? 'text-slate-500' : 'text-stone-400'
+              }`}
+            >
+              <span
+                className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl font-black ${
+                  theme.isDark
+                    ? 'bg-slate-800 text-slate-300'
+                    : 'bg-white text-stone-500 shadow-sm'
+                }`}
+              >
+                {monogram}
+              </span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.18em]">
+                Sin foto por ahora
+              </span>
+            </div>
+          ) : (
+            <div
+              className="flex h-full w-full transition-transform duration-300 ease-out"
+              style={{ transform: `translateX(-${safeImageIndex * 100}%)` }}
+            >
+              {images.map((imageUrl, index) => (
+                <div key={imageUrl} className="h-full w-full shrink-0">
+                  <img
+                    src={imageUrl}
+                    alt={
+                      index === 0
+                        ? product.name
+                        : `${product.name} — detalle ${index}`
+                    }
+                    className="h-full w-full select-none object-cover object-top"
+                    draggable={false}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
 
           {product.category && (
             <span
