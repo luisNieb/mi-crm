@@ -124,7 +124,11 @@ export async function bulkCreateMenuProductsAction(
             },
           }),
           tx.product.findMany({
-            where: { storeId: store.id, category: { not: null } },
+            where: {
+              storeId: store.id,
+              isInternalSupply: false,
+              category: { not: null },
+            },
             distinct: ['category'],
             select: { category: true },
           }),

@@ -25,9 +25,9 @@ import {
   canManageSettings,
 } from '@/src/modules/auth/store-permissions'
 import type { StoreRole } from '@/src/generated/prisma'
+import { useOrderNotificationCenter } from '@/src/modules/orders/OrderNotificationsProvider'
 
 interface MobileNavProps {
-  ordersBadgeCount: number
   storeRole: StoreRole
   storeSlug: string
   hasTables?: boolean
@@ -59,7 +59,6 @@ function formatBadge(count: number): string {
 }
 
 export function MobileNav({
-  ordersBadgeCount,
   storeRole,
   storeSlug,
   hasTables = false,
@@ -67,6 +66,7 @@ export function MobileNav({
 }: MobileNavProps) {
   const pathname = usePathname()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
+  const { activeOrdersCount } = useOrderNotificationCenter()
   const canSettings = canManageSettings(storeRole)
   const canCatalog = canManageCatalog(storeRole)
 
@@ -97,7 +97,7 @@ export function MobileNav({
         href: '/pedidos',
         label: 'Pedidos',
         icon: ClipboardList,
-        badge: ordersBadgeCount,
+        badge: activeOrdersCount,
       }
 
   const primaryItems: PrimaryItem[] = [
@@ -119,14 +119,21 @@ export function MobileNav({
     },
   ]
 
-  const moreItems: MenuItem[] = []
+  const moreItems: MenuItem[] = [
+    {
+      href: '/dashboard',
+      label: 'Dashboard',
+      description: 'Balance y resumen financiero',
+      icon: BarChart3,
+    },
+  ]
   if (hasTables) {
     moreItems.push({
       href: '/pedidos',
       label: 'Pedidos Web',
       description: 'Pedidos desde tu catálogo',
       icon: Globe,
-      badge: ordersBadgeCount,
+      badge: activeOrdersCount,
     })
   }
   if (loyaltyEnabled) {
@@ -143,6 +150,7 @@ export function MobileNav({
     description: 'Historial y reportes',
     icon: BarChart3,
   })
+  // `BarChart3` se reutiliza en el acceso a Dashboard y Ventas.
   if (canSettings) {
     moreItems.push({
       href: '/configuracion',
@@ -153,6 +161,7 @@ export function MobileNav({
   }
 
   const secondaryRoutes = [
+    '/dashboard',
     '/ventas',
     '/nuevo',
     '/clientes',
@@ -161,7 +170,7 @@ export function MobileNav({
   ]
   const isMoreActive =
     isMoreOpen || secondaryRoutes.some((route) => isActiveRoute(pathname, route))
-  const hiddenOrdersBadge = hasTables ? ordersBadgeCount : 0
+  const hiddenOrdersBadge = hasTables ? activeOrdersCount : 0
 
   return (
     <>
@@ -191,7 +200,7 @@ export function MobileNav({
                 >
                   <Icon className="h-5 w-5 shrink-0" aria-hidden />
                   {item.badge != null && item.badge > 0 && (
-                    <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-extrabold leading-none text-white">
+                    <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold leading-none text-white ring-2 ring-white">
                       {formatBadge(item.badge)}
                     </span>
                   )}
@@ -221,7 +230,7 @@ export function MobileNav({
             >
               <Menu className="h-5 w-5 shrink-0" aria-hidden />
               {hiddenOrdersBadge > 0 && (
-                <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-extrabold leading-none text-white">
+                <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold leading-none text-white ring-2 ring-white">
                   {formatBadge(hiddenOrdersBadge)}
                 </span>
               )}
@@ -309,7 +318,7 @@ export function MobileNav({
                       <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
                         <Icon className="h-5 w-5" aria-hidden />
                         {item.badge != null && item.badge > 0 && (
-                          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-extrabold leading-none text-white">
+                          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold leading-none text-white ring-2 ring-white">
                             {formatBadge(item.badge)}
                           </span>
                         )}

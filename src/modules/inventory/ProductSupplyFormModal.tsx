@@ -1,0 +1,643 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { ImagePlus, X } from 'lucide-react'
+
+import { Button } from '@/src/components/ui/Button'
+import { uploadProductPhoto } from '@/src/lib/cloudinary-upload'
+import { createInventoryItemAction } from './inventory.actions'
+
+interface ProductSupplyFormModalProps {
+  openCashShiftId: string | null
+  onClose: () => void
+  onSuccess?: (message: string) => void
+}
+
+function parseNumber(value: string): number | null {
+  const normalized = value.trim().replace(',', '.')
+  if (!normalized) return null
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function formatMoney(value: number): string {
+  return `$${value.toLocaleString('es-MX', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`
+}
+
+export function ProductSupplyFormModal({
+  openCashShiftId,
+  onClose,
+  onSuccess,
+}: ProductSupplyFormModalProps) {
+  const router = useRouter()
+  const [mode, setMode] = useState<'PUBLIC' | 'INTERNAL'>('PUBLIC')
+  const isInternalSupply = mode === 'INTERNAL'
+
+  const [name, setName] = useState('')
+  const [category, setCategory] = useState('')
+  const [description, setDescription] = useState('')
+  const [retailPrice, setRetailPrice] = useState('')
+  const [wholesalePrice, setWholesalePrice] = useState('')
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
+  const imagePreviewUrlRef = useRef<string | null>(null)
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  const [trackStock, setTrackStock] = useState(true)
+  const [lowStockThreshold, setLowStockThreshold] = useState('3')
+  const [initialStock, setInitialStock] = useState('')
+  const [initialTotalCost, setInitialTotalCost] = useState('')
+  const [deductInitialCostFromCash, setDeductInitialCostFromCash] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const parsedInitialStock = parseNumber(initialStock)
+  const parsedInitialCost = parseNumber(initialTotalCost)
+  const initialUnitCost = useMemo(() => {
+    if (
+      parsedInitialStock === null ||
+      parsedInitialStock <= 0 ||
+      parsedInitialCost === null ||
+      parsedInitialCost < 0
+    ) {
+      return null
+    }
+    return parsedInitialCost / parsedInitialStock
+  }, [parsedInitialCost, parsedInitialStock])
+
+  const setImagePreview = (nextUrl: string | null) => {
+    if (imagePreviewUrlRef.current) {
+      URL.revokeObjectURL(imagePreviewUrlRef.current)
+    }
+    imagePreviewUrlRef.current = nextUrl
+    setImagePreviewUrl(nextUrl)
+  }
+
+  const clearSelectedImage = () => {
+    setImageFile(null)
+    setImagePreview(null)
+    if (imageInputRef.current) imageInputRef.current.value = ''
+  }
+
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrlRef.current) {
+        URL.revokeObjectURL(imagePreviewUrlRef.current)
+      }
+    }
+  }, [])
+
+  const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null
+    if (!file) return
+    setImageFile(file)
+    setImagePreview(URL.createObjectURL(file))
+    event.target.value = ''
+  }
+
+  const handleModeChange = (nextMode: 'PUBLIC' | 'INTERNAL') => {
+    setMode(nextMode)
+    setError(null)
+    if (nextMode === 'INTERNAL') {
+      clearSelectedImage()
+      setTrackStock(true)
+      setLowStockThreshold((current) =>
+        current === '' || current === '3' ? '5' : current
+      )
+    } else if (!lowStockThreshold) {
+      setLowStockThreshold('3')
+    }
+  }
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (isSubmitting) return
+    setError(null)
+
+    if (!name.trim()) {
+      setError('Escribe el nombre del producto o insumo.')
+      return
+    }
+
+    let retailValue = 0
+    let wholesaleValue = 0
+    if (!isInternalSupply) {
+      const retail = parseNumber(retailPrice)
+      if (retail === null || retail < 0) {
+        setError('Ingresa un precio de venta válido.')
+        return
+      }
+      const wholesale =
+        wholesalePrice.trim() === '' ? 0 : parseNumber(wholesalePrice)
+      if (wholesale === null || wholesale < 0) {
+        setError('Ingresa un precio de mayoreo válido.')
+        return
+      }
+      retailValue = retail
+      wholesaleValue = wholesale
+    }
+
+    const stock = trackStock
+      ? parseNumber(initialStock) ?? 0
+      : 0
+    if (!Number.isInteger(stock) || stock < 0) {
+      setError('La cantidad inicial debe ser un número entero mayor o igual a 0.')
+      return
+    }
+
+    const cost =
+      initialTotalCost.trim() === '' ? undefined : parseNumber(initialTotalCost)
+    if (cost !== undefined && (cost === null || cost < 0)) {
+      setError('Ingresa un costo inicial válido.')
+      return
+    }
+    if (cost != null && cost > 0 && stock <= 0) {
+      setError('Indica una cantidad inicial mayor a 0 para registrar la inversión.')
+      return
+    }
+
+    let thresholdValue: number | null = null
+    if (lowStockThreshold.trim() !== '') {
+      const parsedThreshold = parseNumber(lowStockThreshold)
+      if (
+        parsedThreshold === null ||
+        !Number.isInteger(parsedThreshold) ||
+        parsedThreshold < 0
+      ) {
+        setError('El umbral de stock bajo debe ser un entero mayor o igual a 0.')
+        return
+      }
+      thresholdValue = parsedThreshold
+    }
+
+    if (deductInitialCostFromCash && !openCashShiftId) {
+      setError('No hay un turno de caja abierto para descontar la compra inicial.')
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      let originalImage: string | null = null
+      let processedImage: string | null = null
+
+      if (imageFile && !isInternalSupply) {
+        const uploaded = await uploadProductPhoto(imageFile, {
+          removeBackground: true,
+        })
+        originalImage = uploaded.originalImage
+        processedImage = uploaded.processedImage
+      }
+
+      const result = await createInventoryItemAction({
+        name: name.trim(),
+        category: category.trim() || null,
+        description: description.trim() || null,
+        isInternalSupply,
+        retailPrice: isInternalSupply ? 0 : retailValue,
+        wholesalePrice: isInternalSupply ? 0 : wholesaleValue,
+        originalImage,
+        processedImage,
+        trackStock,
+        lowStockThreshold: thresholdValue,
+        initialStock: stock,
+        initialTotalCost: cost ?? undefined,
+        deductInitialCostFromCash: Boolean(
+          deductInitialCostFromCash && cost && cost > 0
+        ),
+      })
+
+      if (!result.success) {
+        setError(result.error)
+        return
+      }
+
+      onSuccess?.(
+        isInternalSupply
+          ? `Insumo interno "${name.trim()}" agregado al inventario.`
+          : `Producto "${name.trim()}" creado correctamente.`
+      )
+      router.refresh()
+      onClose()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar el producto o insumo. Revisa tu conexión.'
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
+        <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
+          <div>
+            <h3 className="text-sm font-extrabold text-gray-900">
+              Nuevo producto o insumo
+            </h3>
+            <p className="mt-0.5 text-[11px] text-gray-500">
+              Registra un artículo para venta o un consumible de uso interno.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Cerrar"
+            className="rounded-lg px-2 py-1 text-xs font-bold text-gray-500 hover:bg-gray-100 cursor-pointer disabled:opacity-50"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form
+          className="mt-4 flex flex-1 flex-col gap-3 overflow-y-auto pr-0.5"
+          onSubmit={handleSubmit}
+        >
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1">
+            <button
+              type="button"
+              onClick={() => handleModeChange('PUBLIC')}
+              className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                mode === 'PUBLIC'
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              Producto de venta
+            </button>
+            <button
+              type="button"
+              onClick={() => handleModeChange('INTERNAL')}
+              className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                mode === 'INTERNAL'
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              Insumo / Uso interno
+            </button>
+          </div>
+
+          {isInternalSupply && (
+            <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-medium text-indigo-800">
+              No visible en el catálogo ni en el punto de venta. Ideal para
+              papelería, vasos, tapas, bolsas, empaques y limpieza.
+            </p>
+          )}
+
+          <div>
+            <label
+              htmlFor="item-name"
+              className="mb-1 block text-[11px] font-semibold text-gray-600"
+            >
+              Nombre
+            </label>
+            <input
+              id="item-name"
+              type="text"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={
+                isInternalSupply ? 'Ej. Vasos 12 oz, bolsas kraft...' : 'Ej. Playera básica'
+              }
+              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+            />
+          </div>
+
+          <div
+            className={
+              isInternalSupply
+                ? 'w-full'
+                : 'grid grid-cols-1 gap-3 sm:grid-cols-2'
+            }
+          >
+            <div className="w-full">
+              <label
+                htmlFor="item-category"
+                className="mb-1 block text-[11px] font-semibold text-gray-600"
+              >
+                Categoría (opcional)
+              </label>
+              <input
+                id="item-category"
+                type="text"
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                placeholder={isInternalSupply ? 'Ej. Empaques' : 'Ej. Playeras'}
+                className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+              />
+            </div>
+
+            {!isInternalSupply && (
+              <div>
+                <span className="mb-1 block text-[11px] font-semibold text-gray-600">
+                  Imagen (opcional)
+                </span>
+                <input
+                  ref={imageInputRef}
+                  id="item-image"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageSelect}
+                  className="hidden"
+                />
+
+                {imagePreviewUrl && imageFile ? (
+                  <div className="flex min-h-10 items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-1.5">
+                    <img
+                      src={imagePreviewUrl}
+                      alt="Vista previa de la foto"
+                      className="h-10 w-10 shrink-0 rounded-lg border border-gray-200 bg-white object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[11px] font-semibold text-gray-800">
+                        {imageFile.name}
+                      </p>
+                      <p className="text-[10px] text-gray-400">
+                        Foto lista para subir
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      disabled={isSubmitting}
+                      className="shrink-0 cursor-pointer rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-bold text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50"
+                    >
+                      Cambiar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearSelectedImage}
+                      disabled={isSubmitting}
+                      aria-label="Quitar foto"
+                      title="Quitar foto"
+                      className="shrink-0 cursor-pointer rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                    disabled={isSubmitting}
+                    className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-600 transition-colors hover:border-gray-900 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    <ImagePlus className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="truncate">Seleccionar foto</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {!isInternalSupply ? (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="item-retail-price"
+                  className="mb-1 block text-[11px] font-semibold text-gray-600"
+                >
+                  Precio de venta ($)
+                </label>
+                <input
+                  id="item-retail-price"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  value={retailPrice}
+                  onChange={(event) => setRetailPrice(event.target.value)}
+                  placeholder="0.00"
+                  className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="item-wholesale-price"
+                  className="mb-1 block text-[11px] font-semibold text-gray-600"
+                >
+                  Precio mayoreo ($, opcional)
+                </label>
+                <input
+                  id="item-wholesale-price"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  value={wholesalePrice}
+                  onChange={(event) => setWholesalePrice(event.target.value)}
+                  placeholder="0.00"
+                  className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 text-[11px]">
+              <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                <span className="block font-semibold text-gray-500">
+                  Precio de venta
+                </span>
+                <span className="font-bold text-gray-700">No aplica ($0.00)</span>
+              </div>
+              <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                <span className="block font-semibold text-gray-500">
+                  Visibilidad
+                </span>
+                <span className="font-bold text-gray-700">Solo inventario</span>
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label
+              htmlFor="item-description"
+              className="mb-1 block text-[11px] font-semibold text-gray-600"
+            >
+              Descripción (opcional)
+            </label>
+            <input
+              id="item-description"
+              type="text"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Detalle breve del producto o insumo"
+              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+            />
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-gray-900">
+                  Control de existencias y alerta de stock bajo
+                </p>
+                <p className="mt-0.5 text-[10px] text-gray-500">
+                  Descuenta automáticamente al vender o consumir.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={trackStock}
+                aria-label="Controlar existencias"
+                onClick={() => setTrackStock((prev) => !prev)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  trackStock ? 'bg-emerald-600' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    trackStock ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {trackStock && (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="item-threshold"
+                    className="mb-1 block text-[11px] font-semibold text-gray-600"
+                  >
+                    Alerta de stock bajo (≤)
+                  </label>
+                  <input
+                    id="item-threshold"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    value={lowStockThreshold}
+                    onChange={(event) =>
+                      setLowStockThreshold(event.target.value)
+                    }
+                    placeholder="5"
+                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="item-initial-stock"
+                    className="mb-1 block text-[11px] font-semibold text-gray-600"
+                  >
+                    Cantidad inicial
+                  </label>
+                  <input
+                    id="item-initial-stock"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    value={initialStock}
+                    onChange={(event) => setInitialStock(event.target.value)}
+                    placeholder="0"
+                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            {trackStock && (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="item-initial-cost"
+                    className="mb-1 block text-[11px] font-semibold text-gray-600"
+                  >
+                    Inversión inicial total ($)
+                  </label>
+                  <input
+                    id="item-initial-cost"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    value={initialTotalCost}
+                    onChange={(event) =>
+                      setInitialTotalCost(event.target.value)
+                    }
+                    placeholder="0.00"
+                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                  />
+                </div>
+                <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs">
+                  <span className="block text-[10px] font-semibold text-gray-500">
+                    Costo unitario calculado
+                  </span>
+                  <span className="font-extrabold text-gray-900">
+                    {initialUnitCost !== null
+                      ? formatMoney(initialUnitCost)
+                      : '—'}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {trackStock && (
+              <label
+                className={`mt-3 flex items-start gap-2.5 rounded-xl border px-3 py-2 text-[11px] ${
+                  openCashShiftId
+                    ? 'cursor-pointer border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-gray-200 bg-white text-gray-500'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={deductInitialCostFromCash}
+                  disabled={!openCashShiftId || isSubmitting}
+                  onChange={(event) =>
+                    setDeductInitialCostFromCash(event.target.checked)
+                  }
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-gray-900 cursor-pointer disabled:cursor-not-allowed"
+                />
+                <span>
+                  <span className="block font-bold">
+                    Descontar compra inicial de la caja abierta actual
+                  </span>
+                  <span className="mt-0.5 block text-[10px] opacity-80">
+                    {openCashShiftId
+                      ? 'Se registrará una salida de efectivo en el turno abierto.'
+                      : 'No hay un turno de caja abierto en este momento.'}
+                  </span>
+                </span>
+              </label>
+            )}
+          </div>
+
+          {error && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-600">
+              {error}
+            </p>
+          )}
+
+          <div className="flex gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              disabled={isSubmitting}
+              onClick={onClose}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+              isLoading={isSubmitting}
+            >
+              Guardar
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

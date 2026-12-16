@@ -2,10 +2,14 @@
 
 import { InventoryProduct } from '@/src/hooks/useInventoryManager'
 import { useState } from 'react'
-import { Camera, ImagePlus } from 'lucide-react'
+import { Camera, ImagePlus, Package } from 'lucide-react'
 import { Switch } from '../ui/Switch'
 import { Button } from '../ui/Button'
-import { getTotalProductStock } from '@/src/modules/inventory/stock.service'
+import {
+  getRawTotalProductStock,
+  getTotalProductStock,
+  resolveLowStockThreshold,
+} from '@/src/modules/inventory/stock.service'
 import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
 
 interface InventoryProductCardProps {
@@ -40,6 +44,7 @@ interface InventoryProductCardProps {
   ) => void
   onSavePrices: (id: string, retail: number, wholesale: number) => void
   onOpenStockModal?: (product: InventoryProduct) => void
+  onOpenRestockModal?: (product: InventoryProduct) => void
 }
 
 export function InventoryProductCard({
@@ -57,6 +62,7 @@ export function InventoryProductCard({
   onEditVariantPrice,
   onSavePrices,
   onOpenStockModal,
+  onOpenRestockModal,
 }: InventoryProductCardProps) {
   const { retailLabel, wholesaleLabel } = getStoreLabels(storeInfo)
   const retailShort = retailLabel.split(' ')[0]
@@ -68,10 +74,20 @@ export function InventoryProductCard({
     String(product.wholesalePrice)
   )
 
-  const productTracksStock = trackStock && product.trackStock
+  const productTracksStock =
+    product.trackStock && (product.isInternalSupply || trackStock)
   const totalStock = productTracksStock
     ? getTotalProductStock(product.variants)
     : null
+  const stockThreshold = resolveLowStockThreshold(product)
+  const currentStock = productTracksStock
+    ? getRawTotalProductStock(product.variants)
+    : null
+  const isLowStock =
+    productTracksStock &&
+    currentStock !== null &&
+    stockThreshold !== null &&
+    currentStock <= stockThreshold
 
   const handleSave = () => {
     const r = Math.max(0, Number(retailInput) || 0)
@@ -125,7 +141,17 @@ export function InventoryProductCard({
           className="mt-1 h-5 w-5 rounded border-gray-300 text-gray-900 focus:ring-gray-900 cursor-pointer"
         />
 
-        {onOpenImageModal ? (
+        {product.isInternalSupply ? (
+          <span
+            title="Insumo interno"
+            className="flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-violet-100 bg-violet-50 text-violet-500"
+          >
+            <Package className="h-5 w-5" aria-hidden />
+            <span className="text-[8px] font-bold uppercase tracking-wide text-violet-600">
+              Insumo
+            </span>
+          </span>
+        ) : onOpenImageModal ? (
           <button
             type="button"
             onClick={() => onOpenImageModal(product)}
@@ -187,6 +213,18 @@ export function InventoryProductCard({
               </span>
             )}
 
+            {product.isInternalSupply && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                Insumo interno
+              </span>
+            )}
+
+            {isLowStock && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                ⚠️ Stock bajo (≤{stockThreshold})
+              </span>
+            )}
+
             {!product.trackStock ? (
               <button
                 type="button"
@@ -206,10 +244,11 @@ export function InventoryProductCard({
                   type="button"
                   disabled={isBusy}
                   onClick={() => onOpenStockModal(product)}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${totalStock === 0
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                    isLowStock || totalStock === 0
                       ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
                       : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
-                    }`}
+                  }`}
                 >
                   <span>📦 Stock: {totalStock}</span>
                   <span className="text-[10px] opacity-75">✎</span>
@@ -229,23 +268,53 @@ export function InventoryProductCard({
               </div>
             ) : null}
 
-            {onOpenCopyModal && (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onOpenCopyModal(product)}
-              className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100 cursor-pointer"
-            >
-              <span>✨ Copy IA</span>
-            </button>
-          )}
+            {onOpenRestockModal && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onOpenRestockModal(product)}
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+              >
+                <span>＋ Reabastecer</span>
+              </button>
+            )}
+
+            {onOpenCopyModal && !product.isInternalSupply && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onOpenCopyModal(product)}
+                className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100 cursor-pointer"
+              >
+                <span>✨ Copy IA</span>
+              </button>
+            )}
           </div>
 
           
 
 
           {/* Precios o Editor Inline */}
-          {!isEditingPrice ? (
+          {product.isInternalSupply ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-lg bg-violet-50/70 px-2 py-1 text-xs text-violet-800">
+              <span>
+                Costo unitario:{' '}
+                <strong>
+                  {product.unitCost !== null
+                    ? `$${product.unitCost.toLocaleString('es-MX', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}`
+                    : 'Sin registrar'}
+                </strong>
+              </span>
+              {product.lowStockThreshold !== null && (
+                <span className="text-[10px] text-violet-600">
+                  · Alerta ≤ {product.lowStockThreshold}
+                </span>
+              )}
+            </div>
+          ) : !isEditingPrice ? (
             <button
               type="button"
               onClick={() => {
@@ -360,7 +429,7 @@ export function InventoryProductCard({
                       {stockLabel}
                     </span>
                   </button>
-                  {onEditVariantPrice && (
+                  {onEditVariantPrice && !product.isInternalSupply && (
                     <button
                       type="button"
                       disabled={isBusy}

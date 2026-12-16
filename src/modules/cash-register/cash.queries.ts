@@ -35,6 +35,7 @@ function serializeShift(
 ): SerializedCashShift {
   const summary = calculateShiftSummary(
     {
+      id: shift.id,
       storeId,
       openingAmount: shift.openingAmount,
       openedAt: shift.openedAt,
@@ -106,11 +107,19 @@ export async function getCashRegisterState(
     date < earliest ? date : earliest
   )
 
+  const shiftIds = [
+    activeShift?.id,
+    ...closedShifts.map((shift) => shift.id),
+  ].filter((id): id is string => Boolean(id))
+
   const orders = await prisma.order.findMany({
     where: {
       storeId,
       status: 'COMPLETED',
       OR: [
+        ...(shiftIds.length > 0
+          ? [{ cashShiftId: { in: shiftIds } }]
+          : []),
         { confirmedAt: { gte: rangeStart } },
         { confirmedAt: null, createdAt: { gte: rangeStart } },
       ],
@@ -121,6 +130,7 @@ export async function getCashRegisterState(
       paymentMethod: true,
       confirmedAt: true,
       createdAt: true,
+      cashShiftId: true,
     },
   })
 
@@ -131,6 +141,7 @@ export async function getCashRegisterState(
     paymentMethod: order.paymentMethod,
     confirmedAt: order.confirmedAt,
     createdAt: order.createdAt,
+    cashShiftId: order.cashShiftId,
   }))
 
   const now = new Date()

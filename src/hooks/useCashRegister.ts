@@ -217,6 +217,7 @@ export function useCashRegister(expectedCash: number) {
     isSubmitting,
     error,
     notice,
+    showNotice: (message: string) => setNotice(message),
     dismissNotice: () => setNotice(null),
     clearError: () => setError(null),
     liveCountedCash,

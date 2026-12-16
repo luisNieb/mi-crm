@@ -88,7 +88,11 @@ export default async function PedidosPage() {
         include: orderInclude,
       }),
       prisma.product.findMany({
-        where: { storeId: user.store.id, isActive: true },
+        where: {
+          storeId: user.store.id,
+          isActive: true,
+          isInternalSupply: false,
+        },
         orderBy: { name: 'asc' },
         select: {
           id: true,

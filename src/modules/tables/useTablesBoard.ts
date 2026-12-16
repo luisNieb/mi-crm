@@ -20,6 +20,7 @@ import {
   getTableAvailableCombos,
   type TableProductCombo,
 } from './table.product'
+import { notifyOrdersChanged } from '@/src/modules/orders/useOrderNotifications'
 import type {
   CheckoutTableSessionResult,
   TableBoardTable,
@@ -339,6 +340,7 @@ export function useTablesBoard(data: TablesBoardData) {
       resetCart()
       setActiveModal(null)
       setFeedback(`Ronda #${result.roundNumber} enviada`)
+      notifyOrdersChanged()
       router.refresh()
     } catch {
       setActionError(
@@ -497,6 +499,7 @@ export function useTablesBoard(data: TablesBoardData) {
     activeModal,
     activeTable,
     actionError,
+    resetActionError: () => setActionError(null),
     feedback,
     isSubmitting,
     isRequestingBill,

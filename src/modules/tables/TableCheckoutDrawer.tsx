@@ -13,6 +13,7 @@ import type { ReceiptStoreInfo } from '@/src/modules/receipt/teceipt.generator'
 import { CustomerQuickPicker } from '@/src/modules/loyalty/CustomerQuickPicker'
 import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
 import { useTableCheckout, type TableTipOption } from './useTableCheckout'
+import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
 import type {
   CheckoutTableSessionResult,
   TableBoardCoupon,
@@ -26,6 +27,8 @@ interface TableCheckoutDrawerProps {
   coupons: TableBoardCoupon[]
   storeInfo: ReceiptStoreInfo
   loyalty: LoyaltyProgramConfig
+  hasOpenCashShift: boolean
+  onOpenCashShift: () => void
   onClose: () => void
   onCompleted: (
     result: Extract<CheckoutTableSessionResult, { success: true }>
@@ -55,6 +58,8 @@ export function TableCheckoutDrawer({
   coupons,
   storeInfo,
   loyalty,
+  hasOpenCashShift,
+  onOpenCashShift,
   onClose,
   onCompleted,
 }: TableCheckoutDrawerProps) {
@@ -174,6 +179,19 @@ export function TableCheckoutDrawer({
           ) : (
             <>
               <div className="flex-1 overflow-y-auto px-5 py-4">
+                {!hasOpenCashShift && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[11px] font-semibold text-amber-900">
+                    <span>{OPEN_SHIFT_REQUIRED_ERROR}</span>
+                    <button
+                      type="button"
+                      onClick={onOpenCashShift}
+                      className="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg bg-gray-900 px-3 text-[11px] font-bold text-white transition-colors hover:bg-gray-800"
+                    >
+                      Abrir caja
+                    </button>
+                  </div>
+                )}
+
                 <div className="mb-4 grid grid-cols-2 rounded-xl bg-gray-200/75 p-1">
                   <button
                     type="button"

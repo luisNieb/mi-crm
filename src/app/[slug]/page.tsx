@@ -70,7 +70,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
     where: { slug },
     include: {
       products: {
-        where: { isActive: true },
+        where: { isActive: true, isInternalSupply: false },
         orderBy: { createdAt: 'desc' },
       },
     },

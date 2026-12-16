@@ -133,7 +133,7 @@ export async function getPendingTableRounds(
 export async function getTablesBoardData(
   storeId: string
 ): Promise<TablesBoardData> {
-  const [store, products, tables, coupons] = await Promise.all([
+  const [store, products, tables, coupons, openCashShift] = await Promise.all([
     prisma.store.findUniqueOrThrow({
       where: { id: storeId },
       select: {
@@ -154,7 +154,7 @@ export async function getTablesBoardData(
       },
     }),
     prisma.product.findMany({
-      where: { storeId, isActive: true },
+      where: { storeId, isActive: true, isInternalSupply: false },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: {
         id: true,
@@ -226,6 +226,11 @@ export async function getTablesBoardData(
         active: true,
       },
     }),
+    prisma.cashShift.findFirst({
+      where: { storeId, status: 'OPEN' },
+      orderBy: { openedAt: 'desc' },
+      select: { id: true },
+    }),
   ])
 
   const labels = getStoreLabels(store)
@@ -237,6 +242,7 @@ export async function getTablesBoardData(
     businessType: store.businessType,
     whatsappNumber: store.whatsappNumber,
     trackStock: store.trackStock,
+    hasOpenCashShift: Boolean(openCashShift),
     loyalty: {
       loyaltyEnabled: store.loyaltyEnabled,
       loyaltyType: store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS',

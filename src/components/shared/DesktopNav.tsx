@@ -6,6 +6,7 @@ import { useState } from 'react'
 import {
   ClipboardList,
   ExternalLink,
+  LayoutDashboard,
   Package,
   ReceiptText,
   Settings,
@@ -22,12 +23,13 @@ import {
   canManageSettings,
 } from '@/src/modules/auth/store-permissions'
 import { logoutAction } from '@/src/app/actions/auth.actions'
+import { useOrderNotificationCenter } from '@/src/modules/orders/OrderNotificationsProvider'
+import { OrderSoundToggle } from '@/src/modules/orders/OrderSoundToggle'
 
 interface DesktopNavProps {
   storeName: string
   storeSlug: string
   storeRole: StoreRole
-  ordersBadgeCount: number
   hasTables?: boolean
   loyaltyEnabled?: boolean
 }
@@ -43,12 +45,12 @@ export function DesktopNav({
   storeName,
   storeSlug,
   storeRole,
-  ordersBadgeCount,
   hasTables = false,
   loyaltyEnabled = false,
 }: DesktopNavProps) {
   const pathname = usePathname()
   const [copied, setCopied] = useState(false)
+  const { activeOrdersCount } = useOrderNotificationCenter()
 
   const canSettings = canManageSettings(storeRole)
   const canCatalog = canManageCatalog(storeRole)
@@ -66,6 +68,7 @@ export function DesktopNav({
   }
 
   const navItems: NavItem[] = [
+    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/vender', label: 'Vender', icon: ShoppingCart },
     ...(hasTables
       ? [{ href: '/mesas', label: 'Mesas', icon: UtensilsCrossed }]
@@ -77,7 +80,7 @@ export function DesktopNav({
       href: '/pedidos',
       label: 'Pedidos',
       icon: ClipboardList,
-      badge: ordersBadgeCount,
+      badge: activeOrdersCount,
     },
     { href: '/inventario', label: 'Inventario', icon: Package },
     { href: '/ventas', label: 'Ventas', icon: ReceiptText },
@@ -107,6 +110,7 @@ export function DesktopNav({
               {roleLabel}
             </span>
           </div>
+          <OrderSoundToggle />
         </div>
       </div>
 
@@ -138,10 +142,10 @@ export function DesktopNav({
               </span>
               {item.badge != null && item.badge > 0 && (
                 <span
-                  className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
+                  className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-extrabold ring-2 ring-white ${
                     isActive
                       ? 'bg-white text-slate-900'
-                      : 'bg-amber-500 text-white'
+                      : 'bg-red-600 text-white'
                   }`}
                 >
                   {item.badge > 99 ? '99+' : item.badge}

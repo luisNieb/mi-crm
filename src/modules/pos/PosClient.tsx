@@ -20,6 +20,9 @@ import type {
   CustomerSnapshot,
   LoyaltyProgramConfig,
 } from '@/src/modules/loyalty/loyalty.types'
+import { OpenShiftModal } from '@/src/modules/cash-register/OpenShiftModal'
+import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
+import { notifyOrdersChanged } from '@/src/modules/orders/useOrderNotifications'
 
 export interface PosProduct {
   id: string
@@ -43,6 +46,7 @@ interface PosClientProps {
   products: PosProduct[]
   labels: PosLabels
   trackStock: boolean
+  hasOpenCashShift: boolean
   enableOrderNotes: boolean
   primaryColor: string
   storeInfo: ReceiptStoreInfo
@@ -250,6 +254,7 @@ export function PosClient({
   products,
   labels,
   trackStock,
+  hasOpenCashShift,
   enableOrderNotes,
   primaryColor,
   storeInfo,
@@ -258,6 +263,7 @@ export function PosClient({
 }: PosClientProps) {
   const [cart, setCart] = useState<PosCartLine[]>([])
   const [isCartOpen, setIsCartOpen] = useState(false)
+  const [isOpenShiftModalOpen, setIsOpenShiftModalOpen] = useState(false)
   const [selectorProduct, setSelectorProduct] = useState<PosProduct | null>(
     null
   )
@@ -505,6 +511,7 @@ export function PosClient({
         return
       }
 
+      notifyOrdersChanged()
       setSuccessOrder(result.order)
       setCart([])
       setCustomerName('')
@@ -543,6 +550,20 @@ export function PosClient({
 
   return (
     <div className="relative pb-32 lg:pb-8">
+      {!hasOpenCashShift && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+          <span>{OPEN_SHIFT_REQUIRED_ERROR}</span>
+          <Button
+            type="button"
+            size="sm"
+            className="bg-gray-900 hover:bg-gray-800"
+            onClick={() => setIsOpenShiftModalOpen(true)}
+          >
+            Abrir caja
+          </Button>
+        </div>
+      )}
+
       <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         {/* Catálogo */}
         <div className="min-w-0 lg:col-span-8">
@@ -908,6 +929,16 @@ export function PosClient({
           store={storeInfo}
           order={successOrder}
           onClose={() => setIsReceiptOpen(false)}
+        />
+      )}
+
+      {isOpenShiftModalOpen && (
+        <OpenShiftModal
+          onClose={() => setIsOpenShiftModalOpen(false)}
+          onOpened={() => {
+            setError(null)
+            flash('Turno de caja abierto')
+          }}
         />
       )}
     </div>

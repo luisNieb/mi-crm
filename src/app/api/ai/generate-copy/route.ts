@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
       where: {
         id: parsed.data.productId,
         storeId: store.id,
+        isInternalSupply: false,
       },
       select: {
         name: true,

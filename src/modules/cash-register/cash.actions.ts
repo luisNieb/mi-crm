@@ -12,8 +12,10 @@ import {
 } from './cash.calculations'
 import type {
   AddCashMovementActionResult,
+  CashExpenseCategory,
   CloseShiftActionResult,
   OpenShiftActionResult,
+  RecordCashExpenseActionResult,
 } from './cash.types'
 
 const OpenShiftSchema = z.object({
@@ -43,6 +45,22 @@ const CloseShiftSchema = z.object({
     .finite('Ingresa el efectivo contado.')
     .min(0, 'El efectivo contado no puede ser negativo.'),
   notes: z.string().trim().max(300).optional(),
+})
+
+const CashExpenseSchema = z.object({
+  amount: z
+    .number()
+    .finite('Ingresa un monto válido.')
+    .positive('El monto del gasto debe ser mayor a 0.'),
+  category: z.enum(
+    ['Insumos', 'Envíos', 'Servicios', 'Mantenimiento', 'Otros'],
+    { error: 'Selecciona una categoría válida.' }
+  ),
+  description: z
+    .string()
+    .trim()
+    .min(1, 'Describe el gasto realizado.')
+    .max(250, 'La descripción es demasiado larga.'),
 })
 
 async function getAuthorizedStore() {
@@ -148,6 +166,75 @@ export async function addCashMovementAction(
   }
 }
 
+export async function recordCashExpenseAction(input: {
+  amount: number
+  category: CashExpenseCategory
+  description: string
+}): Promise<RecordCashExpenseActionResult> {
+  try {
+    const store = await getAuthorizedStore()
+    const parsed = CashExpenseSchema.safeParse(input)
+
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message || 'Revisa los datos del gasto.',
+      }
+    }
+
+    const { amount, category, description } = parsed.data
+    const roundedAmount = Math.round((amount + Number.EPSILON) * 100) / 100
+
+    const result = await prisma.$transaction(async (tx) => {
+      const openShift = await tx.cashShift.findFirst({
+        where: { storeId: store.id, status: 'OPEN' },
+        orderBy: { openedAt: 'desc' },
+        select: { id: true },
+      })
+
+      const expense = await tx.cashExpense.create({
+        data: {
+          storeId: store.id,
+          cashSessionId: openShift?.id ?? null,
+          amount: roundedAmount,
+          category,
+          description,
+        },
+        select: { id: true },
+      })
+
+      if (openShift) {
+        await tx.cashMovement.create({
+          data: {
+            shiftId: openShift.id,
+            type: 'OUT',
+            amount: roundedAmount,
+            reason: `Gasto operativo (${category}): ${description}`,
+          },
+        })
+      }
+
+      return {
+        expenseId: expense.id,
+        deductedFromCash: Boolean(openShift),
+      }
+    })
+
+    revalidatePath('/caja')
+    revalidatePath('/dashboard')
+
+    return { success: true, ...result }
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo registrar el gasto operativo.',
+    }
+  }
+}
+
 export async function closeShiftAction(
   countedCash: number,
   notes?: string
@@ -180,6 +267,7 @@ export async function closeShiftAction(
           storeId: store.id,
           status: 'COMPLETED',
           OR: [
+            { cashShiftId: openShift.id },
             {
               confirmedAt: { gte: openShift.openedAt, lte: closedAt },
             },
@@ -195,6 +283,7 @@ export async function closeShiftAction(
           paymentMethod: true,
           confirmedAt: true,
           createdAt: true,
+          cashShiftId: true,
         },
       })
 
@@ -205,6 +294,7 @@ export async function closeShiftAction(
 
       const summary = calculateShiftSummary(
         {
+          id: openShift.id,
           storeId: store.id,
           openingAmount: openShift.openingAmount,
           openedAt: openShift.openedAt,
@@ -217,6 +307,7 @@ export async function closeShiftAction(
           paymentMethod: order.paymentMethod,
           confirmedAt: order.confirmedAt,
           createdAt: order.createdAt,
+          cashShiftId: order.cashShiftId,
         })),
         movements,
         closedAt

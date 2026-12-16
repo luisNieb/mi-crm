@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
 
     // Obtenemos el catálogo ligero de la tienda para que Gemini identifique los IDs exactos
     const products = await prisma.product.findMany({
-      where: { storeId: user.store.id },
+      where: { storeId: user.store.id, isInternalSupply: false },
       select: {
         id: true,
         name: true,

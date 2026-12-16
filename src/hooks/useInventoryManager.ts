@@ -4,6 +4,10 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 
 import { ColorVariant } from '@/src/types/catalog'
 import {
+  getRawTotalProductStock,
+  resolveLowStockThreshold,
+} from '@/src/modules/inventory/stock.service'
+import {
   bulkUpdateProductsAction,
   toggleProductActiveAction,
   toggleProductTrackStockAction,
@@ -25,10 +29,13 @@ export interface InventoryProduct {
   secondaryImageUrl?: string | null
   isActive: boolean
   trackStock: boolean
+  isInternalSupply: boolean
+  unitCost: number | null
+  lowStockThreshold: number | null
   variants: ColorVariant[]
 }
 
-export type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE'
+export type StatusFilter = 'ALL' | 'PUBLIC' | 'INTERNAL' | 'LOW_STOCK'
 
 export function useInventoryManager(initialProducts: InventoryProduct[]) {
   const [products, setProducts] = useState<InventoryProduct[]>(initialProducts)
@@ -69,8 +76,14 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     return products.filter((p) => {
       const matchesStatus =
         statusFilter === 'ALL' ||
-        (statusFilter === 'ACTIVE' && p.isActive) ||
-        (statusFilter === 'INACTIVE' && !p.isActive)
+        (statusFilter === 'PUBLIC' && !p.isInternalSupply) ||
+        (statusFilter === 'INTERNAL' && p.isInternalSupply) ||
+        (statusFilter === 'LOW_STOCK' &&
+          (() => {
+            const threshold = resolveLowStockThreshold(p)
+            if (!p.trackStock || threshold === null) return false
+            return getRawTotalProductStock(p.variants) <= threshold
+          })())
 
       if (!matchesStatus) return false
 

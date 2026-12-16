@@ -7,6 +7,8 @@ import type { ReceiptStoreInfo } from '@/src/modules/receipt/teceipt.generator'
 import { useTablesBoard } from './useTablesBoard'
 import { PrecheckPreviewModal } from './PrecheckPreviewModal'
 import { TableCheckoutDrawer } from './TableCheckoutDrawer'
+import { OpenShiftModal } from '@/src/modules/cash-register/OpenShiftModal'
+import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
 import type { PrecheckSessionData } from './precheck.generator'
 import {
   formatElapsedTime,
@@ -403,6 +405,7 @@ export function TablesBoardClient({
     table: TableBoardTable
     session: TableSessionDTO
   } | null>(null)
+  const [isOpenShiftModalOpen, setIsOpenShiftModalOpen] = useState(false)
 
   const precheckStore = useMemo(
     () => ({
@@ -489,6 +492,20 @@ export function TablesBoardClient({
           {data.storeName}.
         </p>
       </div>
+
+      {!data.hasOpenCashShift && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+          <span>{OPEN_SHIFT_REQUIRED_ERROR}</span>
+          <Button
+            type="button"
+            size="sm"
+            className="bg-gray-900 hover:bg-gray-800"
+            onClick={() => setIsOpenShiftModalOpen(true)}
+          >
+            Abrir caja
+          </Button>
+        </div>
+      )}
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5">
@@ -1284,8 +1301,17 @@ export function TablesBoardClient({
           coupons={data.coupons}
           storeInfo={receiptStore}
           loyalty={data.loyalty}
+          hasOpenCashShift={data.hasOpenCashShift}
+          onOpenCashShift={() => setIsOpenShiftModalOpen(true)}
           onClose={() => setCheckoutTarget(null)}
           onCompleted={(result) => board.applyCheckoutResult(result)}
+        />
+      )}
+
+      {isOpenShiftModalOpen && (
+        <OpenShiftModal
+          onClose={() => setIsOpenShiftModalOpen(false)}
+          onOpened={() => board.resetActionError()}
         />
       )}
     </div>

@@ -92,6 +92,7 @@ export interface TablesBoardData {
   businessType: BusinessType
   whatsappNumber: string
   trackStock: boolean
+  hasOpenCashShift: boolean
   loyalty: LoyaltyProgramConfig
   labels: TableBoardLabels
   coupons: TableBoardCoupon[]

@@ -216,6 +216,8 @@ model Store {
   staff              StoreStaff[]
   tables             StoreTable[]
   tableSessions      TableSession[]
+  inventoryRestocks  InventoryRestock[]
+  cashExpenses       CashExpense[]
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -286,6 +288,10 @@ model Order {
   notes         String?
   tableSessionId String?
   tableName      String?
+  // Turno de caja al que pertenece el cobro. Las ventas POS/mesas siempre
+  // nacen con un turno abierto; los pedidos web lo reciben al marcarse pagados.
+  cashShiftId    String?
+  cashShift      CashShift?       @relation(fields: [cashShiftId], references: [id], onDelete: SetNull)
   tipAmount      Float            @default(0)
   items         OrderItem[]
   // Fecha/hora en que la orden pasa a COMPLETED (venta realizada).
@@ -295,6 +301,7 @@ model Order {
 
   @@unique([storeId, folio])
   @@index([storeId, status, confirmedAt])
+  @@index([cashShiftId])
 }
 
 model OrderItem {
@@ -323,6 +330,9 @@ model CashShift {
   closedAt      DateTime?
   notes         String?
   movements     CashMovement[]
+  inventoryRestocks InventoryRestock[]
+  expenses      CashExpense[]
+  orders        Order[]
 
   @@index([storeId, status])
 }
@@ -421,7 +431,15 @@ model Product {
   // Matriz: [{ color: "Negro", sizes: [{ size: "M", available: true, stock: 3, priceOverride: null }] }]
   variants       Json     @default("[]")
 
+  // Insumos / consumibles de uso interno (papelería, vasos, tapas, bolsas,
+  // empaques, limpieza). Se controlan en inventario y caja, pero nunca se
+  // publican en el catálogo ni se venden desde el POS o mesas.
+  isInternalSupply  Boolean  @default(false)
+  unitCost          Decimal? @db.Decimal(12, 2)
+  lowStockThreshold Int?
+
   orderItems OrderItem[]//relacion con items
+  restocks   InventoryRestock[]
 
   trackStock     Boolean  @default(true)
   isActive       Boolean  @default(true)
@@ -432,6 +450,43 @@ model Product {
   updatedAt      DateTime @updatedAt
 
   @@index([storeId, isActive])
+  @@index([storeId, isInternalSupply, isActive])
+}
+
+model InventoryRestock {
+  id               String    @id @default(cuid())
+  storeId          String
+  store            Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantityAdded    Int
+  totalCost        Decimal   @db.Decimal(12, 2)
+  unitCost         Decimal   @db.Decimal(12, 2)
+  deductedFromCash Boolean   @default(false)
+  cashSessionId    String?
+  cashSession      CashShift? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+  isInitial        Boolean   @default(false)
+  notes            String?
+  createdAt        DateTime  @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([productId, createdAt])
+  @@index([cashSessionId])
+}
+
+model CashExpense {
+  id            String    @id @default(cuid())
+  storeId       String
+  store         Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  cashSessionId String?
+  cashSession   CashShift? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+  amount        Decimal   @db.Decimal(12, 2)
+  category      String
+  description   String
+  createdAt     DateTime  @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([cashSessionId])
 }
 
 model Category {

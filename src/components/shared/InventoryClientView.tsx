@@ -8,18 +8,23 @@ import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
 
 import { InventoryProduct, StatusFilter, useInventoryManager } from '@/src/hooks/useInventoryManager';
 import Link from 'next/link'
+import { Plus } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { InventoryProductCard } from './InventoryProductCard';
 import { BulkActionBar } from './BulkActionBar';
 import { useMemo, useState } from 'react';
 import { QuickStockModal } from '@/src/modules/inventory/QuickStockModal';
+import { RestockModal } from '@/src/modules/inventory/RestockModal';
+import { ProductSupplyFormModal } from '@/src/modules/inventory/ProductSupplyFormModal';
 import { UpdateProductImageModal } from './UpdateProductImageModal';
+import { MenuBulkImportButton } from '@/src/modules/products/components/MenuBulkImportButton';
 
 
 const FILTER_TABS: { value: StatusFilter; label: string }[] = [
   { value: 'ALL', label: 'Todos' },
-  { value: 'ACTIVE', label: 'Activos' },
-  { value: 'INACTIVE', label: 'Pausados' },
+  { value: 'PUBLIC', label: 'Venta al público' },
+  { value: 'INTERNAL', label: 'Insumos internos' },
+  { value: 'LOW_STOCK', label: 'Stock bajo' },
 ]
 
 
@@ -27,17 +32,24 @@ const FILTER_TABS: { value: StatusFilter; label: string }[] = [
 interface InventoryClientViewProps {
   initialProducts: InventoryProduct[]
   trackStock?: boolean
+  openCashShiftId?: string | null
+  canUpload?: boolean
   storeInfo?: (FlyerStoreInfo & StoreLabelInfo) | null
 }
 
 export function InventoryClientView({
   initialProducts,
   trackStock = false,
+  openCashShiftId = null,
+  canUpload = false,
   storeInfo
 }: InventoryClientViewProps) {
   const { itemSingular, itemPlural } = getStoreLabels(storeInfo)
   const [stockTarget, setStockTarget] = useState<InventoryProduct | null>(null)
+  const [restockTarget, setRestockTarget] = useState<InventoryProduct | null>(null)
   const [imageTarget, setImageTarget] = useState<InventoryProduct | null>(null)
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const [isFlyerModalOpen, setIsFlyerModalOpen] = useState(false)
 
@@ -76,9 +88,30 @@ export function InventoryClientView({
   )
 
   const [copyTarget, setCopyTarget] = useState<InventoryProduct | null>(null)
+  const flyerEligibleProducts = useMemo(
+    () => selectedProducts.filter((product) => !product.isInternalSupply),
+    [selectedProducts]
+  )
 
   return (
     <div className="flex flex-col gap-3.5">
+      {notice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800"
+        >
+          <span>✅ {notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Cerrar aviso"
+            className="shrink-0 cursor-pointer text-emerald-600 hover:text-emerald-800"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {error && (
         <div
           role="alert"
@@ -93,6 +126,33 @@ export function InventoryClientView({
           >
             ✕
           </button>
+        </div>
+      )}
+
+      {/* Toolbar principal: IA como experiencia primaria, secundarios agrupados */}
+      {canUpload && (
+        <div className="flex w-full justify-end">
+          <div className="flex flex-col gap-2 w-full sm:w-auto sm:flex-row sm:items-center">
+            <Link
+              href="/nuevo"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 h-11 text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 sm:text-sm"
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="whitespace-nowrap">Subir producto con IA</span>
+            </Link>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <MenuBulkImportButton />
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                className="w-full sm:w-auto whitespace-nowrap text-xs sm:text-sm h-10 justify-center px-2.5 sm:px-4"
+                onClick={() => setIsCreateOpen(true)}
+              >
+                Manual / Insumo
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -176,6 +236,7 @@ export function InventoryClientView({
               onEditVariantPrice={handleUpdateVariantPrice}
               onSavePrices={handleUpdatePrices}
               onOpenStockModal={setStockTarget}
+              onOpenRestockModal={setRestockTarget}
               onOpenCopyModal={setCopyTarget}
               onOpenImageModal={setImageTarget}
             />
@@ -191,7 +252,9 @@ export function InventoryClientView({
         onClear={clearSelection}
         onExecute={executeBulkAction}
         onCreateFlyer={
-          storeInfo ? () => setIsFlyerModalOpen(true) : undefined
+          storeInfo && flyerEligibleProducts.length > 0
+            ? () => setIsFlyerModalOpen(true)
+            : undefined
         }
       />
 
@@ -228,10 +291,10 @@ export function InventoryClientView({
         />
       )}
 
-      {isFlyerModalOpen && storeInfo && selectedProducts.length > 0 && (
+      {isFlyerModalOpen && storeInfo && flyerEligibleProducts.length > 0 && (
         <StoryFlyerModal
           store={storeInfo}
-          products={selectedProducts}
+          products={flyerEligibleProducts}
           onClose={() => setIsFlyerModalOpen(false)}
         />
       )}
@@ -244,6 +307,29 @@ export function InventoryClientView({
           initialVariants={stockTarget.variants}
           storeInfo={storeInfo}
           onClose={() => setStockTarget(null)}
+        />
+      )}
+
+      {restockTarget && (
+        <RestockModal
+          product={{
+            id: restockTarget.id,
+            name: restockTarget.name,
+            isInternalSupply: restockTarget.isInternalSupply,
+            unitCost: restockTarget.unitCost,
+            variants: restockTarget.variants,
+          }}
+          openCashShiftId={openCashShiftId}
+          onClose={() => setRestockTarget(null)}
+          onSuccess={(message) => setNotice(message)}
+        />
+      )}
+
+      {isCreateOpen && (
+        <ProductSupplyFormModal
+          openCashShiftId={openCashShiftId}
+          onClose={() => setIsCreateOpen(false)}
+          onSuccess={(message) => setNotice(message)}
         />
       )}
     </div>

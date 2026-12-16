@@ -15,7 +15,7 @@ export default async function VenderPage() {
     redirect('/login')
   }
 
-  const [store, products] = await Promise.all([
+  const [store, products, openCashShift] = await Promise.all([
     prisma.store.findUniqueOrThrow({
       where: { id: user.store.id },
       select: {
@@ -41,7 +41,11 @@ export default async function VenderPage() {
       },
     }),
     prisma.product.findMany({
-      where: { storeId: user.store.id, isActive: true },
+      where: {
+        storeId: user.store.id,
+        isActive: true,
+        isInternalSupply: false,
+      },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: {
         id: true,
@@ -53,6 +57,11 @@ export default async function VenderPage() {
         trackStock: true,
         variants: true,
       },
+    }),
+    prisma.cashShift.findFirst({
+      where: { storeId: user.store.id, status: 'OPEN' },
+      orderBy: { openedAt: 'desc' },
+      select: { id: true },
     }),
   ])
 
@@ -81,6 +90,7 @@ export default async function VenderPage() {
           wholesaleLabel: priceLabels.wholesalePriceLabel,
         }}
         trackStock={store.trackStock}
+        hasOpenCashShift={Boolean(openCashShift)}
         enableOrderNotes={store.enableOrderNotes}
         primaryColor={store.primaryColor}
         pricingStore={{

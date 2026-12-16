@@ -49,8 +49,14 @@ export function calculateShiftSummary(
       continue
     }
 
-    const soldAtMs = toDate(order.confirmedAt ?? order.createdAt).getTime()
-    if (soldAtMs < openedAtMs || soldAtMs > closedAtMs) continue
+    // Si la orden está vinculada explícitamente a un turno, mandan los IDs.
+    // Los pedidos históricos sin vínculo conservan el cálculo por ventana.
+    if (shift.id && typeof order.cashShiftId === 'string') {
+      if (order.cashShiftId !== shift.id) continue
+    } else {
+      const soldAtMs = toDate(order.confirmedAt ?? order.createdAt).getTime()
+      if (soldAtMs < openedAtMs || soldAtMs > closedAtMs) continue
+    }
 
     const amount = Number.isFinite(order.totalAmount) ? order.totalAmount : 0
 

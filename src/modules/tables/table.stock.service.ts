@@ -49,7 +49,12 @@ export async function prepareTableSessionItemsInTx(
   const productIds = Array.from(new Set(inputs.map((item) => item.productId)))
 
   const dbProducts = await tx.product.findMany({
-    where: { id: { in: productIds }, storeId, isActive: true },
+    where: {
+      id: { in: productIds },
+      storeId,
+      isActive: true,
+      isInternalSupply: false,
+    },
     select: {
       id: true,
       name: true,

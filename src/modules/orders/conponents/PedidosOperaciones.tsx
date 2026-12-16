@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Bell, BellOff, Volume2 } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
-import { useOrderBellAlert } from '@/src/hooks/useOrderBellAlert'
 import { useOrdersSync } from '@/src/hooks/useOrdersSync'
+import { OrderSoundToggle } from '../OrderSoundToggle'
+import { notifyOrdersChanged } from '../useOrderNotifications'
 import {
   cancelOrderAction,
   completeOrderAction,
@@ -394,7 +394,10 @@ export function PedidosOperaciones({
   // Polling continuo únicamente en /pedidos; se pausa al ocultar la pestaña.
   useOrdersSync({
     continuousPolling: true,
-    onNewActionableOrder: () => setNotice('¡Nueva comanda recibida!'),
+    onNewActionableOrder: () => {
+      setNotice('¡Nueva comanda recibida!')
+      notifyOrdersChanged()
+    },
   })
 
   // Reloj local para "tiempo transcurrido".
@@ -440,32 +443,6 @@ export function PedidosOperaciones({
       }),
     [orders, optimisticCompleted]
   )
-
-  // Solo los pedidos activos (PREPARING/PENDING) participan en la alerta
-  // sonora de pedidos entrantes.
-  const activeOrderIds = useMemo(
-    () =>
-      effectiveOrders
-        .filter(
-          (order) => order.status === 'PREPARING' || order.status === 'PENDING'
-        )
-        .map((order) => order.id),
-    [effectiveOrders]
-  )
-  const activeTableRoundKeys = useMemo(
-    () =>
-      tableRounds.map(
-        (round) => `${round.sessionId}-${round.roundNumber}`
-      ),
-    [tableRounds]
-  )
-  const {
-    isEnabled,
-    toggleSound,
-    playTestBell,
-    needsAudioUnlock,
-    unlockAudio,
-  } = useOrderBellAlert(activeOrderIds, activeTableRoundKeys)
 
   const preparingOrders = useMemo(
     () =>
@@ -601,6 +578,7 @@ export function PedidosOperaciones({
       }
 
       setNotice(messages.success)
+      notifyOrdersChanged()
 
       // Al cerrar una comanda conservamos la entrada optimista hasta que llegue
       // el payload fresco (evita que la tarjeta "regrese" un frame). Al
@@ -687,6 +665,7 @@ export function PedidosOperaciones({
         setNotice(
           `Ronda #${round.roundNumber} de ${round.tableName} marcada como servida.`
         )
+        notifyOrdersChanged()
         router.refresh()
       } catch {
         setError('No se pudo marcar la ronda como servida.')
@@ -731,65 +710,7 @@ export function PedidosOperaciones({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-1 shadow-2xs">
-            <button
-              type="button"
-              onClick={toggleSound}
-              aria-pressed={isEnabled}
-              aria-label={
-                isEnabled
-                  ? 'Silenciar alerta de pedidos'
-                  : 'Activar alerta de pedidos'
-              }
-              title={
-                isEnabled
-                  ? needsAudioUnlock
-                    ? 'Sonido activado · toca la página o este botón para habilitar el audio'
-                    : 'Silenciar alerta de pedidos'
-                  : 'Activar alerta de pedidos'
-              }
-              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition-colors cursor-pointer ${
-                isEnabled
-                  ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
-                  : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-              }`}
-            >
-              {isEnabled ? (
-                <Bell className="h-3.5 w-3.5" />
-              ) : (
-                <BellOff className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden sm:inline">
-                {isEnabled ? 'Sonido' : 'Silencio'}
-              </span>
-              {isEnabled && needsAudioUnlock && (
-                <span
-                  aria-hidden
-                  className="ml-0.5 h-1.5 w-1.5 rounded-full bg-amber-500"
-                />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => void playTestBell()}
-              aria-label="Probar timbre"
-              title="Probar timbre"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 cursor-pointer"
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-            </button>
-            {isEnabled && needsAudioUnlock && (
-              <button
-                type="button"
-                onClick={() => void unlockAudio()}
-                title="El navegador bloqueó el audio. Toca para activar el sonido."
-                className="inline-flex h-7 items-center gap-1 rounded-md bg-amber-500 px-2 text-[10px] font-extrabold text-white transition-colors hover:bg-amber-600 cursor-pointer"
-              >
-                <Volume2 className="h-3 w-3" />
-                <span>Activar sonido</span>
-              </button>
-            )}
-          </div>
+          <OrderSoundToggle />
           <Link
             href="/vender"
             className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-gray-900 px-3 text-xs font-bold text-white transition-colors hover:bg-gray-800"

@@ -9,6 +9,7 @@ import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
+import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
 import { notifyLowStockIfNeeded } from '@/src/modules/notifications/low-stock.service'
 import {
   awardLoyaltyInTx,
@@ -886,6 +887,15 @@ export async function checkoutTableSessionAction(
         throw new Error('La cuenta de mesa ya está cerrada.')
       }
 
+      const openCashShift = await tx.cashShift.findFirst({
+        where: { storeId: store.id, status: 'OPEN' },
+        orderBy: { openedAt: 'desc' },
+        select: { id: true },
+      })
+      if (!openCashShift) {
+        throw new Error(OPEN_SHIFT_REQUIRED_ERROR)
+      }
+
       const now = new Date()
       const normalizedCouponCode =
         data.couponCode?.trim().toUpperCase() || null
@@ -1020,6 +1030,7 @@ export async function checkoutTableSessionAction(
           customerPhone,
           status: 'COMPLETED',
           source: 'POS',
+          cashShiftId: openCashShift.id,
           paymentMethod: data.paymentMethod,
           isWholesale: false,
           totalAmount: finalTotalAmount,

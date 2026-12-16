@@ -1,8 +1,13 @@
 'use client'
 
+import { useState } from 'react'
+
 import { MEXICO_TIME_ZONE } from '@/src/lib/date-mx'
 import { Button } from '@/src/components/ui/Button'
 import { useCashRegister } from '@/src/hooks/useCashRegister'
+import { FinancialSummaryCards } from '@/src/modules/finance/FinancialSummaryCards'
+import type { FinancialSummary } from '@/src/modules/finance/finance.types'
+import { CashExpenseModal } from './CashExpenseModal'
 import type {
   SerializedCashShift,
   ShiftSummary,
@@ -11,6 +16,7 @@ import type {
 interface CashRegisterViewProps {
   activeShift: SerializedCashShift | null
   closedShifts: SerializedCashShift[]
+  financialSummary: FinancialSummary
 }
 
 function formatMoney(value: number): string {
@@ -188,11 +194,140 @@ function ClosedShiftCard({ shift }: { shift: SerializedCashShift }) {
   )
 }
 
+function ActiveShiftDrawerCard({ shift }: { shift: SerializedCashShift }) {
+  const summary = shift.summary
+
+  return (
+    <section className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-2xs sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-extrabold text-gray-900">
+            Efectivo esperado en cajón
+          </h2>
+          <p className="mt-0.5 text-[10px] text-gray-500">
+            Corte X en vivo · Turno abierto{' '}
+            {formatMexicoDateTime(shift.openedAt)}
+          </p>
+        </div>
+        <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
+          Turno en curso
+        </span>
+      </div>
+
+      <p className="mt-2 text-3xl font-extrabold tracking-tight text-gray-900">
+        {formatMoney(summary.expectedCash)}
+      </p>
+
+      <div className="mt-3 flex flex-col gap-1.5 border-t border-gray-100 pt-3 text-xs">
+        <div className="flex items-center justify-between gap-2 text-gray-600">
+          <span>Fondo inicial</span>
+          <span className="font-semibold text-gray-900">
+            {formatMoney(summary.openingAmount)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-gray-600">
+          <span>Ventas en efectivo</span>
+          <span className="font-semibold text-emerald-700">
+            +{formatMoney(summary.cashSalesTotal)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-gray-600">
+          <span>Entradas</span>
+          <span className="font-semibold text-emerald-700">
+            +{formatMoney(summary.cashInTotal)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-gray-600">
+          <span>Salidas</span>
+          <span className="font-semibold text-red-600">
+            -{formatMoney(summary.cashOutTotal)}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="rounded-xl border border-sky-100 bg-sky-50 px-3 py-2">
+          <span className="block text-[10px] font-semibold text-sky-700">
+            Transferencia
+          </span>
+          <span className="text-sm font-extrabold text-sky-950">
+            {formatMoney(summary.transferSalesTotal)}
+          </span>
+        </div>
+        <div className="rounded-xl border border-violet-100 bg-violet-50 px-3 py-2">
+          <span className="block text-[10px] font-semibold text-violet-700">
+            Tarjeta
+          </span>
+          <span className="text-sm font-extrabold text-violet-950">
+            {formatMoney(summary.cardSalesTotal)}
+          </span>
+        </div>
+      </div>
+
+      {shift.notes && (
+        <p className="mt-3 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] italic text-amber-900">
+          📝 {shift.notes}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function ShiftMovementsCard({ shift }: { shift: SerializedCashShift }) {
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-extrabold text-gray-900">
+          Movimientos de efectivo del turno
+        </h2>
+        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">
+          {shift.movements.length}
+        </span>
+      </div>
+      {shift.movements.length === 0 ? (
+        <p className="mt-2 text-xs text-gray-500">
+          Aún no has registrado entradas ni salidas de efectivo.
+        </p>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2">
+          {shift.movements.map((movement) => (
+            <div
+              key={movement.id}
+              className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-gray-900">
+                  {movement.type === 'IN' ? 'Entrada' : 'Salida'} ·{' '}
+                  {movement.reason}
+                </p>
+                <p className="text-[10px] text-gray-500">
+                  {formatMexicoDateTime(movement.createdAt)}
+                </p>
+              </div>
+              <span
+                className={`shrink-0 text-xs font-extrabold ${
+                  movement.type === 'IN' ? 'text-emerald-700' : 'text-red-600'
+                }`}
+              >
+                {movement.type === 'IN' ? '+' : '-'}
+                {formatMoney(movement.amount)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function CashRegisterView({
   activeShift,
   closedShifts,
+  financialSummary,
 }: CashRegisterViewProps) {
   const expectedCash = activeShift?.summary.expectedCash ?? 0
+  const [activeTab, setActiveTab] = useState<'SHIFT' | 'MONTH'>('SHIFT')
+  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false)
   const {
     activeModal,
     openMovementModal,
@@ -213,6 +348,7 @@ export function CashRegisterView({
     isSubmitting,
     error,
     notice,
+    showNotice,
     dismissNotice,
     liveDifference,
     submitOpenShift,
@@ -235,13 +371,56 @@ export function CashRegisterView({
               de caja.
             </p>
           </div>
-          {activeShift && (
+          {activeShift ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Turno abierto · {formatMexicoDateTime(activeShift.openedAt)}
             </span>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+              onClick={() => setIsExpenseModalOpen(true)}
+            >
+              Gasto operativo
+            </Button>
           )}
         </div>
+
+        {activeShift && (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <button
+              type="button"
+              onClick={() => openMovementModal('IN')}
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-2 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 sm:flex-1 sm:px-3 sm:text-sm"
+            >
+              + Entrada
+            </button>
+            <button
+              type="button"
+              onClick={() => openMovementModal('OUT')}
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-red-200 bg-red-50 px-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-100 sm:flex-1 sm:px-3 sm:text-sm"
+            >
+              - Salida
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsExpenseModalOpen(true)}
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-rose-200 bg-rose-50 px-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 sm:flex-1 sm:px-3 sm:text-sm"
+            >
+              Gasto operativo
+            </button>
+            <button
+              type="button"
+              onClick={openCloseModal}
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-xl bg-gray-900 px-2 text-xs font-bold text-white transition-colors hover:bg-gray-800 sm:flex-1 sm:px-3 sm:text-sm"
+            >
+              Cerrar turno (Corte Z)
+            </button>
+          </div>
+        )}
 
         {notice && (
           <div
@@ -267,7 +446,33 @@ export function CashRegisterView({
           </div>
         )}
 
-        {!activeShift ? (
+        <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 sm:w-72">
+          <button
+            type="button"
+            onClick={() => setActiveTab('SHIFT')}
+            className={`h-9 cursor-pointer rounded-lg text-xs font-bold transition-colors ${
+              activeTab === 'SHIFT'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Turno actual
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('MONTH')}
+            className={`h-9 cursor-pointer rounded-lg text-xs font-bold transition-colors ${
+              activeTab === 'MONTH'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Balance del mes
+          </button>
+        </div>
+
+        {activeTab === 'SHIFT' ? (
+          !activeShift ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,480px)_1fr] lg:items-start">
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
               <h2 className="text-base font-extrabold text-gray-900">
@@ -365,183 +570,9 @@ export function CashRegisterView({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:items-start">
-              <div className="flex flex-col gap-4 lg:col-span-2">
-                <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-extrabold text-gray-900">
-                        Arqueo en vivo (Corte X)
-                      </h2>
-                      <p className="mt-0.5 text-[11px] text-gray-500">
-                        Resumen en tiempo real del turno abierto.
-                      </p>
-                    </div>
-                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800">
-                      Turno en curso
-                    </span>
-                  </div>
-
-                  <div className="mt-4">
-                    <ShiftSummaryRows summary={activeShift.summary} />
-                  </div>
-                </section>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
-                    <span className="text-[11px] font-semibold text-sky-800">
-                      Ventas por Transferencia
-                    </span>
-                    <p className="mt-1 text-xl font-extrabold text-sky-950">
-                      {formatMoney(activeShift.summary.transferSalesTotal)}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-sky-700">
-                      No se suman al efectivo esperado en caja.
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4">
-                    <span className="text-[11px] font-semibold text-violet-800">
-                      Ventas con Tarjeta
-                    </span>
-                    <p className="mt-1 text-xl font-extrabold text-violet-950">
-                      {formatMoney(activeShift.summary.cardSalesTotal)}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-violet-700">
-                      Se liquidan con la terminal bancaria, no en efectivo.
-                    </p>
-                  </div>
-                </div>
-
-                <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
-                  <h2 className="text-sm font-extrabold text-gray-900">
-                    Movimientos de efectivo del turno
-                  </h2>
-                  {activeShift.movements.length === 0 ? (
-                    <p className="mt-2 text-xs text-gray-500">
-                      Aún no has registrado entradas ni salidas de efectivo.
-                    </p>
-                  ) : (
-                    <div className="mt-3 flex flex-col gap-2">
-                      {activeShift.movements.map((movement) => (
-                        <div
-                          key={movement.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-gray-900">
-                              {movement.type === 'IN' ? 'Entrada' : 'Salida'} ·{' '}
-                              {movement.reason}
-                            </p>
-                            <p className="text-[10px] text-gray-500">
-                              {formatMexicoDateTime(movement.createdAt)}
-                            </p>
-                          </div>
-                          <span
-                            className={`shrink-0 text-xs font-extrabold ${
-                              movement.type === 'IN'
-                                ? 'text-emerald-700'
-                                : 'text-red-600'
-                            }`}
-                          >
-                            {movement.type === 'IN' ? '+' : '-'}
-                            {formatMoney(movement.amount)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-
-              <aside className="flex flex-col gap-4">
-                <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
-                  <h2 className="text-sm font-extrabold text-gray-900">
-                    Operaciones de caja
-                  </h2>
-                  <p className="mt-0.5 text-[11px] text-gray-500">
-                    Registra movimientos o cierra el turno actual.
-                  </p>
-
-                  <div className="mt-3 flex flex-col gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      fullWidth
-                      className="border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                      onClick={() => openMovementModal('IN')}
-                    >
-                      ＋ Registrar entrada de efectivo
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      fullWidth
-                      className="border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-                      onClick={() => openMovementModal('OUT')}
-                    >
-                      − Registrar salida de efectivo
-                    </Button>
-                    <Button
-                      type="button"
-                      fullWidth
-                      className="mt-1 bg-gray-900 hover:bg-gray-800"
-                      onClick={openCloseModal}
-                    >
-                      🔒 Cerrar turno (Corte Z)
-                    </Button>
-                  </div>
-
-                  <div className="mt-3 rounded-xl bg-gray-50 p-3 text-[10px] leading-relaxed text-gray-500">
-                    <p>
-                      <strong className="text-emerald-700">Entradas:</strong>{' '}
-                      cambio, fondo adicional o cobros en efectivo.
-                    </p>
-                    <p className="mt-1">
-                      <strong className="text-red-600">Salidas:</strong> compra
-                      de insumos, retiro de efectivo o cambio.
-                    </p>
-                  </div>
-
-                  {activeShift.notes && (
-                    <p className="mt-3 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] italic text-amber-900">
-                      📝 {activeShift.notes}
-                    </p>
-                  )}
-                </section>
-
-                <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
-                  <h2 className="text-sm font-extrabold text-gray-900">
-                    Desglose del turno
-                  </h2>
-                  <div className="mt-3 flex flex-col gap-1.5 text-[11px] text-gray-600">
-                    <div className="flex justify-between">
-                      <span>Efectivo en ventas</span>
-                      <span className="font-semibold text-gray-900">
-                        {formatMoney(activeShift.summary.cashSalesTotal)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Entradas (+)</span>
-                      <span className="font-semibold text-emerald-700">
-                        {formatMoney(activeShift.summary.cashInTotal)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Salidas (-)</span>
-                      <span className="font-semibold text-red-600">
-                        {formatMoney(activeShift.summary.cashOutTotal)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between border-t border-gray-100 pt-1.5">
-                      <span className="font-bold text-gray-900">Esperado</span>
-                      <span className="font-extrabold text-gray-900">
-                        {formatMoney(activeShift.summary.expectedCash)}
-                      </span>
-                    </div>
-                  </div>
-                </section>
-              </aside>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
+              <ActiveShiftDrawerCard shift={activeShift} />
+              <ShiftMovementsCard shift={activeShift} />
             </div>
 
             <section className="flex flex-col gap-3">
@@ -550,7 +581,7 @@ export function CashRegisterView({
               </h2>
               {closedShifts.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-6 text-center text-xs text-gray-500">
-                  Aún no hay cortes cerrados.
+                  A?n no hay cortes cerrados.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -561,6 +592,13 @@ export function CashRegisterView({
               )}
             </section>
           </>
+        )
+        ) : (
+          <FinancialSummaryCards
+            summary={financialSummary}
+            compact
+            showExpectedCash={false}
+          />
         )}
       </div>
 
@@ -669,6 +707,14 @@ export function CashRegisterView({
             </form>
           </div>
         </div>
+      )}
+
+      {isExpenseModalOpen && (
+        <CashExpenseModal
+          hasOpenShift={Boolean(activeShift)}
+          onClose={() => setIsExpenseModalOpen(false)}
+          onSuccess={showNotice}
+        />
       )}
 
       {activeModal === 'CLOSE' && activeShift && (

@@ -55,6 +55,34 @@ export function getTotalProductStock(variants: ColorVariant[]): number {
 }
 
 /**
+ * Suma existencias sin importar el flag `available` (útil para alertas de
+ * stock bajo donde una variante agotada debe contar como 0).
+ */
+export function getRawTotalProductStock(variants: ColorVariant[]): number {
+  return variants.reduce(
+    (total, variant) =>
+      total +
+      variant.sizes.reduce(
+        (acc, s) =>
+          acc + (typeof s.stock === 'number' ? Math.max(0, s.stock) : 0),
+        0
+      ),
+    0
+  )
+}
+
+/** Umbral de stock bajo configurado (o 5 por defecto para insumos internos). */
+export function resolveLowStockThreshold(product: {
+  isInternalSupply?: boolean
+  lowStockThreshold?: number | null
+}): number | null {
+  if (typeof product.lowStockThreshold === 'number') {
+    return Math.max(0, product.lowStockThreshold)
+  }
+  return product.isInternalSupply ? 5 : null
+}
+
+/**
  * Descuenta (-1) o devuelve (+1) existencias dentro de una transacción Prisma.
  * Si el stock llega a 0, marca available = false; si sube de 0, marca available = true.
  */

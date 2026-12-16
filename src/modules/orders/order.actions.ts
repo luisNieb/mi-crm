@@ -43,6 +43,7 @@ import {
   redeemLoyaltyRewardInTx,
   reverseLoyaltyForCancelledOrderInTx,
 } from '../loyalty/loyalty.service'
+import { OPEN_SHIFT_REQUIRED_ERROR } from '../cash-register/cash.types'
 
 function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
@@ -162,7 +163,11 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
 
       const dbProducts = productIds.length
         ? await tx.product.findMany({
-            where: { id: { in: productIds }, storeId: store.id },
+            where: {
+              id: { in: productIds },
+              storeId: store.id,
+              isInternalSupply: false,
+            },
             select: {
               id: true,
               name: true,
@@ -349,6 +354,9 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
           customerPhone: customerPhoneStored,
           status: initialStatus,
           source: 'CATALOG',
+          // Los pedidos web nacen sin turno de caja; al marcarse pagados se
+          // vinculan al turno abierto si existe.
+          cashShiftId: null,
           isWholesale: quoted.pricing.isWholesale,
           totalAmount: finalTotal,
           couponCode,
@@ -497,13 +505,28 @@ export async function createManualOrderAction(
     const paymentMethod = parsed.data.paymentMethod ?? 'CASH'
 
     const result = await prisma.$transaction(async (tx) => {
+      // Toda venta/comanda de mostrador requiere un turno de caja abierto.
+      const openCashShift = await tx.cashShift.findFirst({
+        where: { storeId: store.id, status: 'OPEN' },
+        orderBy: { openedAt: 'desc' },
+        select: { id: true },
+      })
+      if (!openCashShift) {
+        throw new Error(OPEN_SHIFT_REQUIRED_ERROR)
+      }
+
       // 1. Leer productos reales de la tienda y recalcular con la lógica pura.
       const productIds = Array.from(
         new Set(parsed.data.items.map((item) => item.productId))
       )
 
       const dbProducts = await tx.product.findMany({
-        where: { id: { in: productIds }, storeId: store.id, isActive: true },
+        where: {
+          id: { in: productIds },
+          storeId: store.id,
+          isActive: true,
+          isInternalSupply: false,
+        },
         select: {
           id: true,
           name: true,
@@ -581,6 +604,7 @@ export async function createManualOrderAction(
           customerPhone,
           status: initialStatus,
           source: 'POS',
+          cashShiftId: openCashShift.id,
           paymentMethod,
           isWholesale: quoted.pricing.isWholesale,
           totalAmount: finalTotalAmount,
@@ -673,6 +697,7 @@ export async function createManualOrderAction(
     revalidatePath('/pedidos')
     revalidatePath('/ventas')
     revalidatePath('/dashboard')
+    revalidatePath('/caja')
     revalidatePath('/inventario')
     revalidatePath(`/${store.slug}`)
 
@@ -841,12 +866,26 @@ async function finalizeOrder(
 
       const now = new Date()
 
+      const openCashShift = await tx.cashShift.findFirst({
+        where: { storeId: store.id, status: 'OPEN' },
+        orderBy: { openedAt: 'desc' },
+        select: { id: true },
+      })
+
+      // Las ventas/comandas POS solo pueden cerrarse con una caja abierta.
+      // Los pedidos web sí pueden cerrarse sin turno; si hay uno abierto se
+      // vinculan a él para que el cobro impacte el arqueo correcto.
+      if (order.source === 'POS' && !openCashShift) {
+        throw new Error(OPEN_SHIFT_REQUIRED_ERROR)
+      }
+
       await tx.order.update({
         where: { id: order.id },
         data: {
           status: 'COMPLETED',
           confirmedAt: now,
           paymentMethod,
+          cashShiftId: openCashShift?.id ?? null,
         },
       })
 
@@ -882,6 +921,7 @@ async function finalizeOrder(
     revalidatePath('/pedidos')
     revalidatePath('/ventas')
     revalidatePath('/dashboard')
+    revalidatePath('/caja')
     revalidatePath('/inventario')
     revalidatePath(`/${store.slug}`)
     return { success: true, completedAt: completedAt.toISOString() }

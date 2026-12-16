@@ -184,13 +184,51 @@ export async function updateProductImageAction(
       where: { id: productId, storeId: store.id },
       select: {
         id: true,
+        originalImage: true,
         processedImage: true,
         secondaryImageUrl: true,
+        isInternalSupply: true,
       },
     })
 
     if (!product) {
       return { success: false, error: 'Producto no encontrado.' }
+    }
+
+    // Los insumos internos no usan imágenes: ignoramos cualquier URL enviada,
+    // limpiamos residuos previos y nunca persistimos nuevos assets.
+    if (product.isInternalSupply) {
+      if (
+        product.originalImage ||
+        product.processedImage ||
+        product.secondaryImageUrl
+      ) {
+        await prisma.product.update({
+          where: { id: product.id },
+          data: {
+            originalImage: null,
+            processedImage: null,
+            secondaryImageUrl: null,
+          },
+        })
+
+        const staleUrls = new Set(
+          [
+            product.originalImage,
+            product.processedImage,
+            product.secondaryImageUrl,
+          ].filter((url): url is string => Boolean(url))
+        )
+        for (const url of staleUrls) {
+          await deleteCloudinaryImageByUrl(url)
+        }
+      }
+
+      revalidatePath('/inventario')
+      revalidatePath('/vender')
+      revalidatePath(`/${store.slug}`)
+
+      return { success: true, imageUrl: null, secondaryImageUrl: null }
     }
 
     const previousImageUrl = product.processedImage

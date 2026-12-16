@@ -2,7 +2,21 @@ export type CashPaymentMethod = 'CASH' | 'TRANSFER' | 'CARD'
 export type CashShiftStatus = 'OPEN' | 'CLOSED'
 export type CashMovementType = 'IN' | 'OUT'
 
+export const OPEN_SHIFT_REQUIRED_ERROR =
+  'Abre un turno de caja para registrar ventas en mostrador o mesas'
+
+export const CASH_EXPENSE_CATEGORIES = [
+  'Insumos',
+  'Envíos',
+  'Servicios',
+  'Mantenimiento',
+  'Otros',
+] as const
+
+export type CashExpenseCategory = (typeof CASH_EXPENSE_CATEGORIES)[number]
+
 export interface CashShiftForCalculation {
+  id?: string
   storeId?: string
   openingAmount: number
   openedAt: Date | string
@@ -17,6 +31,7 @@ export interface CashOrderForCalculation {
   paymentMethod: CashPaymentMethod
   confirmedAt?: Date | string | null
   createdAt: Date | string
+  cashShiftId?: string | null
 }
 
 export interface CashMovementForCalculation {
@@ -76,3 +91,7 @@ export type CloseShiftActionResult =
       difference: number
     }
   | { error: string }
+
+export type RecordCashExpenseActionResult =
+  | { success: true; expenseId: string; deductedFromCash: boolean }
+  | { success: false; error: string }

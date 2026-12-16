@@ -108,7 +108,11 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
         include: orderInclude,
       }),
       prisma.product.findMany({
-        where: { storeId: user.store.id, isActive: true },
+        where: {
+          storeId: user.store.id,
+          isActive: true,
+          isInternalSupply: false,
+        },
         orderBy: { name: 'asc' },
         select: {
           id: true,
