@@ -201,11 +201,18 @@ export function InventoryClientView({
           productId={imageTarget.id}
           productName={imageTarget.name}
           currentImageUrl={imageTarget.processedImage}
+          currentSecondaryImageUrl={imageTarget.secondaryImageUrl}
           onClose={() => setImageTarget(null)}
-          onSaved={(imageUrl) => {
-            handleImageUpdated(imageTarget.id, imageUrl)
+          onSaved={(imageUrl, secondaryImageUrl) => {
+            handleImageUpdated(imageTarget.id, imageUrl, secondaryImageUrl)
             setImageTarget((prev) =>
-              prev ? { ...prev, processedImage: imageUrl } : prev
+              prev
+                ? {
+                    ...prev,
+                    processedImage: imageUrl,
+                    secondaryImageUrl,
+                  }
+                : prev
             )
           }}
         />

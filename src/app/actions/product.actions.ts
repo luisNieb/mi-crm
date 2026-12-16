@@ -8,7 +8,10 @@ import { prisma } from '@/src/lib/prisma'
 import { ColorVariantSchema, ParsedProductSchema } from '@/src/types/catalog'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { normalizePriceOverride } from '@/src/lib/pricing'
-import { deleteCloudinaryImageByUrl } from '@/src/lib/cloudinary'
+import {
+  deleteCloudinaryImageByUrl,
+  extractCloudinaryPublicId,
+} from '@/src/lib/cloudinary'
 import { getCurrentUser } from '@/src/lib/auth'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
@@ -58,10 +61,22 @@ async function getAuthorizedStore() {
   return store
 }
 
+const nullableImageUrlSchema = z.preprocess(
+  (value) => {
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      return trimmed === '' ? null : trimmed
+    }
+    return value
+  },
+  z.string().url('La imagen no es válida.').nullable()
+)
+
 // 1. Guardar nuevo producto generado por IA (o manual)
 const CreateProductInputSchema = ParsedProductSchema.extend({
   originalImage: z.string().url(),
   processedImage: z.string().url(),
+  secondaryImageUrl: nullableImageUrlSchema.optional(),
   trackStock: z.boolean().optional().default(true),
 })
 
@@ -124,6 +139,7 @@ export async function createProductAction(
         wholesalePrice: data.wholesalePrice,
         originalImage: data.originalImage,
         processedImage: data.processedImage,
+        secondaryImageUrl: data.secondaryImageUrl ?? null,
         variants: normalizedVariants,
         trackStock: productTrackStock,
       },
@@ -140,14 +156,18 @@ export async function createProductAction(
   }
 }
 
-// 2. Actualizar la fotografía de un producto existente
+// 2. Actualizar las fotografías de un producto existente
 const UpdateProductImageSchema = z.object({
   productId: z.string().min(1, 'Producto inválido.'),
-  imageUrl: z.string().url('La imagen no es válida.'),
+  imageUrl: z.string().url('La imagen no es válida.').optional(),
   originalImage: z.string().url('La imagen original no es válida.').optional(),
+  secondaryImageUrl: nullableImageUrlSchema.optional(),
 })
 
-export type UpdateProductImageActionResult = ActionResult<{ imageUrl: string }>
+export type UpdateProductImageActionResult = ActionResult<{
+  imageUrl: string
+  secondaryImageUrl: string | null
+}>
 
 export async function updateProductImageAction(
   input: z.infer<typeof UpdateProductImageSchema>
@@ -155,14 +175,18 @@ export async function updateProductImageAction(
   const parsed = UpdateProductImageSchema.safeParse(input)
   if (!parsed.success) return validationFailure(parsed.error)
 
-  const { productId, imageUrl, originalImage } = parsed.data
+  const { productId, imageUrl, originalImage, secondaryImageUrl } = parsed.data
 
   try {
     const store = await getAuthorizedStore()
 
     const product = await prisma.product.findFirst({
       where: { id: productId, storeId: store.id },
-      select: { id: true, processedImage: true },
+      select: {
+        id: true,
+        processedImage: true,
+        secondaryImageUrl: true,
+      },
     })
 
     if (!product) {
@@ -170,25 +194,147 @@ export async function updateProductImageAction(
     }
 
     const previousImageUrl = product.processedImage
+    const previousSecondaryImageUrl = product.secondaryImageUrl
+    const nextImageUrl = imageUrl ?? previousImageUrl
+    const nextSecondaryImageUrl =
+      secondaryImageUrl === undefined
+        ? previousSecondaryImageUrl
+        : secondaryImageUrl
 
     await prisma.product.update({
       where: { id: product.id },
       data: {
-        processedImage: imageUrl,
-        ...(originalImage ? { originalImage } : {}),
+        ...(imageUrl !== undefined ? { processedImage: imageUrl } : {}),
+        ...(imageUrl !== undefined && originalImage ? { originalImage } : {}),
+        ...(secondaryImageUrl !== undefined
+          ? { secondaryImageUrl: nextSecondaryImageUrl }
+          : {}),
       },
     })
 
-    // Liberamos el espacio de la foto anterior solo si realmente cambió.
-    if (previousImageUrl && previousImageUrl !== imageUrl) {
+    // Liberamos el espacio de las fotos anteriores solo si realmente cambiaron.
+    if (previousImageUrl && previousImageUrl !== nextImageUrl) {
       await deleteCloudinaryImageByUrl(previousImageUrl)
+    }
+
+    if (
+      previousSecondaryImageUrl &&
+      previousSecondaryImageUrl !== nextSecondaryImageUrl
+    ) {
+      await deleteCloudinaryImageByUrl(previousSecondaryImageUrl)
     }
 
     revalidatePath('/inventario')
     revalidatePath('/vender')
     revalidatePath(`/${store.slug}`)
 
-    return { success: true, imageUrl }
+    return {
+      success: true,
+      imageUrl: nextImageUrl,
+      secondaryImageUrl: nextSecondaryImageUrl,
+    }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
+/**
+ * Limpia una imagen temporal subida durante el alta/edición de un producto que
+ * el usuario reemplazó o descartó antes de publicar. Nunca elimina una imagen
+ * que ya está persistida en algún producto de la tienda.
+ */
+export async function discardUnsavedProductImageAction(
+  imageUrl: string
+): Promise<ActionResult> {
+  try {
+    const parsed = z
+      .string()
+      .url('La imagen no es válida.')
+      .safeParse(imageUrl)
+    if (!parsed.success) return validationFailure(parsed.error)
+
+    const store = await getAuthorizedStore()
+    const publicId = extractCloudinaryPublicId(parsed.data)
+    const expectedPrefix = `catalogo-expres/${store.slug}/`
+
+    if (!publicId || !publicId.startsWith(expectedPrefix)) {
+      return { success: false, error: 'La imagen no pertenece a esta tienda.' }
+    }
+
+    const storeImages = await prisma.product.findMany({
+      where: { storeId: store.id },
+      select: {
+        processedImage: true,
+        originalImage: true,
+        secondaryImageUrl: true,
+      },
+    })
+
+    const isAlreadyPersisted = storeImages.some((product) =>
+      [
+        product.processedImage,
+        product.originalImage,
+        product.secondaryImageUrl,
+      ].some((url) => extractCloudinaryPublicId(url) === publicId)
+    )
+
+    if (isAlreadyPersisted) {
+      return { success: true }
+    }
+
+    await deleteCloudinaryImageByUrl(parsed.data)
+    return { success: true }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
+// 2.5. Eliminar un producto y liberar sus imágenes de Cloudinary
+export async function deleteProductAction(
+  productId: string
+): Promise<ActionResult> {
+  const parsed = z
+    .object({ productId: z.string().min(1, 'Producto inválido.') })
+    .safeParse({ productId })
+  if (!parsed.success) return validationFailure(parsed.error)
+
+  try {
+    const store = await getAuthorizedStore()
+    const product = await prisma.product.findFirst({
+      where: { id: parsed.data.productId, storeId: store.id },
+      select: {
+        id: true,
+        processedImage: true,
+        originalImage: true,
+        secondaryImageUrl: true,
+      },
+    })
+
+    if (!product) {
+      return { success: false, error: 'Producto no encontrado.' }
+    }
+
+    await prisma.product.delete({ where: { id: product.id } })
+
+    const deletedPublicIds = new Set<string>()
+    for (const url of [
+      product.processedImage,
+      product.originalImage,
+      product.secondaryImageUrl,
+    ]) {
+      const publicId = extractCloudinaryPublicId(url)
+      if (!publicId || deletedPublicIds.has(publicId)) continue
+      deletedPublicIds.add(publicId)
+      await deleteCloudinaryImageByUrl(url)
+    }
+
+    revalidatePath('/inventario')
+    revalidatePath('/vender')
+    revalidatePath('/mesas')
+    revalidatePath('/dashboard')
+    revalidatePath(`/${store.slug}`)
+
+    return { success: true }
   } catch (error) {
     return failure(error)
   }

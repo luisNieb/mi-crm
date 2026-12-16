@@ -9,6 +9,7 @@ export interface PublicProduct {
   wholesalePrice: number
   processedImage: string
   originalImage?: string
+  secondaryImageUrl?: string | null
   trackStock: boolean
   variants: ColorVariant[]
 }

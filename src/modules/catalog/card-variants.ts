@@ -5,6 +5,7 @@ export const CARD_VARIANTS = [
   'premium',
   'compact',
   'wholesale',
+  'boutique',
 ] as const
 
 export type CardVariant = (typeof CARD_VARIANTS)[number]
@@ -88,6 +89,14 @@ export const CARD_VARIANT_GROUPS: CardVariantGroup[] = [
           'Fila horizontal rápida con miniatura, título, precio y botón inmediato para catálogos amplios.',
         recommendedColumns: '1',
         columnsHint: 'Recomendado a 1 columna',
+      },
+      {
+        id: 'boutique',
+        name: 'Vitrina / Boutique',
+        description:
+          'Vitrina limpia tipo e-commerce con foto cuadrada, nombre y precio; ideal para ropa, calzado y accesorios. Al tocar abre el detalle con galería y carrito.',
+        recommendedColumns: '2',
+        columnsHint: 'Recomendado a 2 columnas',
       },
       {
         id: 'wholesale',

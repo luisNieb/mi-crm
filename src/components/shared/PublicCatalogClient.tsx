@@ -59,7 +59,9 @@ function getCatalogGridClasses(
   const desktop =
     cardVariant === 'editorial'
       ? 'sm:grid-cols-2 lg:grid-cols-3'
-      : 'sm:grid-cols-3'
+      : cardVariant === 'boutique'
+        ? 'sm:grid-cols-2 lg:grid-cols-3'
+        : 'sm:grid-cols-3'
   const gap = cardVariant === 'editorial' ? 'gap-4 sm:gap-5' : 'gap-3 sm:gap-4'
 
   return `grid ${mobile} ${desktop} ${gap}`
@@ -328,6 +330,7 @@ export function PublicCatalogClient({
           wholesalePriceLabel={resolvedConfig.wholesalePriceLabel}
           trackStock={trackStock}
           primaryColor={primaryColor}
+          surfaceTheme={normalizedTheme}
           initialColor={detail.color}
           initialSize={detail.size}
           onAddToCart={cart.addItem}

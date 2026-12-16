@@ -90,12 +90,20 @@ export function NuevoProductoClient({
       {creation.step === 'REVIEW' && creation.draft && creation.uploadedUrls && (
         <ProductDraftEditor
           imageUrl={creation.uploadedUrls.processedImage}
+          secondaryPreviewUrl={creation.secondaryPreviewUrl}
+          secondaryImageUrl={creation.secondaryImageUrl}
+          isUploadingSecondary={creation.isUploadingSecondary}
+          secondaryError={creation.secondaryError}
+          onSelectSecondaryImage={(file) =>
+            void creation.handleSelectSecondaryImage(file)
+          }
+          onRemoveSecondaryImage={creation.handleRemoveSecondaryImage}
           draft={creation.draft}
           isSaving={creation.isSaving}
           trackStock={trackStock}
           storeInfo={storeInfo}
           onChange={creation.setDraft}
-          onBack={() => creation.setStep('CAPTURE')}
+          onBack={creation.handleBackToCapture}
           onPublish={(finalDraft, productTrackStock) =>
             creation.publishProduct(
               finalDraft,

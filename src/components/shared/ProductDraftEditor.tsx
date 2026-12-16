@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
 import { ColorVariant, ParsedProduct } from '@/src/types/catalog'
 import { colorNameToHex, ensureHex } from '@/src/lib/color-hex'
 import {
@@ -15,6 +16,12 @@ import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
 
 interface ProductDraftEditorProps {
   imageUrl: string
+  secondaryPreviewUrl?: string | null
+  secondaryImageUrl?: string | null
+  isUploadingSecondary?: boolean
+  secondaryError?: string | null
+  onSelectSecondaryImage?: (file: File) => void
+  onRemoveSecondaryImage?: () => void
   draft: ParsedProduct
   isSaving: boolean
   trackStock: boolean
@@ -27,6 +34,12 @@ interface ProductDraftEditorProps {
 
 export function ProductDraftEditor({
   imageUrl,
+  secondaryPreviewUrl,
+  secondaryImageUrl,
+  isUploadingSecondary = false,
+  secondaryError,
+  onSelectSecondaryImage,
+  onRemoveSecondaryImage,
   draft,
   isSaving,
   trackStock,
@@ -49,6 +62,8 @@ export function ProductDraftEditor({
     return 'S, M, L'
   })()
 
+  const secondaryInputRef = useRef<HTMLInputElement>(null)
+  const secondaryDisplayUrl = secondaryPreviewUrl || secondaryImageUrl
   const [newColor, setNewColor] = useState('')
   const [newSizes, setNewSizes] = useState(suggestedSizes)
   // Solo consideramos el input de tamaño como "escrito" si el usuario lo tocó:
@@ -149,6 +164,14 @@ export function ProductDraftEditor({
     setNewColor('')
     setSizesTouched(false)
     setVariantError(null)
+  }
+
+  const handleSecondaryFileChange = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0]
+    if (file) onSelectSecondaryImage?.(file)
+    event.target.value = ''
   }
 
   const handlePublish = () => {
@@ -294,6 +317,119 @@ export function ProductDraftEditor({
           </p>
         </div>
       </div>
+
+      <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
+        <div>
+          <h2 className="text-sm font-bold text-gray-900">
+            Fotos del {itemSingular}
+          </h2>
+          <p className="mt-0.5 text-xs text-gray-500">
+            La principal aparece en la cuadrícula; la secundaria se muestra en
+            el detalle del producto.
+          </p>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              Foto principal
+            </p>
+            <div className="relative aspect-square overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+              <img
+                src={imageUrl}
+                alt={draft.name}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              Foto secundaria / detalle — opcional
+            </p>
+            <input
+              ref={secondaryInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleSecondaryFileChange}
+              disabled={isUploadingSecondary}
+              className="hidden"
+            />
+
+            {secondaryDisplayUrl ? (
+              <div className="relative aspect-square overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                <img
+                  src={secondaryDisplayUrl}
+                  alt={`Foto secundaria de ${draft.name}`}
+                  className="h-full w-full object-cover"
+                />
+                {isUploadingSecondary ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-white/80 px-2 text-center text-[11px] font-semibold text-gray-700 backdrop-blur-xs">
+                    <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-900 border-t-transparent" />
+                    Optimizando y subiendo...
+                  </div>
+                ) : (
+                  <div className="absolute inset-x-2 bottom-2 flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => secondaryInputRef.current?.click()}
+                      disabled={isUploadingSecondary}
+                      className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-gray-900/85 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xs disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-3 w-3" aria-hidden />
+                      Reemplazar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveSecondaryImage?.()}
+                      disabled={isUploadingSecondary}
+                      className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-white/90 py-1.5 text-[11px] font-semibold text-gray-900 backdrop-blur-xs disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden />
+                      Quitar
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => secondaryInputRef.current?.click()}
+                disabled={isUploadingSecondary}
+                className="flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 px-2 text-center text-gray-600 transition-colors hover:border-gray-900 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isUploadingSecondary ? (
+                  <>
+                    <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-900 border-t-transparent" />
+                    <span className="text-[11px] font-semibold text-gray-700">
+                      Optimizando y subiendo...
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <ImagePlus className="h-5 w-5" aria-hidden />
+                    <span className="text-xs font-semibold text-gray-900">
+                      Agregar foto secundaria
+                    </span>
+                    <span className="text-[10px] leading-snug text-gray-500">
+                      Opcional · se optimiza a WebP
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {secondaryError && (
+              <p
+                role="alert"
+                className="mt-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-[11px] font-medium text-red-700"
+              >
+                {secondaryError}
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs flex flex-col gap-4">
         <Input
@@ -578,6 +714,7 @@ export function ProductDraftEditor({
           fullWidth
           size="lg"
           isLoading={isSaving}
+          disabled={isUploadingSecondary}
           onClick={handlePublish}
         >
           Publicar en mi catálogo

@@ -1150,6 +1150,61 @@ function MinimalProductCard(props: ProductCardProps) {
   )
 }
 
+function BoutiqueProductCard(props: ProductCardProps) {
+  const { product } = props
+  const theme = getSurfaceThemeClasses(props.surfaceTheme)
+  const state = useProductCardState(props)
+  const {
+    selectedUnitPrice,
+    hasVariantPriceRange,
+    minVariantPrice,
+    openDetail,
+  } = state
+
+  return (
+    <article className="min-w-0">
+      <button
+        type="button"
+        onClick={openDetail}
+        aria-label={`Ver detalle de ${product.name}`}
+        className={`group flex w-full cursor-pointer flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+          theme.isDark
+            ? 'focus-visible:ring-slate-300 focus-visible:ring-offset-slate-950'
+            : 'focus-visible:ring-slate-900 focus-visible:ring-offset-white'
+        }`}
+      >
+        <div
+          className={`relative aspect-square w-full overflow-hidden rounded-2xl border ${
+            theme.isDark
+              ? 'border-slate-700/70 bg-slate-800/70'
+              : 'border-slate-200/80 bg-slate-100/80'
+          }`}
+        >
+          <ProductImage
+            product={product}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+          />
+        </div>
+
+        <div className="mt-2.5 flex flex-col gap-0.5 px-0.5">
+          <h2
+            className={`line-clamp-2 text-sm font-medium leading-snug ${theme.heading}`}
+          >
+            {product.name}
+          </h2>
+          <span
+            className={`mt-0.5 text-base font-extrabold tracking-tight ${theme.heading}`}
+          >
+            {hasVariantPriceRange
+              ? `Desde ${formatCatalogPrice(minVariantPrice)}`
+              : formatCatalogPrice(selectedUnitPrice)}
+          </span>
+        </div>
+      </button>
+    </article>
+  )
+}
+
 function WholesaleProductCard(props: ProductCardProps) {
   const {
     product,
@@ -1455,6 +1510,8 @@ export function ProductCard(props: ProductCardProps) {
       return <MinimalProductCard {...props} cardVariant={variant} />
     case 'wholesale':
       return <WholesaleProductCard {...props} cardVariant={variant} />
+    case 'boutique':
+      return <BoutiqueProductCard {...props} cardVariant={variant} />
     case 'classic':
     default:
       return <ClassicProductCard {...props} cardVariant={variant} />

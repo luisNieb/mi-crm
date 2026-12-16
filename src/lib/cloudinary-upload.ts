@@ -4,6 +4,11 @@ export interface UploadedProductImages {
   publicId: string
 }
 
+export interface UploadedSecondaryProductImage {
+  secondaryImageUrl: string
+  publicId: string
+}
+
 export interface UploadedCatalogCover {
   coverUrl: string
   publicId: string
@@ -14,6 +19,15 @@ interface CompressionOptions {
   maxHeight?: number
   quality?: number
   mimeType?: string
+}
+
+// Fotos del catálogo: WebP ligero (~80-120 KB) para cuidar almacenamiento y
+// ancho de banda de Cloudinary sin perder nitidez en tarjetas y detalle.
+const PRODUCT_IMAGE_COMPRESSION: CompressionOptions = {
+  maxWidth: 900,
+  maxHeight: 900,
+  quality: 0.78,
+  mimeType: 'image/webp',
 }
 
 interface CloudinarySignatureResponse {
@@ -177,6 +191,18 @@ export function buildCatalogImageUrls(cloudName: string, publicId: string) {
 }
 
 /**
+ * URL optimizada para la segunda foto (ángulo adicional o detalle). Conserva
+ * el contexto natural de la toma, sin remoción de fondo.
+ */
+export function buildSecondaryProductImageUrl(
+  cloudName: string,
+  publicId: string
+) {
+  const baseUrl = `https://res.cloudinary.com/${cloudName}/image/upload`
+  return `${baseUrl}/f_auto,q_auto,w_900/${publicId}`
+}
+
+/**
  * Flujo completo cliente: Comprime -> Pide firma -> Sube a Cloudinary -> Devuelve URLs
  */
 export async function uploadProductPhoto(
@@ -184,12 +210,10 @@ export async function uploadProductPhoto(
   options: { removeBackground?: boolean } = { removeBackground: true }
 ): Promise<UploadedProductImages> {
   // 1. Comprimir en el dispositivo del usuario
-  const compressedBlob = await compressImageForUpload(file, {
-    maxWidth: 1400,
-    maxHeight: 1400,
-    quality: 0.85,
-    mimeType: 'image/jpeg',
-  })
+  const compressedBlob = await compressImageForUpload(
+    file,
+    PRODUCT_IMAGE_COMPRESSION
+  )
 
   // 2. Firmar y subir directamente a Cloudinary
   const uploaded = await uploadBlobToCloudinary(
@@ -205,6 +229,32 @@ export async function uploadProductPhoto(
   return {
     originalImage,
     processedImage: options.removeBackground ? processedImage : originalImage,
+    publicId: uploaded.public_id,
+  }
+}
+
+/**
+ * Sube la segunda foto opcional del producto (detalle o ángulo adicional) con
+ * la misma compresión WebP (900 px, 0.78) que la foto principal.
+ */
+export async function uploadProductSecondaryPhoto(
+  file: File
+): Promise<UploadedSecondaryProductImage> {
+  const compressedBlob = await compressImageForUpload(
+    file,
+    PRODUCT_IMAGE_COMPRESSION
+  )
+
+  const uploaded = await uploadBlobToCloudinary(
+    compressedBlob,
+    `producto-detalle.${getBlobExtension(compressedBlob)}`
+  )
+
+  return {
+    secondaryImageUrl: buildSecondaryProductImageUrl(
+      uploaded.cloudName,
+      uploaded.public_id
+    ),
     publicId: uploaded.public_id,
   }
 }

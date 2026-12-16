@@ -78,6 +78,7 @@ const UpdateStoreSettingsSchema = z.object({
       'premium',
       'compact',
       'wholesale',
+      'boutique',
     ])
     .default('classic'),
   bgPattern: z

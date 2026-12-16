@@ -22,6 +22,7 @@ export interface InventoryProduct {
   retailPrice: number
   wholesalePrice: number
   processedImage: string
+  secondaryImageUrl?: string | null
   isActive: boolean
   trackStock: boolean
   variants: ColorVariant[]
@@ -288,13 +289,24 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     }
   }
 
-  // 4. Actualización instantánea de la foto tras guardarla en el modal
-  const handleImageUpdated = (productId: string, imageUrl: string) => {
+  // 4. Actualización instantánea de las fotos tras guardarlas en el modal
+  const handleImageUpdated = (
+    productId: string,
+    imageUrl: string,
+    secondaryImageUrl?: string | null
+  ) => {
     setError(null)
     setProducts((prev) =>
       prev.map((product) =>
         product.id === productId
-          ? { ...product, processedImage: imageUrl }
+          ? {
+              ...product,
+              processedImage: imageUrl,
+              secondaryImageUrl:
+                secondaryImageUrl === undefined
+                  ? product.secondaryImageUrl
+                  : secondaryImageUrl,
+            }
           : product
       )
     )

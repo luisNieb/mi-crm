@@ -1,23 +1,31 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
-import { uploadProductPhoto } from '@/src/lib/cloudinary-upload'
-import { updateProductImageAction } from '@/src/app/actions/product.actions'
+import {
+  uploadProductPhoto,
+  uploadProductSecondaryPhoto,
+} from '@/src/lib/cloudinary-upload'
+import {
+  discardUnsavedProductImageAction,
+  updateProductImageAction,
+} from '@/src/app/actions/product.actions'
 
 interface UpdateProductImageModalProps {
   productId: string
   productName: string
   currentImageUrl: string
+  currentSecondaryImageUrl?: string | null
   onClose: () => void
-  onSaved: (imageUrl: string) => void
+  onSaved: (imageUrl: string, secondaryImageUrl: string | null) => void
 }
 
 type SaveStatus = 'idle' | 'uploading' | 'saving' | 'success'
 
 const GENERIC_ERROR =
-  'No pudimos actualizar la foto. Revisa tu conexión e intenta de nuevo.'
+  'No pudimos actualizar las fotos. Revisa tu conexión e intenta de nuevo.'
 
 // Nunca mostramos JSON crudo ni detalles técnicos de Cloudinary en la UI.
 function friendlyError(error: unknown): string {
@@ -34,19 +42,35 @@ function friendlyError(error: unknown): string {
   return looksTechnical ? GENERIC_ERROR : raw
 }
 
+function discardTempImage(url: string | null | undefined) {
+  if (!url) return
+  void discardUnsavedProductImageAction(url).catch(() => {
+    // La limpieza es best-effort: no debe interrumpir la edición.
+  })
+}
+
 export function UpdateProductImageModal({
   productId,
   productName,
   currentImageUrl,
+  currentSecondaryImageUrl = null,
   onClose,
   onSaved,
 }: UpdateProductImageModalProps) {
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const galleryInputRef = useRef<HTMLInputElement>(null)
+  const secondaryInputRef = useRef<HTMLInputElement>(null)
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [removeBg, setRemoveBg] = useState(false)
+
+  const [secondaryFile, setSecondaryFile] = useState<File | null>(null)
+  const [secondaryPreviewUrl, setSecondaryPreviewUrl] = useState<string | null>(
+    null
+  )
+  const [removeSecondary, setRemoveSecondary] = useState(false)
+
   const [status, setStatus] = useState<SaveStatus>('idle')
   const [error, setError] = useState<string | null>(null)
 
@@ -57,6 +81,22 @@ export function UpdateProductImageModal({
       if (previewUrl) URL.revokeObjectURL(previewUrl)
     }
   }, [previewUrl])
+
+  useEffect(() => {
+    return () => {
+      if (secondaryPreviewUrl) URL.revokeObjectURL(secondaryPreviewUrl)
+    }
+  }, [secondaryPreviewUrl])
+
+  const displaySecondaryUrl =
+    secondaryPreviewUrl ||
+    (removeSecondary ? null : currentSecondaryImageUrl) ||
+    null
+
+  const hasSecondaryChange = Boolean(
+    secondaryFile || (removeSecondary && currentSecondaryImageUrl)
+  )
+  const hasAnyChange = Boolean(selectedFile || hasSecondaryChange)
 
   const handleSelectFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -76,36 +116,93 @@ export function UpdateProductImageModal({
     event.target.value = ''
   }
 
+  const handleSelectSecondaryFile = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setError('Selecciona un archivo de imagen válido.')
+      return
+    }
+
+    setSecondaryFile(file)
+    setSecondaryPreviewUrl(URL.createObjectURL(file))
+    setRemoveSecondary(false)
+    setError(null)
+    setStatus('idle')
+  }
+
+  const handleSecondaryFileChange = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0]
+    if (file) handleSelectSecondaryFile(file)
+    event.target.value = ''
+  }
+
+  const handleRemoveSecondary = () => {
+    setSecondaryFile(null)
+    setSecondaryPreviewUrl(null)
+    setRemoveSecondary(Boolean(currentSecondaryImageUrl))
+    setError(null)
+    setStatus('idle')
+  }
+
   const handleSave = async () => {
-    if (!selectedFile) {
-      setError('Primero toma o selecciona una nueva foto.')
+    if (!hasAnyChange) {
+      setError('Primero toma o selecciona una nueva foto o ajusta la secundaria.')
       return
     }
 
     setError(null)
     setStatus('uploading')
 
+    let uploadedMain: Awaited<ReturnType<typeof uploadProductPhoto>> | null =
+      null
+    let uploadedSecondary: Awaited<
+      ReturnType<typeof uploadProductSecondaryPhoto>
+    > | null = null
+
     try {
-      const uploaded = await uploadProductPhoto(selectedFile, { removeBackground: removeBg })
+      if (selectedFile) {
+        uploadedMain = await uploadProductPhoto(selectedFile, {
+          removeBackground: removeBg,
+        })
+      }
+
+      if (secondaryFile) {
+        uploadedSecondary = await uploadProductSecondaryPhoto(secondaryFile)
+      }
 
       setStatus('saving')
 
       const result = await updateProductImageAction({
         productId,
-        imageUrl: uploaded.processedImage,
-        originalImage: uploaded.originalImage,
+        ...(uploadedMain
+          ? {
+              imageUrl: uploadedMain.processedImage,
+              originalImage: uploadedMain.originalImage,
+            }
+          : {}),
+        ...(uploadedSecondary
+          ? { secondaryImageUrl: uploadedSecondary.secondaryImageUrl }
+          : removeSecondary
+            ? { secondaryImageUrl: null }
+            : {}),
       })
 
       if (!result.success) {
+        discardTempImage(uploadedMain?.processedImage)
+        discardTempImage(uploadedSecondary?.secondaryImageUrl)
         setError(result.error)
         setStatus('idle')
         return
       }
 
       setStatus('success')
-      onSaved(result.imageUrl)
+      onSaved(result.imageUrl, result.secondaryImageUrl)
     } catch (err) {
-      setError(friendlyError(err))
+      const message = friendlyError(err)
+      discardTempImage(uploadedMain?.processedImage)
+      discardTempImage(uploadedSecondary?.secondaryImageUrl)
+      setError(message)
       setStatus('idle')
     }
   }
@@ -124,7 +221,7 @@ export function UpdateProductImageModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="update-product-image-title"
-        className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+        className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
@@ -133,7 +230,7 @@ export function UpdateProductImageModal({
               id="update-product-image-title"
               className="truncate text-sm font-extrabold text-gray-900"
             >
-              Cambiar foto del producto
+              Fotos del producto
             </h3>
             <p className="truncate text-[11px] text-gray-500">{productName}</p>
           </div>
@@ -156,10 +253,11 @@ export function UpdateProductImageModal({
               </span>
               <div>
                 <p className="text-sm font-bold text-emerald-900">
-                  ¡Foto actualizada!
+                  ¡Fotos actualizadas!
                 </p>
                 <p className="mt-1 text-xs text-emerald-700">
-                  La imagen anterior se eliminó de Cloudinary.
+                  Las imágenes anteriores reemplazadas se eliminaron de
+                  Cloudinary.
                 </p>
               </div>
               <Button type="button" className="mt-1" onClick={onClose}>
@@ -167,10 +265,10 @@ export function UpdateProductImageModal({
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4">
               <div>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                  Foto actual
+                  Foto principal actual
                 </p>
                 <div className="overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
                   <img
@@ -194,6 +292,13 @@ export function UpdateProductImageModal({
                 type="file"
                 accept="image/*"
                 onChange={handleFileChange}
+                className="hidden"
+              />
+              <input
+                ref={secondaryInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleSecondaryFileChange}
                 className="hidden"
               />
 
@@ -221,7 +326,7 @@ export function UpdateProductImageModal({
               ) : (
                 <div>
                   <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                    Nueva foto
+                    Nueva foto principal
                   </p>
                   <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
                     <img
@@ -259,12 +364,64 @@ export function UpdateProductImageModal({
                   onChange={(event) => setRemoveBg(event.target.checked)}
                   className="h-4 w-4 rounded border-gray-300 text-gray-900"
                 />
-                <span>Quitar fondo IA</span>
+                <span>Quitar fondo IA a la foto principal</span>
               </label>
 
+              {/* Foto secundaria opcional (detalle / ángulo adicional) */}
+              <div className="border-t border-gray-100 pt-3">
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  Foto secundaria / detalle — opcional
+                </p>
+
+                {displaySecondaryUrl ? (
+                  <div className="relative h-36 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                    <img
+                      src={displaySecondaryUrl}
+                      alt={`Foto secundaria de ${productName}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-x-2 bottom-2 flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => secondaryInputRef.current?.click()}
+                        disabled={isBusy}
+                        className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-gray-900/85 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xs disabled:opacity-50"
+                      >
+                        <RefreshCw className="h-3 w-3" aria-hidden />
+                        Reemplazar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveSecondary}
+                        disabled={isBusy}
+                        className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-white/90 py-1.5 text-[11px] font-semibold text-gray-900 backdrop-blur-xs disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden />
+                        Quitar
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => secondaryInputRef.current?.click()}
+                    disabled={isBusy}
+                    className="flex h-20 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 text-gray-600 transition-colors hover:border-gray-900 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <ImagePlus className="h-4 w-4" aria-hidden />
+                    <span className="text-xs font-semibold text-gray-900">
+                      Agregar foto secundaria
+                    </span>
+                    <span className="text-[10px] text-gray-500">
+                      Se muestra en el detalle del producto
+                    </span>
+                  </button>
+                )}
+              </div>
+
               <p className="text-[11px] leading-relaxed text-gray-500">
-                Al guardar, la foto anterior se eliminará automáticamente de
-                Cloudinary para liberar espacio.
+                Al guardar, las fotos anteriores reemplazadas o eliminadas se
+                eliminarán automáticamente de Cloudinary para liberar espacio.
               </p>
 
               {isBusy && (
@@ -274,7 +431,7 @@ export function UpdateProductImageModal({
                 >
                   <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-900 border-t-transparent" />
                   {status === 'uploading'
-                    ? 'Subiendo nueva imagen...'
+                    ? 'Subiendo nuevas imágenes...'
                     : 'Guardando...'}
                 </div>
               )}
@@ -306,14 +463,14 @@ export function UpdateProductImageModal({
               type="button"
               className="flex-1"
               isLoading={isBusy}
-              disabled={!selectedFile}
+              disabled={!hasAnyChange}
               onClick={handleSave}
             >
               {status === 'uploading'
-                ? 'Subiendo nueva imagen...'
+                ? 'Subiendo imágenes...'
                 : status === 'saving'
                   ? 'Guardando...'
-                  : 'Guardar foto'}
+                  : 'Guardar fotos'}
             </Button>
           </div>
         )}

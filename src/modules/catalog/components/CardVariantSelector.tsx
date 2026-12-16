@@ -67,6 +67,20 @@ function VariantPreview({ variant }: { variant: CardVariant }) {
     )
   }
 
+  if (variant === 'boutique') {
+    return (
+      <div className="h-20 overflow-hidden rounded-lg border border-gray-200 bg-white p-1.5">
+        <div className="flex h-11 items-center justify-center rounded-md bg-slate-100">
+          <div className="h-8 w-8 rounded-md bg-slate-300" />
+        </div>
+        <div className="mt-1.5 space-y-1 px-0.5">
+          <div className="h-1.5 w-2/3 rounded bg-slate-300" />
+          <div className="h-2 w-1/3 rounded bg-slate-800" />
+        </div>
+      </div>
+    )
+  }
+
   if (variant === 'compact') {
     return (
       <div className="flex h-20 items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-2">
@@ -146,7 +160,9 @@ export function CardVariantSelector({
           <div
             role="radiogroup"
             aria-label={group.title}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+            className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
+              group.options.length > 3 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+            }`}
           >
             {group.options.map((option) => {
               const active = value === option.id

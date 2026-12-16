@@ -1,9 +1,14 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type TouchEvent } from 'react'
+import { ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
 import { Chip } from '@/src/components/ui/Chip'
+import {
+  getSurfaceThemeClasses,
+  type SurfaceTheme,
+} from '@/src/modules/catalog/brand-theme'
 import type {
   PublicAddToCart,
   PublicProduct,
@@ -19,6 +24,7 @@ interface ProductDetailModalProps {
   wholesalePriceLabel: string
   trackStock: boolean
   primaryColor: string
+  surfaceTheme?: SurfaceTheme
   /** Variante activa en la tarjeta desde la que se abrió el detalle. */
   initialColor: string
   initialSize: string
@@ -50,12 +56,16 @@ export function ProductDetailModal({
   wholesalePriceLabel,
   trackStock,
   primaryColor,
+  surfaceTheme = 'light',
   initialColor,
   initialSize,
   onAddToCart,
   onClose,
 }: ProductDetailModalProps) {
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const touchStartXRef = useRef<number | null>(null)
+  const theme = getSurfaceThemeClasses(surfaceTheme)
+  const chipTheme = theme.isDark ? 'dark' : 'light'
   const productTracksStock = trackStock && product.trackStock
   const canBuySize = (size: SizeVariant) =>
     isSizePurchasable(size, trackStock, product.trackStock)
@@ -79,7 +89,9 @@ export function ProductDetailModal({
 
   const [selectedColor, setSelectedColor] = useState(initialColorValue)
   const [selectedSize, setSelectedSize] = useState(initialSizeValue)
+  const [quantity, setQuantity] = useState(1)
   const [justAdded, setJustAdded] = useState(false)
+  const [activeImageIndex, setActiveImageIndex] = useState(0)
 
   const activeVariant = product.variants.find(
     (variant) => variant.color === selectedColor
@@ -115,17 +127,68 @@ export function ProductDetailModal({
     ? activeVariant.sizes.some((size) => canBuySize(size))
     : product.variants.length === 0
 
-  const imageUrl = product.processedImage || product.originalImage
+  const variantGroupCount =
+    product.variants.length === 0
+      ? 0
+      : activeVariant && activeVariant.sizes.length > 0
+        ? 2
+        : 1
 
-  // Cierre con Escape
+  const mainImageUrl = product.processedImage || product.originalImage
+  const images: string[] = []
+  for (const url of [mainImageUrl, product.secondaryImageUrl]) {
+    if (url && !images.includes(url)) images.push(url)
+  }
+  const hasMultipleImages = images.length > 1
+  const safeImageIndex = Math.min(
+    activeImageIndex,
+    Math.max(0, images.length - 1)
+  )
+
+  // Cuando hay control de stock mostramos las piezas disponibles de la talla
+  // seleccionada (o el total del producto si no hay una talla activa).
+  const stockBadgeValue = (() => {
+    if (!productTracksStock) return null
+    if (selectedSizeObj && typeof selectedSizeObj.stock === 'number') {
+      return Math.max(0, selectedSizeObj.stock)
+    }
+    const knownStocks = product.variants
+      .flatMap((variant) => variant.sizes.map((size) => size.stock))
+      .filter((stock): stock is number => typeof stock === 'number')
+    if (knownStocks.length === 0) return null
+    return knownStocks.reduce((sum, stock) => sum + Math.max(0, stock), 0)
+  })()
+
+  const quantityLimit =
+    productTracksStock &&
+    selectedSizeObj &&
+    typeof selectedSizeObj.stock === 'number' &&
+    selectedSizeObj.stock > 0
+      ? selectedSizeObj.stock
+      : 99
+  const effectiveQuantity = Math.max(1, Math.min(quantity, quantityLimit))
+
+  // Cierre con Escape y navegación con flechas cuando hay galería.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        onClose()
+        return
+      }
+      if (images.length < 2) return
+      if (event.key === 'ArrowLeft') {
+        setActiveImageIndex((prev) =>
+          prev <= 0 ? images.length - 1 : prev - 1
+        )
+      }
+      if (event.key === 'ArrowRight') {
+        setActiveImageIndex((prev) => (prev + 1) % images.length)
+      }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [onClose, images.length])
 
   // Bloquea el scroll del catálogo mientras el detalle está abierto
   useEffect(() => {
@@ -147,6 +210,13 @@ export function ProductDetailModal({
     setSelectedColor(color)
     const variant = product.variants.find((v) => v.color === color)
     setSelectedSize(variant?.sizes.find((size) => canBuySize(size))?.size || '')
+    setQuantity(1)
+    setJustAdded(false)
+  }
+
+  const handleSelectSize = (size: string) => {
+    setSelectedSize(size)
+    setQuantity(1)
     setJustAdded(false)
   }
 
@@ -160,22 +230,76 @@ export function ProductDetailModal({
         ? selectedSizeObj.stock
         : undefined
 
-    onAddToCart({
-      productId: product.id,
-      productName: product.name,
-      color: selectedColor,
-      size: selectedSize || 'Única',
-      retailPrice: product.retailPrice,
-      wholesalePrice: product.wholesalePrice,
-      variantPriceOverride: selectedPriceOverride,
-      maxStock,
-    })
+    onAddToCart(
+      {
+        productId: product.id,
+        productName: product.name,
+        color: selectedColor,
+        size: selectedSize || 'Única',
+        retailPrice: product.retailPrice,
+        wholesalePrice: product.wholesalePrice,
+        variantPriceOverride: selectedPriceOverride,
+        maxStock,
+      },
+      effectiveQuantity
+    )
 
     setJustAdded(true)
 
     // Igual que en la tarjeta, mostramos confirmación y luego cerramos.
     closeTimerRef.current = setTimeout(() => onClose(), 900)
   }
+
+  const goToImage = (nextIndex: number) => {
+    if (images.length < 2) return
+    setActiveImageIndex(
+      ((nextIndex % images.length) + images.length) % images.length
+    )
+  }
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    touchStartXRef.current = event.touches[0]?.clientX ?? null
+  }
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const startX = touchStartXRef.current
+    touchStartXRef.current = null
+    if (startX === null || images.length < 2) return
+    const endX = event.changedTouches[0]?.clientX
+    if (typeof endX !== 'number') return
+    const delta = endX - startX
+    if (Math.abs(delta) < 40) return
+    if (delta < 0) {
+      goToImage(safeImageIndex + 1)
+    } else {
+      goToImage(safeImageIndex - 1)
+    }
+  }
+
+  const brandActionStyle =
+    hasAvailableSizes && !justAdded
+      ? {
+          backgroundColor: `var(--brand-primary, ${primaryColor})`,
+          color: 'var(--brand-primary-fg, #ffffff)',
+        }
+      : justAdded
+        ? { backgroundColor: '#059669', color: '#ffffff' }
+        : undefined
+
+  const stockBadgeClasses =
+    stockBadgeValue === null
+      ? ''
+      : stockBadgeValue <= 0
+        ? theme.isDark
+          ? 'border-red-800/60 bg-red-950/50 text-red-300'
+          : 'border-red-200 bg-red-50 text-red-700'
+        : stockBadgeValue <= 3
+          ? theme.isDark
+            ? 'border-amber-700/60 bg-amber-950/50 text-amber-300'
+            : 'border-amber-200 bg-amber-50 text-amber-700'
+          : theme.isDark
+            ? 'border-emerald-700/50 bg-emerald-950/50 text-emerald-300'
+            : 'border-emerald-100 bg-emerald-50 text-emerald-700'
 
   return (
     <div
@@ -186,19 +310,46 @@ export function ProductDetailModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="product-detail-title"
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-2xl"
+        className={`flex max-h-[92dvh] w-full max-w-lg flex-col overflow-y-auto overscroll-contain rounded-t-2xl shadow-2xl sm:max-h-[88dvh] sm:rounded-2xl ${theme.panel} ${theme.text}`}
         onClick={(event) => event.stopPropagation()}
       >
-        {/* Imagen ampliada */}
-        <div className="relative shrink-0 bg-gray-100">
-          <img
-            src={imageUrl}
-            alt={product.name}
-            className="h-60 w-full object-contain sm:h-80"
-          />
+        {/* Galería / Carrusel editorial a sangre completa */}
+        <div
+          className={`relative aspect-[3/4] max-h-[540px] w-full shrink-0 touch-pan-y overflow-hidden ${theme.imageBg}`}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={() => {
+            touchStartXRef.current = null
+          }}
+        >
+          <div
+            className="flex h-full w-full transition-transform duration-300 ease-out"
+            style={{ transform: `translateX(-${safeImageIndex * 100}%)` }}
+          >
+            {images.map((imageUrl, index) => (
+              <div key={imageUrl} className="h-full w-full shrink-0">
+                <img
+                  src={imageUrl}
+                  alt={
+                    index === 0
+                      ? product.name
+                      : `${product.name} — detalle ${index}`
+                  }
+                  className="h-full w-full select-none object-cover object-top"
+                  draggable={false}
+                />
+              </div>
+            ))}
+          </div>
 
           {product.category && (
-            <span className="absolute left-3 top-3 max-w-[calc(100%_-_4rem)] truncate rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-gray-800 backdrop-blur-xs">
+            <span
+              className={`absolute left-3 top-3 max-w-[calc(100%_-_7.5rem)] truncate rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm backdrop-blur-md ${
+                theme.isDark
+                  ? 'bg-slate-900/75 text-slate-100'
+                  : 'bg-white/80 text-gray-800 dark:bg-slate-900/75 dark:text-slate-100'
+              }`}
+            >
               {product.category}
             </span>
           )}
@@ -207,52 +358,143 @@ export function ProductDetailModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar detalle del producto"
-            className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-sm font-bold text-gray-800 shadow-sm backdrop-blur-xs transition-colors hover:bg-white cursor-pointer"
+            className={`absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full shadow-sm backdrop-blur-md transition-colors cursor-pointer ${
+              theme.isDark
+                ? 'bg-slate-900/75 text-slate-100 hover:bg-slate-900/90'
+                : 'bg-white/80 text-gray-800 hover:bg-white/95 dark:bg-slate-900/75 dark:text-slate-100'
+            }`}
           >
-            ✕
+            <X className="h-4 w-4" aria-hidden />
           </button>
+
+          {hasMultipleImages && (
+            <>
+              <button
+                type="button"
+                onClick={() => goToImage(safeImageIndex - 1)}
+                aria-label="Imagen anterior"
+                className={`absolute left-2 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full shadow-sm backdrop-blur-md transition-colors cursor-pointer ${
+                  theme.isDark
+                    ? 'bg-slate-900/75 text-slate-100 hover:bg-slate-900/90'
+                    : 'bg-white/80 text-gray-800 hover:bg-white/95 dark:bg-slate-900/75 dark:text-slate-100'
+                }`}
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => goToImage(safeImageIndex + 1)}
+                aria-label="Siguiente imagen"
+                className={`absolute right-2 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full shadow-sm backdrop-blur-md transition-colors cursor-pointer ${
+                  theme.isDark
+                    ? 'bg-slate-900/75 text-slate-100 hover:bg-slate-900/90'
+                    : 'bg-white/80 text-gray-800 hover:bg-white/95 dark:bg-slate-900/75 dark:text-slate-100'
+                }`}
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden />
+              </button>
+
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center bg-gradient-to-t from-black/30 to-transparent px-3 pb-3 pt-8">
+                <div className="pointer-events-auto flex items-center gap-1.5">
+                  {images.map((imageUrl, index) => {
+                    const active = index === safeImageIndex
+                    return (
+                      <button
+                        key={imageUrl}
+                        type="button"
+                        onClick={() => goToImage(index)}
+                        aria-label={`Ver imagen ${index + 1} de ${images.length}`}
+                        aria-current={active ? 'true' : undefined}
+                        style={
+                          active
+                            ? {
+                                backgroundColor: `var(--brand-primary, ${primaryColor})`,
+                              }
+                            : undefined
+                        }
+                        className={`h-2 cursor-pointer rounded-full transition-all ${
+                          active
+                            ? 'w-5'
+                            : `w-2 ${
+                                theme.isDark ? 'bg-slate-300/60' : 'bg-white/70'
+                              }`
+                        }`}
+                      />
+                    )
+                  })}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
-          <h2
-            id="product-detail-title"
-            className="text-lg font-extrabold leading-snug text-gray-900 sm:text-xl"
-          >
-            {product.name}
-          </h2>
-
-          {product.description ? (
-            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-600">
-              {product.description}
-            </p>
-          ) : (
-            <p className="mt-2 text-xs italic text-gray-400">
-              Sin descripción disponible.
-            </p>
-          )}
+        <div className="px-4 py-4 sm:px-5">
+          <div className="flex items-start justify-between gap-3">
+            <h2
+              id="product-detail-title"
+              className={`text-lg font-extrabold leading-snug sm:text-xl ${theme.heading}`}
+            >
+              {product.name}
+            </h2>
+            {stockBadgeValue !== null && (
+              <span
+                className={`mt-0.5 shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${stockBadgeClasses}`}
+              >
+                Stock: {stockBadgeValue}
+              </span>
+            )}
+          </div>
 
           {/* Precios */}
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <div>
-              <span className="block text-[10px] font-semibold uppercase tracking-wide text-gray-400">
-                {retailPriceLabel}
-              </span>
+          <div className="mt-3 flex flex-wrap items-baseline gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-1.5">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                    theme.isDark
+                      ? 'bg-slate-800 text-slate-300'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {retailPriceLabel}
+                </span>
+                <span
+                  className={`text-2xl font-extrabold leading-none tracking-tight ${theme.heading}`}
+                >
+                  {formatPrice(selectedUnitPrice)}
+                </span>
+              </div>
               {hasVariantPriceRange && (
-                <span className="block text-[10px] font-semibold text-emerald-600">
+                <span
+                  className={`mt-1 block text-[10px] font-semibold ${
+                    theme.isDark ? 'text-emerald-400' : 'text-emerald-600'
+                  }`}
+                >
                   Desde {formatPrice(minVariantPrice)}
                 </span>
               )}
-              <span className="text-xl font-extrabold text-gray-900">
-                {formatPrice(selectedUnitPrice)}
-              </span>
             </div>
 
             {product.wholesalePrice > 0 && (
-              <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-1.5">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+              <div
+                className={`inline-flex items-baseline gap-1.5 rounded-full border px-2.5 py-1.5 ${
+                  theme.isDark
+                    ? 'border-emerald-700/50 bg-emerald-950/50'
+                    : 'border-emerald-100 bg-emerald-50'
+                }`}
+              >
+                <span
+                  className={`text-[10px] font-semibold uppercase tracking-wide ${
+                    theme.isDark ? 'text-emerald-300' : 'text-emerald-700'
+                  }`}
+                >
                   {wholesalePriceLabel}
                 </span>
-                <span className="text-base font-extrabold text-emerald-700">
+                <span
+                  className={`text-sm font-extrabold leading-none ${
+                    theme.isDark ? 'text-emerald-300' : 'text-emerald-700'
+                  }`}
+                >
                   {formatPrice(product.wholesalePrice)}
                 </span>
               </div>
@@ -261,109 +503,186 @@ export function ProductDetailModal({
 
           {/* Selectores de variantes */}
           {product.variants.length > 0 && (
-            <div className="mt-4 flex flex-col gap-4 border-t border-gray-100 pt-4">
-              <div>
-                <span className="text-[11px] font-medium text-gray-500">
-                  {option1Label}:{' '}
-                  <strong className="text-gray-800">{selectedColor}</strong>
-                </span>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {product.variants.map((variant) => {
-                    const anyStock = variant.sizes.some((size) =>
-                      canBuySize(size)
-                    )
-
-                    return (
-                      <Chip
-                        key={variant.color}
-                        size="sm"
-                        label={variant.color}
-                        active={selectedColor === variant.color}
-                        strikethrough={!anyStock}
-                        onClick={() => handleSelectColor(variant.color)}
-                      />
-                    )
-                  })}
-                </div>
-              </div>
-
-              {activeVariant && (
-                <div>
-                  <span className="text-[11px] font-medium text-gray-500">
-                    {option2Label}:
+            <div className={`mt-4 border-t pt-4 ${theme.border}`}>
+              <div
+                className={`grid items-start gap-4 ${
+                  variantGroupCount >= 2 ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                <div className="min-w-0">
+                  <span
+                    className={`block truncate text-[11px] font-medium ${theme.muted}`}
+                  >
+                    {option1Label}:{' '}
+                    <strong className={theme.heading}>{selectedColor}</strong>
                   </span>
                   <div className="mt-1.5 flex flex-wrap gap-2">
-                    {activeVariant.sizes.map((size) => {
-                      const isSoldOut =
-                        productTracksStock &&
-                        typeof size.stock === 'number' &&
-                        size.stock <= 0
-                      const isUnavailable = product.trackStock
-                        ? !size.available || isSoldOut
-                        : false
-                      const isLowStock =
-                        !isUnavailable &&
-                        productTracksStock &&
-                        typeof size.stock === 'number' &&
-                        size.stock > 0 &&
-                        size.stock <= 3
+                    {product.variants.map((variant) => {
+                      const anyStock = variant.sizes.some((size) =>
+                        canBuySize(size)
+                      )
 
                       return (
-                        <div
-                          key={size.size}
-                          className="flex flex-col items-center gap-0.5"
-                        >
-                          <Chip
-                            size="sm"
-                            label={size.size}
-                            active={
-                              selectedSize === size.size && !isUnavailable
-                            }
-                            strikethrough={isUnavailable}
-                            onClick={() => {
-                              if (!isUnavailable) {
-                                setSelectedSize(size.size)
-                                setJustAdded(false)
-                              }
-                            }}
-                          />
-                          {isSoldOut ? (
-                            <span className="text-[10px] font-medium text-gray-400">
-                              Agotado
-                            </span>
-                          ) : isLowStock ? (
-                            <span className="text-[10px] font-semibold text-amber-600">
-                              ¡Últimas {size.stock}!
-                            </span>
-                          ) : null}
-                        </div>
+                        <Chip
+                          key={variant.color}
+                          size="md"
+                          theme={chipTheme}
+                          label={variant.color}
+                          active={selectedColor === variant.color}
+                          strikethrough={!anyStock}
+                          onClick={() => handleSelectColor(variant.color)}
+                        />
                       )
                     })}
                   </div>
                 </div>
-              )}
+
+                {activeVariant && activeVariant.sizes.length > 0 && (
+                  <div className="min-w-0">
+                    <span
+                      className={`block truncate text-[11px] font-medium ${theme.muted}`}
+                    >
+                      {option2Label}:{' '}
+                      <strong className={theme.heading}>
+                        {selectedSize || '—'}
+                      </strong>
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                      {activeVariant.sizes.map((size) => {
+                        const isSoldOut =
+                          productTracksStock &&
+                          typeof size.stock === 'number' &&
+                          size.stock <= 0
+                        const isUnavailable = product.trackStock
+                          ? !size.available || isSoldOut
+                          : false
+                        const hasOwnLowStock =
+                          !isUnavailable &&
+                          productTracksStock &&
+                          typeof size.stock === 'number' &&
+                          size.stock > 0 &&
+                          size.stock <= 2
+
+                        return (
+                          <span
+                            key={size.size}
+                            className="relative inline-flex"
+                          >
+                            <Chip
+                              size="md"
+                              theme={chipTheme}
+                              label={size.size}
+                              active={
+                                selectedSize === size.size && !isUnavailable
+                              }
+                              strikethrough={isUnavailable}
+                              onClick={() => {
+                                if (!isUnavailable) {
+                                  handleSelectSize(size.size)
+                                }
+                              }}
+                            />
+                            {hasOwnLowStock && (
+                              <span
+                                title={`Poco stock: ${size.stock}`}
+                                aria-label={`Poco stock: ${size.stock} piezas`}
+                                className={`pointer-events-none absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 bg-amber-500 ${
+                                  theme.isDark
+                                    ? 'border-slate-900'
+                                    : 'border-white'
+                                }`}
+                              />
+                            )}
+                          </span>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
-          <Button
-            type="button"
-            fullWidth
-            size="md"
-            className={`mt-5 ${justAdded ? '!bg-emerald-600 !text-white' : ''}`}
-            style={
-              hasAvailableSizes && !justAdded
-                ? { backgroundColor: primaryColor }
-                : undefined
-            }
-            disabled={!hasAvailableSizes}
-            onClick={handleAdd}
-          >
-            {!hasAvailableSizes
-              ? 'Agotado'
-              : justAdded
-                ? '✓ Agregado al pedido'
-                : '+ Agregar al pedido'}
-          </Button>
+          {/* Cantidad + CTA */}
+          <div className="mt-4 flex items-center gap-3">
+            <div
+              className={`inline-flex h-12 shrink-0 items-center overflow-hidden rounded-2xl border ${theme.border} ${theme.panelSoft}`}
+            >
+              <button
+                type="button"
+                aria-label="Disminuir cantidad"
+                disabled={!hasAvailableSizes || effectiveQuantity <= 1 || justAdded}
+                onClick={() =>
+                  setQuantity((prev) => Math.max(1, Math.min(prev, quantityLimit) - 1))
+                }
+                className={`flex h-12 w-10 cursor-pointer items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${theme.text} ${
+                  theme.isDark ? 'hover:bg-slate-700' : 'hover:bg-slate-200'
+                }`}
+              >
+                <Minus className="h-4 w-4" aria-hidden />
+              </button>
+              <span
+                aria-live="polite"
+                className={`min-w-9 text-center text-sm font-bold ${theme.heading}`}
+              >
+                {effectiveQuantity}
+              </span>
+              <button
+                type="button"
+                aria-label="Aumentar cantidad"
+                disabled={
+                  !hasAvailableSizes ||
+                  effectiveQuantity >= quantityLimit ||
+                  justAdded
+                }
+                onClick={() =>
+                  setQuantity((prev) =>
+                    Math.min(quantityLimit, Math.min(prev, quantityLimit) + 1)
+                  )
+                }
+                className={`flex h-12 w-10 cursor-pointer items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${theme.text} ${
+                  theme.isDark ? 'hover:bg-slate-700' : 'hover:bg-slate-200'
+                }`}
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+
+            <Button
+              type="button"
+              size="md"
+              className="flex-1 !h-12 !rounded-2xl !px-4 !text-sm !font-bold"
+              style={brandActionStyle}
+              disabled={!hasAvailableSizes}
+              onClick={handleAdd}
+            >
+              {!hasAvailableSizes
+                ? 'Agotado'
+                : justAdded
+                  ? '✓ Agregado al carrito'
+                  : 'Agregar al carrito'}
+            </Button>
+          </div>
+
+          {/* Descripción completa */}
+          <div className={`mt-5 border-t pt-4 ${theme.border}`}>
+            <h3
+              className={`text-xs font-bold uppercase tracking-wide ${theme.muted}`}
+            >
+              Descripción
+            </h3>
+            {product.description ? (
+              <p
+                className={`mt-2 whitespace-pre-line text-sm leading-relaxed ${theme.body}`}
+              >
+                {product.description}
+              </p>
+            ) : (
+              <p className={`mt-2 text-xs italic ${theme.faint}`}>
+                Sin descripción disponible.
+              </p>
+            )}
+          </div>
         </div>
       </div>
     </div>

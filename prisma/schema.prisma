@@ -156,7 +156,7 @@ model Store {
   coverUrl           String?
   headerStyle        String             @default("minimal") // minimal | floating | hero
   tagline            String?
-  cardVariant        String             @default("classic") // classic | premium | compact | editorial
+  cardVariant        String             @default("classic") // classic | premium | compact | editorial | minimal | wholesale | boutique
   bgPattern          String             @default("none")
   bgPatternColor     String             @default("#0f172a")
   bgPatternIntensity String             @default("subtle")
@@ -412,6 +412,8 @@ model Product {
 
   originalImage  String
   processedImage String
+  // Segunda ángulo o foto de detalle opcional para la ficha pública.
+  secondaryImageUrl String?
 
   // Matriz: [{ color: "Negro", sizes: [{ size: "M", available: true, stock: 3, priceOverride: null }] }]
   variants       Json     @default("[]")
