@@ -6,6 +6,12 @@ import {
   getMexicoMonthStart,
   parseMexicoDateKey,
 } from '@/src/lib/date-mx'
+import {
+  firstSearchParam,
+  parseLimitParam,
+  parsePageParam,
+  type SearchParamValue,
+} from '@/src/lib/pagination'
 import { prisma } from '@/src/lib/prisma'
 import { OrdersDashboard } from '@/src/modules/orders/conponents/OrdersDashboard'
 import {
@@ -14,11 +20,30 @@ import {
 } from '@/src/modules/auth/store-permissions'
 import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
 import { ColorVariant } from '@/src/types/catalog'
+import type { PaymentMethod } from '@/src/modules/orders/payment-method'
+import type { Prisma } from '@/src/generated/prisma'
 import { redirect } from 'next/navigation'
+
+export const instant = false
+
+const DEFAULT_PAGE_LIMIT = 10
+const ALLOWED_PAGE_LIMITS = [5, 10] as const
+const PAYMENT_METHODS: readonly PaymentMethod[] = ['CASH', 'TRANSFER', 'CARD']
 
 interface VentasPageProps {
   // En Next.js 15+ `searchParams` llega como Promise.
-  searchParams: Promise<{ fecha?: string | string[] }>
+  searchParams: Promise<{
+    fecha?: SearchParamValue
+    page?: SearchParamValue
+    limit?: SearchParamValue
+    q?: SearchParamValue
+    metodo?: SearchParamValue
+  }>
+}
+
+function parsePaymentMethod(value: SearchParamValue): PaymentMethod | null {
+  const raw = firstSearchParam(value)?.toUpperCase()
+  return PAYMENT_METHODS.find((method) => method === raw) ?? null
 }
 
 export default async function VentasPage({ searchParams }: VentasPageProps) {
@@ -29,11 +54,18 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
   guardStorePage(user, 'sales')
 
   const params = await searchParams
-  const requestedFecha = Array.isArray(params.fecha)
-    ? params.fecha[0]
-    : params.fecha
+  const storeId = user.store.id
+  const requestedFecha = firstSearchParam(params.fecha)
   // ?fecha=YYYY-MM-DD resuelto en hora de México; sin fecha o inválida → hoy.
   const selectedDay = parseMexicoDateKey(requestedFecha)
+  const page = parsePageParam(params.page)
+  const limit = parseLimitParam(
+    params.limit,
+    ALLOWED_PAGE_LIMITS,
+    DEFAULT_PAGE_LIMIT
+  )
+  const searchQuery = firstSearchParam(params.q)?.trim() ?? ''
+  const paymentFilter = parsePaymentMethod(params.metodo)
 
   const now = new Date()
   const today = getMexicoDayBounds(now)
@@ -47,118 +79,191 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
     customer: { select: { ordersCount: true, totalSpent: true } },
   } as const
 
-  const [store, kpiOrders, activeOrders, daySales, products, preparingSummary] =
-    await Promise.all([
-      prisma.store.findUniqueOrThrow({
-        where: { id: user.store.id },
-        select: {
-          name: true,
-          slug: true,
-          businessType: true,
-          whatsappNumber: true,
-          primaryColor: true,
-          option1Label: true,
-          option2Label: true,
-          retailPriceLabel: true,
-          wholesalePriceLabel: true,
-        },
-      }),
-      // Base de las 3 tarjetas (Hoy / 7 días / Este mes): mismo criterio de
-      // ventana que antes, solo se seleccionan los campos que usan los KPIs.
-      prisma.order.findMany({
-        where: {
-          storeId: user.store.id,
-          status: { in: ['PENDING', 'PREPARING', 'COMPLETED'] },
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 100,
-        select: {
-          status: true,
-          totalAmount: true,
-          confirmedAt: true,
-          createdAt: true,
-        },
-      }),
-      // Pedidos abiertos: sin filtro de fecha para no ocultar nada pendiente.
-      prisma.order.findMany({
-        where: {
-          storeId: user.store.id,
-          status: { in: ['PENDING', 'PREPARING'] },
-        },
-        orderBy: { createdAt: 'desc' },
-        include: orderInclude,
-      }),
-      // Ventas realizadas del día seleccionado (hoy por defecto).
-      prisma.order.findMany({
-        where: {
-          storeId: user.store.id,
-          status: 'COMPLETED',
-          OR: [
-            {
-              confirmedAt: {
-                gte: selectedDay.start,
-                lte: selectedDay.end,
-              },
-            },
-            {
-              confirmedAt: null,
-              createdAt: { gte: selectedDay.start, lte: selectedDay.end },
-            },
-          ],
-        },
-        orderBy: [
-          { confirmedAt: { sort: 'desc', nulls: 'last' } },
-          { createdAt: 'desc' },
-        ],
-        include: orderInclude,
-      }),
-      prisma.product.findMany({
-        where: {
-          storeId: user.store.id,
-          isActive: true,
-          isInternalSupply: false,
-        },
-        orderBy: { name: 'asc' },
-        select: {
-          id: true,
-          name: true,
-          retailPrice: true,
-          wholesalePrice: true,
-          variants: true,
-        },
-      }),
-      // Indicador exacto, independiente del día seleccionado.
-      prisma.order.aggregate({
-        where: { storeId: user.store.id, status: 'PREPARING' },
-        _count: { _all: true },
-        _sum: { totalAmount: true },
-      }),
-    ])
+  const orderBy: Prisma.OrderOrderByWithRelationInput[] = [
+    { confirmedAt: { sort: 'desc', nulls: 'last' } },
+    { createdAt: 'desc' },
+    { id: 'desc' },
+  ]
 
-  // Cortes diarios en hora de México: con la zona del servidor (UTC), el día
-  // cortaría a las 18:00 locales y las ventas de la tarde/noche se irían al
-  // día siguiente.
-  let todayTotal = 0
-  let last7DaysTotal = 0
-  let monthTotal = 0
-
-  for (const o of kpiOrders) {
-    // Solo las ventas realizadas cuentan como ingreso.
-    if (o.status !== 'COMPLETED') continue
-    const amount = Number(o.totalAmount)
-    // Igual que en reportes: la fecha de venta es `confirmedAt` y, si la orden
-    // es histórica y no lo tiene, su `createdAt`.
-    const soldAt = o.confirmedAt ?? o.createdAt
-
-    if (soldAt >= today.start && soldAt <= today.end) todayTotal += amount
-    if (soldAt >= sevenDaysStart) last7DaysTotal += amount
-    if (soldAt >= monthStart) monthTotal += amount
+  const selectedDayWhere: Prisma.OrderWhereInput = {
+    OR: [
+      {
+        confirmedAt: {
+          gte: selectedDay.start,
+          lte: selectedDay.end,
+        },
+      },
+      {
+        confirmedAt: null,
+        createdAt: { gte: selectedDay.start, lte: selectedDay.end },
+      },
+    ],
   }
 
+  const filterConditions: Prisma.OrderWhereInput[] = [selectedDayWhere]
+  if (searchQuery) {
+    const searchConditions: Prisma.OrderWhereInput[] = [
+      { customerName: { contains: searchQuery, mode: 'insensitive' } },
+      { customerPhone: { contains: searchQuery, mode: 'insensitive' } },
+      {
+        items: {
+          some: { productName: { contains: searchQuery, mode: 'insensitive' } },
+        },
+      },
+    ]
+    if (/^\d+$/.test(searchQuery)) {
+      searchConditions.push({ folio: Number(searchQuery) })
+    }
+    filterConditions.push({ OR: searchConditions })
+  }
+  if (paymentFilter) {
+    filterConditions.push({ paymentMethod: paymentFilter })
+  }
+
+  // Ventas realizadas del día seleccionado + filtros de historial.
+  const historyWhere: Prisma.OrderWhereInput = {
+    storeId,
+    status: 'COMPLETED',
+    AND: filterConditions,
+  }
+
+  const todayWhere: Prisma.OrderWhereInput = {
+    storeId,
+    status: 'COMPLETED',
+    OR: [
+      { confirmedAt: { gte: today.start, lte: today.end } },
+      {
+        confirmedAt: null,
+        createdAt: { gte: today.start, lte: today.end },
+      },
+    ],
+  }
+
+  const last7DaysWhere: Prisma.OrderWhereInput = {
+    storeId,
+    status: 'COMPLETED',
+    OR: [
+      { confirmedAt: { gte: sevenDaysStart } },
+      { confirmedAt: null, createdAt: { gte: sevenDaysStart } },
+    ],
+  }
+
+  const monthWhere: Prisma.OrderWhereInput = {
+    storeId,
+    status: 'COMPLETED',
+    OR: [
+      { confirmedAt: { gte: monthStart } },
+      { confirmedAt: null, createdAt: { gte: monthStart } },
+    ],
+  }
+
+  const skip = (page - 1) * limit
+
+  const [
+    store,
+    activeOrders,
+    historyOrders,
+    historyCount,
+    historySummary,
+    todaySummary,
+    last7DaysSummary,
+    monthSummary,
+    products,
+    preparingSummary,
+  ] = await Promise.all([
+    prisma.store.findUniqueOrThrow({
+      where: { id: storeId },
+      select: {
+        name: true,
+        slug: true,
+        businessType: true,
+        whatsappNumber: true,
+        primaryColor: true,
+        option1Label: true,
+        option2Label: true,
+        retailPriceLabel: true,
+        wholesalePriceLabel: true,
+      },
+    }),
+    // Pedidos abiertos: sin filtro de fecha para no ocultar nada pendiente.
+    prisma.order.findMany({
+      where: {
+        storeId,
+        status: { in: ['PENDING', 'PREPARING'] },
+      },
+      orderBy: { createdAt: 'desc' },
+      include: orderInclude,
+    }),
+    // Historial paginado: solo la página vigente, nunca todo el histórico.
+    prisma.order.findMany({
+      where: historyWhere,
+      skip,
+      take: limit,
+      orderBy,
+      include: orderInclude,
+    }),
+    prisma.order.count({ where: historyWhere }),
+    prisma.order.aggregate({
+      where: historyWhere,
+      _sum: { totalAmount: true },
+    }),
+    // KPIs exactos con aggregate, independientes de la página visible.
+    prisma.order.aggregate({
+      where: todayWhere,
+      _sum: { totalAmount: true },
+    }),
+    prisma.order.aggregate({
+      where: last7DaysWhere,
+      _sum: { totalAmount: true },
+    }),
+    prisma.order.aggregate({
+      where: monthWhere,
+      _sum: { totalAmount: true },
+    }),
+    prisma.product.findMany({
+      where: {
+        storeId,
+        isActive: true,
+        isInternalSupply: false,
+      },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        retailPrice: true,
+        wholesalePrice: true,
+        variants: true,
+      },
+    }),
+    // Indicador exacto, independiente del día seleccionado.
+    prisma.order.aggregate({
+      where: { storeId, status: 'PREPARING' },
+      _count: { _all: true },
+      _sum: { totalAmount: true },
+    }),
+  ])
+
+  const totalPages = Math.max(1, Math.ceil(historyCount / limit))
+  const resolvedPage = Math.min(page, totalPages)
+  let pagedHistoryOrders = historyOrders
+  if (historyCount > 0 && page > totalPages) {
+    pagedHistoryOrders = await prisma.order.findMany({
+      where: historyWhere,
+      skip: (resolvedPage - 1) * limit,
+      take: limit,
+      orderBy,
+      include: orderInclude,
+    })
+  }
+
+  const todayTotal = Number(todaySummary._sum.totalAmount ?? 0)
+  const last7DaysTotal = Number(last7DaysSummary._sum.totalAmount ?? 0)
+  const monthTotal = Number(monthSummary._sum.totalAmount ?? 0)
+  const selectedDayTotal = Number(historySummary._sum.totalAmount ?? 0)
   const preparingCount = preparingSummary._count._all
   const preparingAmount = Number(preparingSummary._sum.totalAmount ?? 0)
 
-  const orders = [...activeOrders, ...daySales]
+  const orders = [...activeOrders, ...pagedHistoryOrders]
 
   const serializedOrders = orders.map((o) => ({
     id: o.id,
@@ -234,6 +339,17 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
           preparingCount,
           preparingAmount,
         }}
+        pagination={{
+          page: resolvedPage,
+          pageSize: limit,
+          totalItems: historyCount,
+          totalPages,
+        }}
+        filters={{
+          q: searchQuery,
+          paymentMethod: paymentFilter ?? '',
+        }}
+        selectedDayTotal={selectedDayTotal}
       />
     </div>
   )

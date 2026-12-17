@@ -1,3 +1,5 @@
+export type StatusFilter = 'ALL' | 'PUBLIC' | 'INTERNAL' | 'LOW_STOCK'
+
 export interface ProductAddonInput {
   id?: string
   name: string

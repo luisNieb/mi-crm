@@ -1,12 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 
 import { ColorVariant } from '@/src/types/catalog'
-import {
-  getRawTotalProductStock,
-  resolveLowStockThreshold,
-} from '@/src/modules/inventory/stock.service'
 import type { ProductAddonRecord } from '@/src/modules/inventory/inventory.types'
 import {
   bulkUpdateProductsAction,
@@ -37,70 +33,26 @@ export interface InventoryProduct {
   addons?: ProductAddonRecord[]
 }
 
-export type StatusFilter = 'ALL' | 'PUBLIC' | 'INTERNAL' | 'LOW_STOCK'
-
 export function useInventoryManager(initialProducts: InventoryProduct[]) {
   const [products, setProducts] = useState<InventoryProduct[]>(initialProducts)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
-  const [categoryFilter, setCategoryFilter] = useState<string>('ALL')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [busyProductId, setBusyProductId] = useState<string | null>(null)
   const [isBulkPending, startBulkTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
-  // Sincroniza el estado local cada vez que el Server Component entrega una lista
-  // nueva (router.refresh() o revalidatePath tras crear/editar productos), porque
-  // useState solo usa el valor inicial al montar. El disable es intencional: el
-  // lint de React 19 prefiere derivar en render, pero aquí el estado también se
-  // actualiza de forma optimista y debe reemplazarse con la verdad del servidor.
+  // Sincroniza el estado local cada vez que el Server Component entrega una
+  // página nueva (cambio de página/filtros, router.refresh() o revalidatePath),
+  // porque useState solo usa el valor inicial al montar. El disable es
+  // intencional: el estado también se actualiza de forma optimista y debe
+  // reemplazarse con la verdad del servidor.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     setProducts(initialProducts)
+    setSelectedIds([])
   }, [initialProducts])
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const clearError = () => setError(null)
-
-  // Categorías reales de la tienda para el filtro rápido (sin duplicados).
-  const categories = useMemo(() => {
-    const unique = new Set<string>()
-    for (const product of products) {
-      const category = product.category?.trim()
-      if (category) unique.add(category)
-    }
-    return Array.from(unique).sort((a, b) => a.localeCompare(b, 'es'))
-  }, [products])
-
-  // Filtrado instantáneo en cliente (búsqueda por nombre/categoría + estado)
-  const filteredProducts = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    return products.filter((p) => {
-      const matchesStatus =
-        statusFilter === 'ALL' ||
-        (statusFilter === 'PUBLIC' && !p.isInternalSupply) ||
-        (statusFilter === 'INTERNAL' && p.isInternalSupply) ||
-        (statusFilter === 'LOW_STOCK' &&
-          (() => {
-            const threshold = resolveLowStockThreshold(p)
-            if (!p.trackStock || threshold === null) return false
-            return getRawTotalProductStock(p.variants) <= threshold
-          })())
-
-      if (!matchesStatus) return false
-
-      const matchesCategory =
-        categoryFilter === 'ALL' || p.category === categoryFilter
-      if (!matchesCategory) return false
-
-      if (!query) return true
-
-      return (
-        p.name.toLowerCase().includes(query) ||
-        (p.category && p.category.toLowerCase().includes(query))
-      )
-    })
-  }, [products, searchQuery, statusFilter, categoryFilter])
 
   // 1. Toggle optimista de modelo completo (Encender / Apagar)
   const handleToggleActive = async (productId: string, nextActive: boolean) => {
@@ -400,14 +352,6 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
 
   return {
     products,
-    filteredProducts,
-    searchQuery,
-    setSearchQuery,
-    statusFilter,
-    setStatusFilter,
-    categoryFilter,
-    setCategoryFilter,
-    categories,
     selectedIds,
     toggleSelect,
     clearSelection,

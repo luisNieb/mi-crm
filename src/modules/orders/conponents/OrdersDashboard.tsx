@@ -1,9 +1,9 @@
 'use client'
 
 import { SalesAssistantModal } from '@/src/modules/analytics-ai/SalesAssistantModal'
-import { useEffect, useState, useTransition } from 'react'
+import { useCallback, useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useOrdersSync } from '@/src/hooks/useOrdersSync'
 import { confirmOrderAction, cancelOrderAction } from '../order.actions'
 import { MEXICO_TIME_ZONE } from '@/src/lib/date-mx'
@@ -13,6 +13,7 @@ import {
   CatalogProductOption,
 } from './OrderEditModal'
 import { Button } from '@/src/components/ui/Button'
+import { PaginationBar } from '@/src/components/shared/PaginationBar'
 import { CashTenderedPanel } from '@/src/components/shared/CashTenderedPanel'
 import {
   formatCashMoney,
@@ -24,6 +25,7 @@ import { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
 import { ReceiptPreviewModal } from '../../receipt/ReceiptPreviewModal'
 import type { SerializedOrder } from '../order.types'
 import {
+  PAYMENT_METHOD_OPTIONS,
   getPaymentMethodIcon,
   getPaymentMethodLabel,
   type PaymentMethod,
@@ -55,6 +57,17 @@ interface OrdersDashboardProps {
     preparingCount: number
     preparingAmount: number
   }
+  pagination: {
+    page: number
+    pageSize: number
+    totalItems: number
+    totalPages: number
+  }
+  filters: {
+    q: string
+    paymentMethod: string
+  }
+  selectedDayTotal: number
   onOpenAiAssistant?: () => void
 }
 
@@ -72,17 +85,24 @@ export function OrdersDashboard({
   canExportSales,
   dateFilter,
   kpis,
+  pagination,
+  filters,
+  selectedDayTotal,
   onOpenAiAssistant,
 }: OrdersDashboardProps) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState<'PENDING' | 'COMPLETED'>(() =>
-    // Con una fecha histórica en la URL siempre abrimos "Ventas realizadas".
-    dateFilter.selectedDateKey !== dateFilter.todayDateKey
+    // Con una fecha histórica o una página > 1 siempre abrimos ventas.
+    dateFilter.selectedDateKey !== dateFilter.todayDateKey ||
+    pagination.page > 1
       ? 'COMPLETED'
       : orders.some((order) => order.status === 'PENDING')
         ? 'PENDING'
         : 'COMPLETED'
   )
+  const [searchInput, setSearchInput] = useState(filters.q)
   const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
   const [cashModalOrder, setCashModalOrder] = useState<SerializedOrder | null>(
     null
@@ -126,9 +146,69 @@ export function OrdersDashboard({
     return () => window.clearTimeout(timeoutId)
   }, [notice])
 
+  const updateQuery = useCallback(
+    (
+      updates: Record<string, string | null>,
+      options?: { replace?: boolean }
+    ) => {
+      const params = new URLSearchParams(searchParams.toString())
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === null || value === '') {
+          params.delete(key)
+        } else {
+          params.set(key, value)
+        }
+      }
+      // Cualquier cambio de fecha o filtro vuelve a la primera página.
+      params.delete('page')
+      const query = params.toString()
+      const href = query ? `${pathname}?${query}` : pathname
+      if (options?.replace) {
+        router.replace(href, { scroll: false })
+      } else {
+        router.push(href, { scroll: false })
+      }
+    },
+    [pathname, router, searchParams]
+  )
+
+  // En móvil, si la URL no trae `limit`, ajustamos a 5 ventas por página
+  // después de hidratar (sin mismatch de SSR).
+  const hasExplicitLimit = searchParams.has('limit')
+  useEffect(() => {
+    if (hasExplicitLimit) return
+    if (typeof window === 'undefined') return
+    if (!window.matchMedia('(max-width: 1023px)').matches) return
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('limit', '5')
+    params.delete('page')
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    })
+  }, [hasExplicitLimit, pathname, router, searchParams])
+
+  // Mantiene el buscador sincronizado con la URL (atrás/adelante o enlaces).
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setSearchInput(filters.q)
+  }, [filters.q])
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Búsqueda con debounce en la URL para consultar todo el historial.
+  useEffect(() => {
+    const normalized = searchInput.trim()
+    if (normalized === filters.q) return
+    const timeoutId = window.setTimeout(() => {
+      setActiveTab('COMPLETED')
+      updateQuery({ q: normalized || null }, { replace: true })
+    }, 350)
+    return () => window.clearTimeout(timeoutId)
+  }, [searchInput, filters.q, updateQuery])
+
   const pendingOrders = orders.filter((o) => o.status === 'PENDING')
-  // Las ventas realizadas llegan ya acotadas al día seleccionado desde el
-  // servidor; se ordenan de la más reciente a la más antigua.
+  // Las ventas realizadas llegan paginadas desde el servidor; se ordenan de
+  // la más reciente a la más antigua.
   const completedOrders = orders
     .filter((o) => o.status === 'COMPLETED')
     .sort((a, b) =>
@@ -139,20 +219,20 @@ export function OrdersDashboard({
   const visibleOrders = activeTab === 'PENDING' ? pendingOrders : completedOrders
 
   const isViewingToday = dateFilter.selectedDateKey === dateFilter.todayDateKey
-  const selectedDayTotal = completedOrders.reduce(
-    (acc, order) => acc + order.totalAmount,
-    0
-  )
 
   const goToDate = (dateKey: string) => {
     setActiveTab('COMPLETED')
-    const query =
-      dateKey && dateKey !== dateFilter.todayDateKey
-        ? `?fecha=${encodeURIComponent(dateKey)}`
-        : ''
     startTransition(() => {
-      router.push(`/ventas${query}`, { scroll: false })
+      updateQuery({
+        fecha:
+          dateKey && dateKey !== dateFilter.todayDateKey ? dateKey : null,
+      })
     })
+  }
+
+  const handleLimitChange = (nextLimit: number) => {
+    setActiveTab('COMPLETED')
+    updateQuery({ limit: String(nextLimit) })
   }
 
   const executeConfirm = (
@@ -417,8 +497,66 @@ export function OrdersDashboard({
               : 'text-gray-600 hover:text-gray-900'
               }`}
           >
-            Ventas realizadas ({completedOrders.length})
+            Ventas realizadas ({pagination.totalItems})
           </button>
+        </div>
+      </div>
+
+      {/* Filtros del historial: búsqueda y método de pago */}
+      <div className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-white px-2.5 py-2 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <input
+          type="search"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder="Buscar cliente, folio o producto…"
+          aria-label="Buscar en ventas realizadas"
+          className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none sm:max-w-md sm:text-sm"
+        />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={filters.paymentMethod || 'ALL'}
+            onChange={(event) => {
+              setActiveTab('COMPLETED')
+              updateQuery({
+                metodo: event.target.value === 'ALL' ? null : event.target.value,
+              })
+            }}
+            aria-label="Filtrar por método de pago"
+            className="h-10 cursor-pointer rounded-xl border border-gray-200 bg-white px-2.5 text-xs font-semibold text-gray-700 focus:border-gray-900 focus:outline-none"
+          >
+            <option value="ALL">Todos los métodos</option>
+            {PAYMENT_METHOD_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.icon} {option.label}
+              </option>
+            ))}
+          </select>
+
+          <div
+            role="group"
+            aria-label="Ventas por página"
+            className="flex h-10 items-center gap-1 rounded-xl bg-gray-100 p-1"
+          >
+            <span className="px-1.5 text-[10px] font-semibold text-gray-500">
+              Por página
+            </span>
+            {[5, 10].map((size) => (
+              <button
+                key={size}
+                type="button"
+                aria-pressed={pagination.pageSize === size}
+                onClick={() => handleLimitChange(size)}
+                className={`h-8 min-w-8 cursor-pointer rounded-lg px-2 text-xs font-bold transition-colors ${
+                  pagination.pageSize === size
+                    ? 'bg-white text-gray-900 shadow-2xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                {size}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -426,8 +564,8 @@ export function OrdersDashboard({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
           <p className="text-[11px] font-semibold text-amber-900">
             Mostrando ventas del {formatDateKey(dateFilter.selectedDateKey)} —{' '}
-            {completedOrders.length}{' '}
-            {completedOrders.length === 1 ? 'venta' : 'ventas'} ($
+            {pagination.totalItems}{' '}
+            {pagination.totalItems === 1 ? 'venta' : 'ventas'} ($
             {selectedDayTotal.toLocaleString('es-MX')})
           </p>
           <button
@@ -702,6 +840,14 @@ export function OrdersDashboard({
             )
           })}
         </div>
+      )}
+
+      {activeTab === 'COMPLETED' && (
+        <PaginationBar
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          totalItems={pagination.totalItems}
+        />
       )}
 
       {isAiModalOpen && (
