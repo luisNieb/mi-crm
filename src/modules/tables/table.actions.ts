@@ -12,6 +12,7 @@ import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription
 import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
 import { validateCashTender } from '@/src/modules/orders/cash-tendered'
 import { notifyLowStockIfNeeded } from '@/src/modules/notifications/low-stock.service'
+import { formatOrderItemsPreview } from '@/src/modules/notifications/order-notification'
 import { sendPushToStore } from '@/src/modules/notifications/push.service'
 import {
   awardLoyaltyInTx,
@@ -605,6 +606,8 @@ export async function addItemsToTableSessionAction(
           (sum, item) => sum + item.quantity,
           0
         ),
+        itemsPreview: formatOrderItemsPreview(prepared.items),
+        hasNotes: prepared.items.some((item) => Boolean(item.notes?.trim())),
         deductedItems: prepared.deductedItems,
       }
     })
@@ -614,10 +617,14 @@ export async function addItemsToTableSessionAction(
     revalidatePath('/configuracion')
     revalidatePath(`/${store.slug}`)
 
+    const tableRoundBodyParts = [`${result.itemCount} prod.`]
+    if (result.itemsPreview) tableRoundBodyParts.push(result.itemsPreview)
+    if (result.hasNotes) tableRoundBodyParts.push('Con notas')
+
     void sendPushToStore(store.id, {
       type: 'NEW_ORDER',
       title: `Nueva comanda · ${result.tableName}`,
-      body: `${result.itemCount} prod. agregados`,
+      body: tableRoundBodyParts.join(' · '),
       url: '/pedidos',
       tag: `table-${result.tableId}-round-${result.roundNumber}`,
     }).catch(() => {

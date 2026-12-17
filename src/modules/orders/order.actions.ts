@@ -33,6 +33,7 @@ import {
   type StockDeductionItem,
 } from '../inventory/stock.service'
 import { notifyLowStockIfNeeded } from '../notifications/low-stock.service'
+import { formatOrderNotificationBody } from '../notifications/order-notification'
 import { sendPushToStore } from '../notifications/push.service'
 import { evaluateStoreSchedule } from '../storefront/business-hours'
 import { validateAndCalculateCoupon } from '../coupons/coupon.calculations'
@@ -200,7 +201,11 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         ? parsed.data.deliveryReferences?.trim() || null
         : null
 
-    const { order: created, deductedItems } = await prisma.$transaction(async (tx) => {
+    const {
+      order: created,
+      deductedItems,
+      items: createdItems,
+    } = await prisma.$transaction(async (tx) => {
       // 1. Recalcular precios y disponibilidad desde la base de datos.
       //    Nunca confiamos en precios ni totales enviados por el navegador.
       const productIds = Array.from(
@@ -488,7 +493,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         )
       }
 
-      return { order, deductedItems }
+      return { order, deductedItems, items: quoted.items }
     })
 
     revalidatePath('/pedidos')
@@ -503,10 +508,17 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
       try {
         await sendPushToStore(store.id, {
           type: 'NEW_ORDER',
-          title: getNewOrderNotificationTitle(store, created.folio),
-          body: `${created.customerName} · $${Number(
-            created.totalAmount
-          ).toLocaleString('es-MX')} MXN`,
+          title: getNewOrderNotificationTitle(
+            store,
+            created.folio,
+            created.fulfillmentType
+          ),
+          body: formatOrderNotificationBody({
+            customerName: created.customerName,
+            totalAmount: Number(created.totalAmount),
+            items: createdItems,
+            hasNotes: Boolean(created.notes?.trim()),
+          }),
           url: '/pedidos',
           tag: `order-${created.id}`,
         })

@@ -1,5 +1,6 @@
 import type {
   BusinessType,
+  FulfillmentType,
   OrderSource,
   OrderStatus,
 } from '@/src/generated/prisma'
@@ -42,15 +43,22 @@ export function getInitialOrderStatus(
 }
 
 /**
- * Título de la notificación push de un pedido nuevo, adaptado al giro:
- * "Nueva comanda" para alimentos y "Nuevo pedido" para retail.
+ * Título de la notificación push de un pedido nuevo, adaptado al giro y al
+ * canal de entrega: "Nueva comanda #21 · Recoger" o "Nuevo pedido #21 · Envío".
  */
 export function getNewOrderNotificationTitle(
   store: OrderFlowStore | null | undefined,
-  folio: number | string
+  folio: number | string,
+  fulfillmentType?: FulfillmentType | null
 ): string {
   const noun = isFoodStore(store) ? 'Nueva comanda' : 'Nuevo pedido'
-  return `${noun} #${folio}`
+  const channel =
+    fulfillmentType === 'DELIVERY'
+      ? ' · Envío'
+      : fulfillmentType === 'PICKUP'
+        ? ' · Recoger'
+        : ''
+  return `${noun} #${folio}${channel}`
 }
 
 /** Las órdenes en preparación ya reservaron stock al crearse. */

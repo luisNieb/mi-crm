@@ -2,6 +2,10 @@ import { sendNotification, setVapidDetails } from 'web-push'
 
 import { prisma } from '@/src/lib/prisma'
 import type { StoreNotificationPayload } from './notification.types'
+import { VIEW_ORDER_NOTIFICATION_ACTION } from './order-notification'
+
+const DEFAULT_NOTIFICATION_ICON = '/icon-192.png'
+const DEFAULT_NOTIFICATION_BADGE = '/badge-72.png'
 
 export interface PushSendSummary {
   /** `false` cuando faltan las variables VAPID o no hay llaves configuradas. */
@@ -49,6 +53,35 @@ function getStatusCode(error: unknown): number | undefined {
 }
 
 /**
+ * Completa el payload con la iconografía y acciones que espera el service
+ * worker: logo de la tienda (o icono de la app), badge monocromático y, para
+ * pedidos, el botón "Ver pedido".
+ */
+function buildPushPayload(
+  storeLogoUrl: string | null | undefined,
+  payload: StoreNotificationPayload
+): StoreNotificationPayload {
+  const icon =
+    payload.icon?.trim() ||
+    storeLogoUrl?.trim() ||
+    DEFAULT_NOTIFICATION_ICON
+  const badge = payload.badge?.trim() || DEFAULT_NOTIFICATION_BADGE
+  const actions =
+    payload.actions && payload.actions.length > 0
+      ? payload.actions
+      : payload.type === 'NEW_ORDER'
+        ? [VIEW_ORDER_NOTIFICATION_ACTION]
+        : undefined
+
+  return {
+    ...payload,
+    icon,
+    badge,
+    ...(actions ? { actions } : {}),
+  }
+}
+
+/**
  * Envía una notificación push a todos los dispositivos suscritos de una tienda.
  *
  * - Envía en paralelo con `Promise.allSettled`: un dispositivo caído nunca
@@ -68,10 +101,16 @@ export async function sendPushToStore(
     removed: 0,
   }
 
-  const subscriptions = await prisma.pushSubscription.findMany({
-    where: { storeId },
-    select: { endpoint: true, p256dh: true, auth: true },
-  })
+  const [subscriptions, store] = await Promise.all([
+    prisma.pushSubscription.findMany({
+      where: { storeId },
+      select: { endpoint: true, p256dh: true, auth: true },
+    }),
+    prisma.store.findUnique({
+      where: { id: storeId },
+      select: { logoUrl: true },
+    }),
+  ])
 
   summary.total = subscriptions.length
   if (subscriptions.length === 0) return summary
@@ -79,7 +118,7 @@ export async function sendPushToStore(
   if (!ensureWebPushConfigured()) return summary
   summary.configured = true
 
-  const message = JSON.stringify(payload)
+  const message = JSON.stringify(buildPushPayload(store?.logoUrl, payload))
 
   const results = await Promise.allSettled(
     subscriptions.map((subscription) =>
