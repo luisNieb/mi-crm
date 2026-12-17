@@ -13,7 +13,7 @@ export interface AdminStoreItem {
   name: string
   slug: string
   businessType: string
-  whatsappNumber: string
+  whatsappNumber: string | null
   status: SubscriptionStatus
   trialEndsAt: string | null
   trialDaysRemaining: number | null
@@ -296,7 +296,8 @@ export function AdminDashboardClient({
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Dueño: {store.ownerName} ({store.ownerEmail}) · WhatsApp: {store.whatsappNumber}
+                    Dueño: {store.ownerName} ({store.ownerEmail}) · WhatsApp:{' '}
+                    {store.whatsappNumber?.trim() || 'No configurado'}
                   </p>
                   <p className="text-[11px] text-gray-400 mt-0.5">
                     {store.productsCount} productos · {store.viewsCount} visitas · {store.whatsappClicks} pedidos WA

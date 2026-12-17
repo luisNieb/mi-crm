@@ -147,7 +147,8 @@ model Store {
   slug               String             @unique
   name               String
   businessType       BusinessType       @default(CLOTHING)
-  whatsappNumber     String
+  whatsappEnabled    Boolean            @default(true)
+  whatsappNumber     String?
 
   // Identidad Visual y Confianza
   logoUrl            String?

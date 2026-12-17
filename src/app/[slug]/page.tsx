@@ -43,6 +43,8 @@ export async function generateMetadata({
       shippingInfo: true,
       address: true,
       businessType: true,
+      whatsappEnabled: true,
+      whatsappNumber: true,
       retailPriceLabel: true,
       wholesalePriceLabel: true,
     },
@@ -53,13 +55,17 @@ export async function generateMetadata({
   }
 
   const { retailPriceLabel, wholesalePriceLabel } = resolvePriceLabels(store)
+  const orderChannel =
+    store.whatsappEnabled && store.whatsappNumber?.trim()
+      ? 'y haz tu pedido por WhatsApp.'
+      : 'y haz tu pedido en línea.'
 
   return {
     title: `${store.name} | Catálogo Digital`,
     description:
       store.shippingInfo ||
       store.address ||
-      `Consulta precios de ${retailPriceLabel.toLowerCase()} y ${wholesalePriceLabel.toLowerCase()} de ${store.name} y haz tu pedido por WhatsApp.`,
+      `Consulta precios de ${retailPriceLabel.toLowerCase()} y ${wholesalePriceLabel.toLowerCase()} de ${store.name} ${orderChannel}`,
   }
 }
 
@@ -189,6 +195,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
           logoUrl: store.logoUrl,
           address: store.address,
           shippingInfo: store.shippingInfo,
+          whatsappEnabled: store.whatsappEnabled,
           whatsappNumber: store.whatsappNumber,
           instagramUrl: store.instagramUrl,
           facebookUrl: store.facebookUrl,
@@ -211,6 +218,9 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
         <PublicCatalogClient
           storeId={store.id}
           storeSlug={store.slug}
+          whatsappEnabled={
+            store.whatsappEnabled && Boolean(store.whatsappNumber?.trim())
+          }
           primaryColor={brandColor}
           cardVariant={normalizeCardVariant(store.cardVariant)}
           surfaceTheme={surfaceTheme}

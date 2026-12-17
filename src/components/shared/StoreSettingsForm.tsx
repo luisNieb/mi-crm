@@ -154,16 +154,54 @@ export function StoreSettingsForm({
             required
           />
 
-          <Input
-            label="WhatsApp donde llegan los pedidos"
-            type="tel"
-            inputMode="numeric"
-            placeholder="445 123 4567"
-            helperText="A 10 dígitos (se agrega 521 automáticamente para México)."
-            value={s.whatsappNumber}
-            onChange={(e) => s.setWhatsappNumber(e.target.value)}
-            required
-          />
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold text-gray-900">
+                  Recibir pedidos por WhatsApp
+                </p>
+                <p className="mt-0.5 text-[11px] text-gray-500">
+                  Envía los pedidos del catálogo directo a tu WhatsApp con un
+                  mensaje listo para confirmar.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={s.whatsappEnabled}
+                aria-label="Recibir pedidos por WhatsApp"
+                onClick={() => s.setWhatsappEnabled(!s.whatsappEnabled)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                  s.whatsappEnabled ? 'bg-gray-900' : 'bg-gray-200'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    s.whatsappEnabled ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {s.whatsappEnabled ? (
+            <Input
+              label="WhatsApp donde llegan los pedidos"
+              type="tel"
+              inputMode="numeric"
+              placeholder="445 123 4567"
+              helperText="A 10 dígitos (se agrega 521 automáticamente para México)."
+              value={s.whatsappNumber}
+              onChange={(e) => s.setWhatsappNumber(e.target.value)}
+              required
+            />
+          ) : (
+            <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-[11px] font-medium text-sky-800">
+              Los pedidos del catálogo llegarán directamente a{' '}
+              <strong>Pedidos</strong> y recibirás alertas en tiempo real por
+              notificación push. No necesitas un número de WhatsApp.
+            </p>
+          )}
 
           <BusinessTypeSelector
             value={s.businessType}

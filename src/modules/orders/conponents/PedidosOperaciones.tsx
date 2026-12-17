@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 import { Button } from '@/src/components/ui/Button'
+import { PaginationBar } from '@/src/components/shared/PaginationBar'
 import { CashTenderedPanel } from '@/src/components/shared/CashTenderedPanel'
 import { useOrdersSync } from '@/src/hooks/useOrdersSync'
 import {
@@ -65,6 +66,13 @@ interface PedidosOperacionesProps {
   tableRounds?: TablePendingRound[]
   storeInfo: ReceiptStoreInfo
   ticketSettings: StoreTicketSettings
+  canViewSales: boolean
+  pagination: {
+    page: number
+    pageSize: number
+    totalItems: number
+    totalPages: number
+  }
 }
 
 interface TabDefinition {
@@ -298,46 +306,49 @@ function OrderCard({
               disabled={disabled || isBusy}
             />
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
+          <div className="flex flex-col gap-2 pt-0.5 sm:flex sm:flex-row sm:items-center">
+            <button
               type="button"
-              size="sm"
-              className="flex-1 bg-emerald-600 hover:bg-emerald-700"
               disabled={disabled || isBusy}
               onClick={onComplete}
+              className="inline-flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-center text-sm font-semibold leading-tight text-white transition-all duration-150 hover:bg-emerald-700 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer sm:w-auto sm:flex-1"
             >
               {isBusy
                 ? 'Guardando…'
                 : isFood
-                  ? '✓ Terminado · Listo para entregar'
+                  ? '✓ Listo para entregar'
                   : '✓ Terminado'}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={onComanda}
-            >
-              Comanda
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={onTicket}
-            >
-              Ticket
-            </Button>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={onCancel}
-              className="rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50"
-            >
-              Cancelar
             </button>
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={disabled}
+                onClick={onComanda}
+              >
+                Comanda
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={disabled}
+                onClick={onTicket}
+              >
+                Ticket
+              </Button>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={onCancel}
+                className="w-full rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-center text-xs font-semibold leading-tight text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50 sm:w-auto"
+              >
+                Cancelar
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -349,51 +360,55 @@ function OrderCard({
             onChange={onPaymentMethodChange}
             disabled={disabled || isBusy}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              className="flex-1 bg-emerald-600 hover:bg-emerald-700"
-              disabled={disabled || isBusy}
-              onClick={onConfirm}
-            >
-              {isBusy ? 'Confirmando…' : '✓ Confirmar venta'}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={onEdit}
-            >
-              Editar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={onComanda}
-            >
-              Comanda
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={onTicket}
-            >
-              Ticket
-            </Button>
+          <div className="flex flex-col gap-2 pt-0.5 sm:flex sm:flex-row sm:items-center">
             <button
               type="button"
-              disabled={disabled}
-              onClick={onCancel}
-              className="rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50"
+              disabled={disabled || isBusy}
+              onClick={onConfirm}
+              className="inline-flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-center text-sm font-semibold leading-tight text-white transition-all duration-150 hover:bg-emerald-700 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer sm:w-auto sm:flex-1"
             >
-              Descartar
+              {isBusy ? 'Confirmando…' : '✓ Confirmar venta'}
             </button>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={disabled}
+                onClick={onEdit}
+              >
+                Editar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={disabled}
+                onClick={onComanda}
+              >
+                Comanda
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={disabled}
+                onClick={onTicket}
+              >
+                Ticket
+              </Button>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={onCancel}
+                className="w-full rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-center text-xs font-semibold leading-tight text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50 sm:w-auto"
+              >
+                Descartar
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -453,11 +468,16 @@ export function PedidosOperaciones({
   tableRounds = [],
   storeInfo,
   ticketSettings,
+  canViewSales,
+  pagination,
 }: PedidosOperacionesProps) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const isFood = storeInfo.businessType === 'FOOD'
 
   const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    if (pagination.page > 1) return 'COMPLETED'
     if (orders.some((order) => order.status === 'PREPARING')) return 'PREPARING'
     if (orders.some((order) => order.status === 'PENDING')) return 'PENDING'
     return 'COMPLETED'
@@ -520,6 +540,22 @@ export function PedidosOperaciones({
     return () => window.clearTimeout(timeoutId)
   }, [notice])
 
+  // En móvil, si la URL no trae `limit`, ajustamos a 5 ventas por página
+  // después de hidratar (mismo patrón SSR-safe que /ventas).
+  const hasExplicitLimit = searchParams.has('limit')
+  useEffect(() => {
+    if (hasExplicitLimit) return
+    if (typeof window === 'undefined') return
+    if (!window.matchMedia('(max-width: 1023px)').matches) return
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('limit', '5')
+    params.delete('page')
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    })
+  }, [hasExplicitLimit, pathname, router, searchParams])
+
   // Las órdenes que acabamos de cerrar se mueven al instante a la pestaña de
   // ventas realizadas, sin esperar al refresco del servidor. Cuando el payload
   // fresco ya trae COMPLETED/CANCELLED, el estado del servidor manda.
@@ -575,24 +611,9 @@ export function PedidosOperaciones({
     [effectiveOrders]
   )
 
-  const preparingAmount = preparingOrders.reduce(
-    (acc, order) => acc + order.totalAmount,
-    0
-  )
-
-  // El servidor ya entrega únicamente los movimientos de hoy en
-  // `America/Mexico_City` (ver `getMexicoDayBounds`), así que el resumen y
-  // los contadores reflejan solo la operación del día.
-  const completedToday = useMemo(
-    () =>
-      completedOrders.reduce(
-        (acc, order) => ({
-          count: acc.count + 1,
-          total: acc.total + order.totalAmount,
-        }),
-        { count: 0, total: 0 }
-      ),
-    [completedOrders]
+  const completedTotalCount = Math.max(
+    pagination.totalItems,
+    completedOrders.length
   )
 
   const tabs = useMemo<TabDefinition[]>(() => {
@@ -619,7 +640,7 @@ export function PedidosOperaciones({
     next.push({
       key: 'COMPLETED',
       label: 'Ventas realizadas',
-      count: completedOrders.length,
+      count: completedTotalCount,
     })
 
     if (cancelledOrders.length > 0) {
@@ -631,7 +652,7 @@ export function PedidosOperaciones({
     }
 
     return next
-  }, [cancelledOrders.length, completedOrders.length, isFood, pendingOrders.length, preparingOrders.length])
+  }, [cancelledOrders.length, completedTotalCount, isFood, pendingOrders.length, preparingOrders.length])
 
   // Si la pestaña activa dejó de existir (p. ej. se agotaron los cancelados),
   // resolvemos a la primera pestaña con pedidos sin provocar un render extra.
@@ -882,31 +903,20 @@ export function PedidosOperaciones({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
-          <span className="text-[11px] font-semibold text-amber-800">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-xs font-extrabold text-amber-950">
             {isFood ? 'Por preparar' : 'En preparación'}
-          </span>
-          <p className="mt-0.5 text-lg font-extrabold text-amber-950">
-            {preparingOrders.length}
           </p>
-          <p className="text-[10px] text-amber-700">
-            ${money(preparingAmount)} en comandas
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
-          <span className="text-[11px] font-semibold text-emerald-800">
-            Ventas realizadas hoy
-          </span>
-          <p className="mt-0.5 text-lg font-extrabold text-emerald-950">
-            ${money(completedToday.total)}
-          </p>
-          <p className="text-[10px] text-emerald-700">
-            {completedToday.count}{' '}
-            {completedToday.count === 1 ? 'venta' : 'ventas'}
+          <p className="mt-0.5 text-[11px] text-amber-700">
+            {isFood
+              ? 'Comandas activas pendientes de cocina o barra.'
+              : 'Pedidos activos pendientes de preparación.'}
           </p>
         </div>
+        <span className="flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl bg-amber-600 px-2.5 text-sm font-extrabold text-white">
+          {preparingOrders.length}
+        </span>
       </div>
 
       {notice && (
@@ -1070,13 +1080,17 @@ export function PedidosOperaciones({
       {(resolvedActiveTab === 'COMPLETED' || resolvedActiveTab === 'CANCELLED') && (
         <p className="flex flex-wrap items-center gap-1 px-1 text-[11px] text-gray-500">
           <span>Mostrando movimientos de hoy</span>
-          <span aria-hidden>·</span>
-          <Link
-            href="/ventas"
-            className="font-semibold text-gray-700 underline-offset-2 hover:underline"
-          >
-            Ver ventas por fecha
-          </Link>
+          {canViewSales && (
+            <>
+              <span aria-hidden>·</span>
+              <Link
+                href="/ventas"
+                className="font-semibold text-gray-700 underline-offset-2 hover:underline"
+              >
+                Ver ventas por fecha
+              </Link>
+            </>
+          )}
         </p>
       )}
 
@@ -1118,6 +1132,14 @@ export function PedidosOperaciones({
             />
           ))}
         </div>
+      )}
+
+      {resolvedActiveTab === 'COMPLETED' && (
+        <PaginationBar
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          totalItems={completedTotalCount}
+        />
       )}
 
       {ticketTarget && (

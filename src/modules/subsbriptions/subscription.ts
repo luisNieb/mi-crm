@@ -68,6 +68,8 @@ export async function assertStoreOperational(storeId: string) {
       acceptOrdersWhenClosed: true,
       hasDelivery: true,
       deliveryFee: true,
+      whatsappEnabled: true,
+      whatsappNumber: true,
       businessType: true,
       wholesaleRuleType: true,
       wholesaleMinPieces: true,

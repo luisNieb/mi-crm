@@ -5,21 +5,46 @@ import { getMexicoDayBounds } from '@/src/lib/date-mx'
 import { prisma } from '@/src/lib/prisma'
 import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
 import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
+import {
+  parseLimitParam,
+  parsePageParam,
+  type SearchParamValue,
+} from '@/src/lib/pagination'
+import { hasPermission } from '@/src/lib/permissions'
 import { ColorVariant } from '@/src/types/catalog'
 import { PedidosOperaciones } from '@/src/modules/orders/conponents/PedidosOperaciones'
 import { getPendingTableRounds } from '@/src/modules/tables/table.queries'
 import { guardStorePage } from '@/src/modules/auth/store-permissions'
 import { mapStoreToTicketSettings } from '@/src/modules/tickets/ticket.mappers'
+import type { Prisma } from '@/src/generated/prisma'
 
 // Depende de la sesión y de las comandas en tiempo real.
 export const instant = false
 
-export default async function PedidosPage() {
+const DEFAULT_PAGE_LIMIT = 10
+const ALLOWED_PAGE_LIMITS = [5, 10] as const
+
+interface PedidosPageProps {
+  searchParams: Promise<{
+    page?: SearchParamValue
+    limit?: SearchParamValue
+  }>
+}
+
+export default async function PedidosPage({ searchParams }: PedidosPageProps) {
   const user = await getCurrentUser()
   if (!user || !user.store) {
     redirect('/login')
   }
   guardStorePage(user, 'orders')
+
+  const params = await searchParams
+  const page = parsePageParam(params.page)
+  const limit = parseLimitParam(
+    params.limit,
+    ALLOWED_PAGE_LIMITS,
+    DEFAULT_PAGE_LIMIT
+  )
 
   // /pedidos es una vista estrictamente operativa del día: "hoy" se calcula en
   // la zona horaria del negocio, no en la del servidor (Vercel corre en UTC).
@@ -30,10 +55,29 @@ export default async function PedidosPage() {
     customer: { select: { ordersCount: true, totalSpent: true } },
   } as const
 
+  const completedWhere: Prisma.OrderWhereInput = {
+    storeId: user.store.id,
+    status: 'COMPLETED',
+    OR: [
+      { confirmedAt: { gte: today.start, lte: today.end } },
+      {
+        confirmedAt: null,
+        updatedAt: { gte: today.start, lte: today.end },
+      },
+    ],
+  }
+  const completedOrderBy: Prisma.OrderOrderByWithRelationInput[] = [
+    { confirmedAt: { sort: 'desc', nulls: 'last' } },
+    { updatedAt: 'desc' },
+    { id: 'desc' },
+  ]
+  const skip = (page - 1) * limit
+
   const [
     store,
     activeOrders,
     todayCompleted,
+    completedCount,
     todayCancelled,
     products,
     tableRounds,
@@ -65,26 +109,16 @@ export default async function PedidosPage() {
         orderBy: { createdAt: 'asc' },
         include: orderInclude,
       }),
-      // Ventas realizadas: solo las cerradas hoy, de la más reciente a la más
-      // antigua (`confirmedAt`; `updatedAt` cuando no hubo confirmación).
+      // Ventas realizadas: solo las cerradas hoy, paginadas desde el servidor
+      // (las más recientes primero).
       prisma.order.findMany({
-        where: {
-          storeId: user.store.id,
-          status: 'COMPLETED',
-          OR: [
-            { confirmedAt: { gte: today.start, lte: today.end } },
-            {
-              confirmedAt: null,
-              updatedAt: { gte: today.start, lte: today.end },
-            },
-          ],
-        },
-        orderBy: [
-          { confirmedAt: { sort: 'desc', nulls: 'last' } },
-          { updatedAt: 'desc' },
-        ],
+        where: completedWhere,
+        orderBy: completedOrderBy,
+        skip,
+        take: limit,
         include: orderInclude,
       }),
+      prisma.order.count({ where: completedWhere }),
       // Cancelados: solo los movimientos de hoy, por `updatedAt` (momento en
       // que se canceló la orden). El historial completo vive en /ventas.
       prisma.order.findMany({
@@ -116,7 +150,20 @@ export default async function PedidosPage() {
         : Promise.resolve([]),
     ])
 
-  const orders = [...activeOrders, ...todayCompleted, ...todayCancelled]
+  const totalPages = Math.max(1, Math.ceil(completedCount / limit))
+  const resolvedPage = Math.min(page, totalPages)
+  let pagedCompleted = todayCompleted
+  if (completedCount > 0 && page > totalPages) {
+    pagedCompleted = await prisma.order.findMany({
+      where: completedWhere,
+      orderBy: completedOrderBy,
+      skip: (resolvedPage - 1) * limit,
+      take: limit,
+      include: orderInclude,
+    })
+  }
+
+  const orders = [...activeOrders, ...pagedCompleted, ...todayCancelled]
 
   const serializedOrders = orders.map((order) => ({
     id: order.id,
@@ -194,6 +241,13 @@ export default async function PedidosPage() {
           wholesalePriceLabel: priceLabels.wholesalePriceLabel,
         }}
         ticketSettings={mapStoreToTicketSettings(store)}
+        canViewSales={hasPermission(user, 'sales')}
+        pagination={{
+          page: resolvedPage,
+          pageSize: limit,
+          totalItems: completedCount,
+          totalPages,
+        }}
       />
     </div>
   )

@@ -85,10 +85,11 @@ function parseDeliveryFee(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
 }
 
-function cleanInitialPhone(value: string): string {
-  return value.startsWith('521') && value.length === 13
-    ? value.slice(3)
-    : value
+function cleanInitialPhone(value: string | null | undefined): string {
+  const safeValue = value ?? ''
+  return safeValue.startsWith('521') && safeValue.length === 13
+    ? safeValue.slice(3)
+    : safeValue
 }
 
 function normalizeCoverUrl(value: string | null | undefined): string | null {
@@ -106,6 +107,7 @@ function getInitialDeliveryFee(initial: StoreSettingsInitialData): number {
 interface SettingsSnapshot {
   name: string
   businessType: BusinessType
+  whatsappEnabled: boolean
   whatsappNumber: string
   primaryColor: string
   logoUrl: string | null
@@ -153,6 +155,7 @@ function createSettingsSnapshot(
   return {
     name: initial.name,
     businessType: initial.businessType,
+    whatsappEnabled: initial.whatsappEnabled ?? true,
     whatsappNumber: cleanInitialPhone(initial.whatsappNumber),
     primaryColor: initial.primaryColor,
     logoUrl: initial.logoUrl,
@@ -217,7 +220,8 @@ export interface StoreSettingsInitialData {
   name: string
   slug: string
   businessType: BusinessType
-  whatsappNumber: string
+  whatsappEnabled?: boolean
+  whatsappNumber: string | null
   primaryColor: string
   logoUrl: string | null
   address: string | null
@@ -265,6 +269,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
 
   const [name, setName] = useState(initial.name)
   const [businessType, setBusinessType] = useState<BusinessType>(initial.businessType)
+  const [whatsappEnabled, setWhatsappEnabled] = useState(
+    initial.whatsappEnabled ?? true
+  )
   const [whatsappNumber, setWhatsappNumber] = useState(() =>
     cleanInitialPhone(initial.whatsappNumber)
   )
@@ -407,6 +414,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
   const currentSnapshot: SettingsSnapshot = {
     name,
     businessType,
+    whatsappEnabled,
     whatsappNumber,
     primaryColor,
     logoUrl,
@@ -665,7 +673,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
       const result = await updateStoreSettingsAction({
         name,
         businessType,
-        whatsappNumber,
+        whatsappEnabled,
+        whatsappNumber: whatsappNumber.trim() || null,
         primaryColor,
         logoUrl: logoUrl || null,
         address: address.trim() || null,
@@ -729,6 +738,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     discardUnsavedCover(coverUrlRef.current)
     setName(saved.name)
     setBusinessType(saved.businessType)
+    setWhatsappEnabled(saved.whatsappEnabled)
     setWhatsappNumber(saved.whatsappNumber)
     setPrimaryColor(saved.primaryColor)
     setLogoUrl(saved.logoUrl)
@@ -782,6 +792,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setName,
     businessType,
     handleBusinessTypeChange,
+    whatsappEnabled,
+    setWhatsappEnabled,
     whatsappNumber,
     setWhatsappNumber,
     primaryColor,

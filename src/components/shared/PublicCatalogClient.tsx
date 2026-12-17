@@ -33,6 +33,7 @@ import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
 interface PublicCatalogClientProps {
   storeId: string
   storeSlug: string
+  whatsappEnabled: boolean
   primaryColor: string
   cardVariant: CardVariant
   surfaceTheme: SurfaceTheme
@@ -70,6 +71,7 @@ function getCatalogGridClasses(
 export function PublicCatalogClient({
   storeId,
   storeSlug,
+  whatsappEnabled,
   primaryColor,
   cardVariant,
   surfaceTheme,
@@ -340,6 +342,7 @@ export function PublicCatalogClient({
 
       <CartDrawer
         storeId={storeId}
+        whatsappEnabled={whatsappEnabled}
         wholesaleConfig={resolvedConfig}
         summary={cart.summary}
         finalTotal={finalTotal}

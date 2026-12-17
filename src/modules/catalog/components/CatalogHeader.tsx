@@ -30,7 +30,8 @@ export interface CatalogHeaderStoreInfo {
   logoUrl: string | null
   address: string | null
   shippingInfo: string | null
-  whatsappNumber: string
+  whatsappEnabled: boolean
+  whatsappNumber: string | null
   instagramUrl: string | null
   facebookUrl: string | null
   tiktokUrl: string | null
@@ -237,7 +238,11 @@ function StoreInfoDialog({
 }) {
   if (!isOpen) return null
 
-  const whatsappHref = `https://wa.me/${store.whatsappNumber}`
+  const whatsappNumber = store.whatsappNumber?.trim()
+  const showWhatsApp = store.whatsappEnabled && Boolean(whatsappNumber)
+  const whatsappHref = showWhatsApp
+    ? `https://wa.me/${whatsappNumber?.replace(/\D/g, '')}`
+    : null
 
   return (
     <div
@@ -380,19 +385,21 @@ function StoreInfoDialog({
             </div>
           )}
 
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold"
-            style={{
-              backgroundColor: 'var(--brand-primary)',
-              color: 'var(--brand-primary-fg)',
-            }}
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden />
-            Escribir por WhatsApp
-          </a>
+          {showWhatsApp && whatsappHref && (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold"
+              style={{
+                backgroundColor: 'var(--brand-primary)',
+                color: 'var(--brand-primary-fg)',
+              }}
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden />
+              Escribir por WhatsApp
+            </a>
+          )}
         </div>
       </div>
     </div>

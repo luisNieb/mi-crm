@@ -98,7 +98,7 @@ export interface TablesBoardData {
   storeName: string
   primaryColor: string
   businessType: BusinessType
-  whatsappNumber: string
+  whatsappNumber: string | null
   trackStock: boolean
   hasOpenCashShift: boolean
   loyalty: LoyaltyProgramConfig

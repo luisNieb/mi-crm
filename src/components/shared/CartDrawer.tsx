@@ -12,6 +12,10 @@ import {
 } from '@/src/modules/loyalty/loyalty.progress'
 import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
 import {
+  isValidPhone,
+  normalizePhone,
+} from '@/src/modules/loyalty/loyalty.phone'
+import {
   DeliveryDetailsSchema,
   formatDeliveryStreet,
   type FulfillmentType,
@@ -47,6 +51,7 @@ function isDeliveryFieldKey(value: string): value is DeliveryFieldKey {
 
 interface CartDrawerProps {
   storeId: string
+  whatsappEnabled: boolean
   wholesaleConfig: StoreWholesaleConfig
   summary: CartSummary
   finalTotal: number
@@ -108,6 +113,7 @@ interface CartDrawerProps {
 
 export function CartDrawer({
   storeId,
+  whatsappEnabled,
   wholesaleConfig,
   summary,
   finalTotal,
@@ -163,6 +169,13 @@ export function CartDrawer({
   const theme = getSurfaceThemeClasses(normalizeSurfaceTheme(surfaceTheme))
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
+  const [phoneError, setPhoneError] = useState<string | null>(null)
+  const [orderConfirmation, setOrderConfirmation] = useState<{
+    folio: number | null
+    totalAmount: number
+    totalPieces: number
+    fulfillmentType: FulfillmentType
+  } | null>(null)
   const [deliveryFieldErrors, setDeliveryFieldErrors] =
     useState<DeliveryFieldErrors>({})
 
@@ -180,6 +193,11 @@ export function CartDrawer({
   const wholesaleLabel = wholesaleConfig.wholesalePriceLabel || 'Mayoreo'
   const isFood = wholesaleConfig.businessType === 'FOOD'
   const trimmedNote = wholesaleConfig.enableOrderNotes ? customerNote.trim() : ''
+  const whatsappPhone = (wholesaleConfig.whatsappNumber ?? '').replace(/\D/g, '')
+  const canSendToWhatsApp = whatsappEnabled && whatsappPhone.length >= 10
+  const requiresContactPhone = !canSendToWhatsApp
+  const contactPhoneHelper =
+    'Necesario para contactarte si hay dudas con tu pedido o al estar listo.'
 
   const loyaltyProgress = matchedCustomer
     ? calculateLoyaltyProgress({
@@ -200,6 +218,7 @@ export function CartDrawer({
 
   const handleSendWhatsAppOrder = async () => {
     setOrderError(null)
+    setPhoneError(null)
     setDeliveryFieldErrors({})
 
     if (!canOrder) {
@@ -210,6 +229,19 @@ export function CartDrawer({
     if (!customerName.trim() || customerName.trim().length < 2) {
       setOrderError('Por favor escribe tu nombre antes de enviar el pedido.')
       return
+    }
+
+    if (requiresContactPhone) {
+      const trimmedPhone = customerPhone.trim()
+      const normalizedPhone = normalizePhone(customerPhone)
+      if (!isValidPhone(normalizedPhone)) {
+        setPhoneError(
+          trimmedPhone
+            ? 'Ingresa un teléfono válido de 10 dígitos.'
+            : 'Escribe tu teléfono de contacto a 10 dígitos.'
+        )
+        return
+      }
     }
 
     if (summary.items.length === 0) return
@@ -313,6 +345,20 @@ export function CartDrawer({
       const confirmedTotal =
         typeof res.totalAmount === 'number' ? res.totalAmount : total
 
+      // Sin WhatsApp configurado: el pedido ya quedó registrado y notificado
+      // por push. Mostramos confirmación dentro del catálogo.
+      if (!canSendToWhatsApp) {
+        setOrderConfirmation({
+          folio: typeof res.folio === 'number' ? res.folio : null,
+          totalAmount: confirmedTotal,
+          totalPieces: summary.totalPieces,
+          fulfillmentType: deliveryDetails.fulfillmentType,
+        })
+        onClear()
+        onClose()
+        return
+      }
+
       // 2. Construir mensaje de WhatsApp con folio, etiquetas dinámicas y nota
       const lines = summary.items.map((i) => {
         const itemTier = i.isWholesaleItem ? wholesaleLabel : retailLabel
@@ -389,8 +435,7 @@ export function CartDrawer({
 
       void trackStoreEventAction(storeId, 'WHATSAPP_CLICK')
 
-      const cleanPhone = wholesaleConfig.whatsappNumber.replace(/\D/g, '')
-      const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
+      const waUrl = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(message)}`
 
       onClear()
       onClose()
@@ -404,7 +449,94 @@ export function CartDrawer({
     }
   }
 
-  if (summary.totalPieces === 0) return null
+  if (summary.totalPieces === 0 && !orderConfirmation) return null
+
+  if (orderConfirmation) {
+    const folioLabel =
+      orderConfirmation.folio !== null
+        ? `#${String(orderConfirmation.folio).padStart(4, '0')}`
+        : '—'
+    const piecesLabel = `${orderConfirmation.totalPieces} ${
+      orderConfirmation.totalPieces === 1
+        ? isFood
+          ? 'producto'
+          : 'pieza'
+        : isFood
+          ? 'productos'
+          : 'piezas'
+    }`
+
+    return (
+      <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="order-confirmation-title"
+          className={`w-full max-w-md rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${theme.panel} ${theme.border}`}
+        >
+          <div className="flex justify-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-extrabold text-emerald-800">
+              ✓ ¡Pedido enviado correctamente!
+            </span>
+          </div>
+
+          <h2
+            id="order-confirmation-title"
+            className={`mt-4 text-center text-lg font-extrabold ${theme.heading}`}
+          >
+            Folio{' '}
+            <span className="block text-3xl font-black tracking-tight">
+              {folioLabel}
+            </span>
+          </h2>
+
+          <div
+            className={`mt-4 flex flex-col gap-2 rounded-2xl border p-3.5 text-xs ${theme.cardSoft}`}
+          >
+            <div className={`flex items-center justify-between gap-2 ${theme.body}`}>
+              <span>Artículos</span>
+              <span className={`font-bold ${theme.heading}`}>{piecesLabel}</span>
+            </div>
+            <div className={`flex items-center justify-between gap-2 ${theme.body}`}>
+              <span>Total</span>
+              <span className={`font-extrabold ${theme.heading}`}>
+                ${orderConfirmation.totalAmount.toLocaleString('es-MX')} MXN
+              </span>
+            </div>
+            <div className={`flex items-center justify-between gap-2 ${theme.body}`}>
+              <span>Entrega</span>
+              <span className={`font-bold ${theme.heading}`}>
+                {orderConfirmation.fulfillmentType === 'DELIVERY'
+                  ? 'Envío a domicilio'
+                  : 'Recoger en tienda'}
+              </span>
+            </div>
+          </div>
+
+          <p className={`mt-4 text-center text-xs leading-relaxed ${theme.muted}`}>
+            La tienda ya recibió tu pedido y lo preparará en breve.
+            {orderConfirmation.fulfillmentType === 'DELIVERY'
+              ? ' Te contactaremos para coordinar la entrega.'
+              : ' Te avisaremos cuando esté listo para recoger.'}
+          </p>
+
+          <Button
+            type="button"
+            size="lg"
+            fullWidth
+            className="mt-4"
+            style={{
+              backgroundColor: `var(--brand-primary, ${primaryColor})`,
+              color: 'var(--brand-primary-fg, #ffffff)',
+            }}
+            onClick={() => setOrderConfirmation(null)}
+          >
+            Listo / Volver al catálogo
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -950,20 +1082,40 @@ export function CartDrawer({
                         htmlFor="cart-loyalty-phone"
                         className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}
                       >
-                        Teléfono (10 dígitos)
+                        {requiresContactPhone
+                          ? 'Teléfono de contacto *'
+                          : 'Teléfono (10 dígitos)'}
                       </label>
                       <input
                         id="cart-loyalty-phone"
                         type="tel"
                         inputMode="tel"
                         autoComplete="tel"
+                        required={requiresContactPhone}
                         value={customerPhone}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          setPhoneError(null)
                           onCustomerPhoneChange(e.target.value)
+                        }}
+                        placeholder={
+                          requiresContactPhone
+                            ? 'Tu teléfono de contacto *'
+                            : 'Ej. 5512345678'
                         }
-                        placeholder="Ej. 5512345678"
-                        className={`h-10 w-full rounded-xl border px-3 text-xs font-medium focus:outline-none ${theme.input}`}
+                        className={`h-10 w-full rounded-xl border px-3 text-xs font-medium focus:outline-none ${
+                          phoneError ? 'border-red-400' : ''
+                        } ${theme.input}`}
                       />
+                      {requiresContactPhone && (
+                        <p className={`mt-1 text-[10px] leading-snug ${theme.muted}`}>
+                          {contactPhoneHelper}
+                        </p>
+                      )}
+                      {phoneError && (
+                        <p className="mt-1 text-[10px] font-medium text-red-600">
+                          {phoneError}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -1156,15 +1308,46 @@ export function CartDrawer({
                         }
                         className={`h-10 rounded-xl border px-3 text-xs font-medium ${theme.input}`}
                       />
-                      <input
-                        type="tel"
-                        placeholder="Tu WhatsApp (opcional)"
-                        value={customerPhone}
-                        onChange={(e) =>
-                          onCustomerPhoneChange(e.target.value)
-                        }
-                        className={`h-10 rounded-xl border px-3 text-xs font-medium ${theme.input}`}
-                      />
+                      <div>
+                        <input
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="tel"
+                          required={requiresContactPhone}
+                          placeholder={
+                            requiresContactPhone
+                              ? 'Tu teléfono de contacto *'
+                              : canSendToWhatsApp
+                                ? 'Tu WhatsApp (opcional)'
+                                : 'Tu teléfono (opcional)'
+                          }
+                          aria-label={
+                            requiresContactPhone
+                              ? 'Tu teléfono de contacto'
+                              : 'Tu teléfono'
+                          }
+                          value={customerPhone}
+                          onChange={(e) => {
+                            setPhoneError(null)
+                            onCustomerPhoneChange(e.target.value)
+                          }}
+                          className={`h-10 w-full rounded-xl border px-3 text-xs font-medium ${
+                            phoneError ? 'border-red-400' : ''
+                          } ${theme.input}`}
+                        />
+                        {requiresContactPhone && (
+                          <p
+                            className={`mt-1 text-[10px] leading-snug ${theme.muted}`}
+                          >
+                            {contactPhoneHelper}
+                          </p>
+                        )}
+                        {phoneError && (
+                          <p className="mt-1 text-[10px] font-medium text-red-600">
+                            {phoneError}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     {(isLookingUp || matchedCustomer) && (
                       <p
@@ -1197,9 +1380,17 @@ export function CartDrawer({
                 </Button>
                 <Button
                   type="button"
-                  variant="whatsapp"
+                  variant={canSendToWhatsApp ? 'whatsapp' : 'primary'}
                   fullWidth
                   size="lg"
+                  style={
+                    canSendToWhatsApp
+                      ? undefined
+                      : {
+                          backgroundColor: `var(--brand-primary, ${primaryColor})`,
+                          color: 'var(--brand-primary-fg, #ffffff)',
+                        }
+                  }
                   onClick={handleSendWhatsAppOrder}
                   disabled={isSubmittingOrder || !canOrder}
                 >
@@ -1207,7 +1398,9 @@ export function CartDrawer({
                     ? 'Registrando pedido...'
                     : !canOrder
                       ? 'Tienda cerrada'
-                      : 'Enviar pedido por WhatsApp'}
+                      : canSendToWhatsApp
+                        ? 'Enviar pedido por WhatsApp'
+                        : 'Enviar pedido'}
                 </Button>
               </div>
             </div>

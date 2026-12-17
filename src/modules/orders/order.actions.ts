@@ -136,6 +136,18 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
 
     const { store } = await assertStoreOperational(parsed.data.storeId)
 
+    const requiresContactPhone =
+      !store.whatsappEnabled || !store.whatsappNumber?.trim()
+    if (requiresContactPhone) {
+      const contactPhone = normalizePhone(parsed.data.customerPhone ?? '')
+      if (!isValidPhone(contactPhone)) {
+        return {
+          error:
+            'Ingresa un teléfono de contacto válido de 10 dígitos para poder contactarte sobre tu pedido.',
+        }
+      }
+    }
+
     const schedule = evaluateStoreSchedule(
       store.businessHours,
       store.acceptOrdersWhenClosed

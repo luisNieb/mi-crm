@@ -91,6 +91,7 @@ export default async function ConfiguracionPage() {
           name: store.name,
           slug: store.slug,
           businessType: store.businessType,
+          whatsappEnabled: store.whatsappEnabled,
           whatsappNumber: store.whatsappNumber,
           primaryColor: store.primaryColor,
           logoUrl: store.logoUrl,

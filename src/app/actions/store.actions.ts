@@ -35,13 +35,14 @@ function normalizeSocialUrl(
 const UpdateStoreSettingsSchema = z.object({
   name: z.string().min(2, 'El nombre de la tienda es requerido'),
   businessType: z.nativeEnum(BusinessType),
+  whatsappEnabled: z.boolean().optional(),
   whatsappNumber: z
-    .string()
-    .min(10, 'Número de WhatsApp inválido')
-    .transform((val) => {
-      const digits = val.replace(/\D/g, '')
-      return digits.length === 10 ? `521${digits}` : digits
-    }),
+    .preprocess((value) => {
+      if (typeof value !== 'string') return value ?? null
+      const trimmed = value.trim()
+      return trimmed.length > 0 ? trimmed : null
+    }, z.string().max(25, 'Número de WhatsApp inválido').nullable())
+    .optional(),
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Color hexadecimal inválido'),
   logoUrl: z.string().url().optional().nullable(),
   address: z.string().max(200).optional().nullable(),
@@ -159,6 +160,16 @@ export async function updateStoreSettingsAction(
   }
 
   const data = parsed.data
+  const whatsappEnabled = data.whatsappEnabled ?? true
+  const rawWhatsappDigits = (data.whatsappNumber ?? '').replace(/\D/g, '')
+  if (whatsappEnabled && rawWhatsappDigits.length < 10) {
+    return { error: 'Ingresa un número de WhatsApp válido de al menos 10 dígitos.' }
+  }
+  const normalizedWhatsappNumber = rawWhatsappDigits
+    ? rawWhatsappDigits.length === 10
+      ? `521${rawWhatsappDigits}`
+      : rawWhatsappDigits
+    : null
 
   let parsedBusinessHours: WeeklyBusinessHours | null = null
   if (data.businessHours != null) {
@@ -185,7 +196,8 @@ export async function updateStoreSettingsAction(
     data: {
       name: data.name,
       businessType: data.businessType,
-      whatsappNumber: data.whatsappNumber,
+      whatsappEnabled,
+      whatsappNumber: normalizedWhatsappNumber,
       primaryColor: data.primaryColor,
       logoUrl: data.logoUrl || null,
       address: data.address || null,

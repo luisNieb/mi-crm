@@ -29,7 +29,7 @@ export interface CartItem {
 export interface StoreWholesaleConfig {
   storeName: string
   businessType: BusinessType
-  whatsappNumber: string
+  whatsappNumber: string | null
   wholesaleRuleType: WholesaleRuleType
   wholesaleMinPieces: number
   wholesaleMinAmount: number | null
@@ -173,8 +173,8 @@ export function evaluateCartWholesale(
 /**
  * Normaliza el teléfono a formato internacional requerido por wa.me (sin +, espacios ni guiones)
  */
-function sanitizeWhatsAppNumber(phone: string): string {
-  const digits = phone.replace(/\D/g, '')
+function sanitizeWhatsAppNumber(phone: string | null | undefined): string {
+  const digits = (phone ?? '').replace(/\D/g, '')
   if (digits.length === 10) return `521${digits}`
   return digits
 }
