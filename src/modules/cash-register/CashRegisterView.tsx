@@ -2,78 +2,30 @@
 
 import { useState } from 'react'
 
-import { MEXICO_TIME_ZONE } from '@/src/lib/date-mx'
 import { Button } from '@/src/components/ui/Button'
 import { useCashRegister } from '@/src/hooks/useCashRegister'
 import { FinancialSummaryCards } from '@/src/modules/finance/FinancialSummaryCards'
 import type { FinancialSummary } from '@/src/modules/finance/finance.types'
 import { CashExpenseModal } from './CashExpenseModal'
+import { ClosedShiftsHistory } from './ClosedShiftsHistory'
+import { formatMexicoDateTime, formatMoney } from './cash.format'
 import { TicketPreviewModal } from '@/src/components/shared/TicketPreviewModal'
 import { mapCashShiftToShiftReport } from '@/src/modules/tickets/ticket.mappers'
 import type {
   ShiftReportTicketData,
   StoreTicketSettings,
 } from '@/src/modules/tickets/ticket.types'
-import type {
-  SerializedCashShift,
-  ShiftSummary,
-} from './cash.types'
+import type { SerializedCashShift, ShiftSummary } from './cash.types'
 
 interface CashRegisterViewProps {
   activeShift: SerializedCashShift | null
   closedShifts: SerializedCashShift[]
+  closedShiftsTotal: number
+  /** Día filtrado (`YYYY-MM-DD`) o `null` para los últimos 3 cortes. */
+  selectedDate: string | null
+  todayDateKey: string
   financialSummary: FinancialSummary
   ticketSettings: StoreTicketSettings
-}
-
-function formatMoney(value: number): string {
-  return `$${value.toLocaleString('es-MX', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`
-}
-
-function formatMexicoDateTime(iso: string): string {
-  return new Intl.DateTimeFormat('es-MX', {
-    timeZone: MEXICO_TIME_ZONE,
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso))
-}
-
-function DifferenceBadge({ difference }: { difference: number | null }) {
-  if (difference === null) {
-    return (
-      <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[10px] font-bold text-gray-600">
-        Sin diferencia registrada
-      </span>
-    )
-  }
-
-  if (difference > 0) {
-    return (
-      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
-        Sobrante +{formatMoney(Math.abs(difference))}
-      </span>
-    )
-  }
-
-  if (difference < 0) {
-    return (
-      <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-bold text-red-700">
-        Faltante -{formatMoney(Math.abs(difference))}
-      </span>
-    )
-  }
-
-  return (
-    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[10px] font-bold text-gray-700">
-      Caja cuadrada
-    </span>
-  )
 }
 
 function ShiftSummaryRows({ summary }: { summary: ShiftSummary }) {
@@ -111,103 +63,6 @@ function ShiftSummaryRows({ summary }: { summary: ShiftSummary }) {
           {formatMoney(summary.expectedCash)}
         </span>
       </div>
-    </div>
-  )
-}
-
-function ClosedShiftCard({
-  shift,
-  onPrint,
-}: {
-  shift: SerializedCashShift
-  onPrint: () => void
-}) {
-  const summary = shift.summary
-
-  return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-extrabold text-gray-900">
-            Corte Z · {formatMexicoDateTime(shift.closedAt ?? shift.openedAt)}
-          </h3>
-          <p className="mt-0.5 text-[11px] text-gray-500">
-            Abierto {formatMexicoDateTime(shift.openedAt)}
-            {shift.closedAt
-              ? ` · Cerrado ${formatMexicoDateTime(shift.closedAt)}`
-              : ''}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <DifferenceBadge difference={summary.difference} />
-          <Button type="button" variant="outline" size="sm" onClick={onPrint}>
-            Imprimir Corte Z
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 rounded-xl bg-gray-50 p-3 text-xs sm:grid-cols-4">
-        <div>
-          <span className="block text-[10px] font-semibold text-gray-500">
-            Fondo inicial
-          </span>
-          <span className="font-bold text-gray-900">
-            {formatMoney(summary.openingAmount)}
-          </span>
-        </div>
-        <div>
-          <span className="block text-[10px] font-semibold text-gray-500">
-            Esperado
-          </span>
-          <span className="font-bold text-gray-900">
-            {formatMoney(summary.expectedCash)}
-          </span>
-        </div>
-        <div>
-          <span className="block text-[10px] font-semibold text-gray-500">
-            Contado
-          </span>
-          <span className="font-bold text-gray-900">
-            {summary.countedCash !== null
-              ? formatMoney(summary.countedCash)
-              : '—'}
-          </span>
-        </div>
-        <div>
-          <span className="block text-[10px] font-semibold text-gray-500">
-            Diferencia
-          </span>
-          <span
-            className={`font-bold ${
-              summary.difference && summary.difference < 0
-                ? 'text-red-600'
-                : summary.difference && summary.difference > 0
-                  ? 'text-emerald-700'
-                  : 'text-gray-900'
-            }`}
-          >
-            {summary.difference !== null
-              ? `${summary.difference > 0 ? '+' : summary.difference < 0 ? '-' : ''}${formatMoney(
-                  Math.abs(summary.difference)
-                )}`
-              : '—'}
-          </span>
-        </div>
-      </div>
-
-      <p className="text-[11px] text-gray-500">
-        Efectivo {formatMoney(summary.cashSalesTotal)} · Transferencias{' '}
-        {formatMoney(summary.transferSalesTotal)} · Tarjetas{' '}
-        {formatMoney(summary.cardSalesTotal)} · Entradas{' '}
-        {formatMoney(summary.cashInTotal)} · Salidas{' '}
-        {formatMoney(summary.cashOutTotal)}
-      </p>
-
-      {shift.notes && (
-        <p className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] italic text-amber-900">
-          📝 {shift.notes}
-        </p>
-      )}
     </div>
   )
 }
@@ -352,6 +207,9 @@ function ShiftMovementsCard({ shift }: { shift: SerializedCashShift }) {
 export function CashRegisterView({
   activeShift,
   closedShifts,
+  closedShiftsTotal,
+  selectedDate,
+  todayDateKey,
   financialSummary,
   ticketSettings,
 }: CashRegisterViewProps) {
@@ -577,34 +435,15 @@ export function CashRegisterView({
               </form>
             </section>
 
-            <section className="flex flex-col gap-3">
-              <h2 className="text-sm font-extrabold text-gray-900">
-                Historial reciente de cortes
-              </h2>
-              {closedShifts.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-6 text-center">
-                  <p className="text-sm font-bold text-gray-800">
-                    Aún no hay cortes cerrados
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    Cuando cierres tu primer turno aparecerá aquí con el detalle
-                    de tu arqueo.
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {closedShifts.map((shift) => (
-                    <ClosedShiftCard
-                      key={shift.id}
-                      shift={shift}
-                      onPrint={() =>
-                        setShiftReportTarget(mapCashShiftToShiftReport(shift))
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
+            <ClosedShiftsHistory
+              closedShifts={closedShifts}
+              closedShiftsTotal={closedShiftsTotal}
+              selectedDate={selectedDate}
+              todayDateKey={todayDateKey}
+              onPrint={(shift) =>
+                setShiftReportTarget(mapCashShiftToShiftReport(shift))
+              }
+            />
           </div>
         ) : (
           <>
@@ -618,28 +457,16 @@ export function CashRegisterView({
               <ShiftMovementsCard shift={activeShift} />
             </div>
 
-            <section className="flex flex-col gap-3">
-              <h2 className="text-sm font-extrabold text-gray-900">
-                Historial de cortes recientes
-              </h2>
-              {closedShifts.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-6 text-center text-xs text-gray-500">
-                  A?n no hay cortes cerrados.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                  {closedShifts.map((shift) => (
-                    <ClosedShiftCard
-                      key={shift.id}
-                      shift={shift}
-                      onPrint={() =>
-                        setShiftReportTarget(mapCashShiftToShiftReport(shift))
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
+            <ClosedShiftsHistory
+              closedShifts={closedShifts}
+              closedShiftsTotal={closedShiftsTotal}
+              selectedDate={selectedDate}
+              todayDateKey={todayDateKey}
+              layout="grid"
+              onPrint={(shift) =>
+                setShiftReportTarget(mapCashShiftToShiftReport(shift))
+              }
+            />
           </>
         )
         ) : (

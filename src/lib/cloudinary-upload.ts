@@ -238,6 +238,37 @@ export async function uploadProductPhoto(
 }
 
 /**
+ * Sube únicamente la versión final elegida de la foto principal (el recorte
+ * con fondo transparente o la foto original) al guardar el producto. Así no
+ * quedan en Cloudinary copias descartadas cuando el usuario alterna entre
+ * "Con fondo recortado" y "Usar foto original".
+ */
+export async function uploadSelectedProductPhoto(input: {
+  blob: Blob
+  hasTransparentBg?: boolean
+}): Promise<UploadedProductImages> {
+  const hasTransparentBg = Boolean(input.hasTransparentBg)
+  const uploaded = await uploadBlobToCloudinary(
+    input.blob,
+    `producto-${hasTransparentBg ? 'recorte' : 'original'}.${getBlobExtension(input.blob)}`
+  )
+
+  const { originalImage, processedImage, cutoutFallbackImage } =
+    buildCatalogImageUrls(uploaded.cloudName, uploaded.public_id, {
+      cutoutPublicId: hasTransparentBg ? uploaded.public_id : null,
+      hasTransparentBg,
+    })
+
+  return {
+    originalImage,
+    processedImage,
+    cutoutFallbackImage,
+    publicId: uploaded.public_id,
+    hasTransparentBg,
+  }
+}
+
+/**
  * Sube la segunda foto opcional del producto (detalle o ángulo adicional) con
  * la misma compresión WebP (900 px, 0.78) que la foto principal.
  */

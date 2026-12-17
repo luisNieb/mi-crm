@@ -119,14 +119,13 @@ export function NuevoProductoClient({
         </div>
       )}
 
-      {creation.step === 'REVIEW' && creation.draft && creation.uploadedUrls && (
+      {creation.step === 'REVIEW' &&
+        creation.draft &&
+        creation.selectedMainImageUrl && (
         <ProductDraftEditor
-          imageUrl={
-            creation.selectedMainImageUrl ||
-            creation.uploadedUrls.processedImage
-          }
-          originalImageUrl={creation.uploadedUrls.originalImage}
-          cutoutFallbackImageUrl={creation.uploadedUrls.cutoutFallbackImage}
+          imageUrl={creation.selectedMainImageUrl}
+          originalImageUrl={creation.originalMainImageUrl}
+          cutoutFallbackImageUrl={null}
           hasCutoutImage={creation.hasCutoutImage}
           useOriginalImage={creation.preferOriginalImage}
           onToggleImageVariant={creation.setPreferOriginalImage}

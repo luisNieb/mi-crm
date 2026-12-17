@@ -1,11 +1,13 @@
 import { prisma } from '@/src/lib/prisma'
+import type { Prisma } from '@/src/generated/prisma'
 import { calculateShiftSummary } from './cash.calculations'
-import type {
-  CashMovementType,
-  CashOrderForCalculation,
-  CashRegisterState,
-  CashShiftStatus,
-  SerializedCashShift,
+import {
+  RECENT_CLOSED_SHIFTS_LIMIT,
+  type CashMovementType,
+  type CashOrderForCalculation,
+  type CashRegisterState,
+  type CashShiftStatus,
+  type SerializedCashShift,
 } from './cash.types'
 
 interface RawShiftMovement {
@@ -25,6 +27,14 @@ interface RawCashShift {
   notes: string | null
   countedCash: number | null
   movements: RawShiftMovement[]
+}
+
+export interface CashRegisterStateOptions {
+  /**
+   * Ventana (hora de México) de la fecha que se quiere consultar. Sin ventana
+   * se devuelven solo los últimos `RECENT_CLOSED_SHIFTS_LIMIT` cortes.
+   */
+  closedShiftsDate?: { start: Date; end: Date } | null
 }
 
 function serializeShift(
@@ -69,14 +79,26 @@ function serializeShift(
 }
 
 /**
- * Obtiene el turno abierto (si existe) y los últimos cortes cerrados con su
- * arqueo ya calculado. Una sola consulta de órdenes cubre toda la ventana
- * necesaria para los turnos recientes.
+ * Obtiene el turno abierto (si existe) y los cortes cerrados con su arqueo ya
+ * calculado. Sin filtro de fecha solo trae los últimos 3 cortes para mantener
+ * la vista ligera; con fecha trae todos los cortes de ese día mexicano.
+ * Una sola consulta de órdenes cubre toda la ventana necesaria.
  */
 export async function getCashRegisterState(
-  storeId: string
+  storeId: string,
+  options: CashRegisterStateOptions = {}
 ): Promise<CashRegisterState> {
-  const [activeShift, closedShifts] = await Promise.all([
+  const dateWindow = options.closedShiftsDate ?? null
+
+  const closedShiftsWhere: Prisma.CashShiftWhereInput = {
+    storeId,
+    status: 'CLOSED',
+    ...(dateWindow
+      ? { closedAt: { gte: dateWindow.start, lte: dateWindow.end } }
+      : {}),
+  }
+
+  const [activeShift, closedShifts, closedShiftsTotal] = await Promise.all([
     prisma.cashShift.findFirst({
       where: { storeId, status: 'OPEN' },
       orderBy: { openedAt: 'desc' },
@@ -85,18 +107,22 @@ export async function getCashRegisterState(
       },
     }),
     prisma.cashShift.findMany({
-      where: { storeId, status: 'CLOSED' },
+      where: closedShiftsWhere,
       orderBy: { closedAt: 'desc' },
-      take: 10,
+      // Sin fecha: solo los últimos cortes; con fecha: todo el día elegido.
+      take: dateWindow ? undefined : RECENT_CLOSED_SHIFTS_LIMIT,
       include: {
         movements: { orderBy: { createdAt: 'desc' } },
       },
     }),
+    prisma.cashShift.count({ where: { storeId, status: 'CLOSED' } }),
   ])
 
   if (!activeShift && closedShifts.length === 0) {
-    return { activeShift: null, closedShifts: [] }
+    return { activeShift: null, closedShifts: [], closedShiftsTotal }
   }
+
+  const now = new Date()
 
   const openings = [
     activeShift?.openedAt,
@@ -106,6 +132,17 @@ export async function getCashRegisterState(
   const rangeStart = openings.reduce((earliest, date) =>
     date < earliest ? date : earliest
   )
+
+  // Las órdenes sin vínculo explícito solo cuentan dentro de la ventana de un
+  // turno, así que no hace falta leer más allá del último cierre (o de ahora
+  // cuando hay un turno abierto).
+  const rangeEnd = activeShift
+    ? now
+    : closedShifts.reduce<Date>(
+        (latest, shift) =>
+          shift.closedAt && shift.closedAt > latest ? shift.closedAt : latest,
+        rangeStart
+      )
 
   const shiftIds = [
     activeShift?.id,
@@ -120,8 +157,8 @@ export async function getCashRegisterState(
         ...(shiftIds.length > 0
           ? [{ cashShiftId: { in: shiftIds } }]
           : []),
-        { confirmedAt: { gte: rangeStart } },
-        { confirmedAt: null, createdAt: { gte: rangeStart } },
+        { confirmedAt: { gte: rangeStart, lte: rangeEnd } },
+        { confirmedAt: null, createdAt: { gte: rangeStart, lte: rangeEnd } },
       ],
     },
     select: {
@@ -144,8 +181,6 @@ export async function getCashRegisterState(
     cashShiftId: order.cashShiftId,
   }))
 
-  const now = new Date()
-
   return {
     activeShift: activeShift
       ? serializeShift(storeId, activeShift, calculationOrders, now)
@@ -153,5 +188,6 @@ export async function getCashRegisterState(
     closedShifts: closedShifts.map((shift) =>
       serializeShift(storeId, shift, calculationOrders, now)
     ),
+    closedShiftsTotal,
   }
 }

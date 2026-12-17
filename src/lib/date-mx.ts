@@ -150,31 +150,42 @@ const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 /**
  * Resuelve el rango de un día mexicano a partir de una clave `YYYY-MM-DD`.
+ * Devuelve `null` cuando la clave falta o no es una fecha real
+ * (p. ej. `2026-02-31`), para distinguir "sin filtro" de "fecha inválida".
+ */
+export function tryParseMexicoDateKey(
+  dateKey?: string
+): MexicoDateRange | null {
+  const match = dateKey ? DATE_KEY_PATTERN.exec(dateKey) : null
+  if (!match || !dateKey) return null
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  // Rechaza fechas inexistentes o desbordadas por Date (31 de febrero, etc.).
+  const validation = new Date(Date.UTC(year, month - 1, day))
+  const isValidDate =
+    validation.getUTCFullYear() === year &&
+    validation.getUTCMonth() === month - 1 &&
+    validation.getUTCDate() === day
+
+  if (!isValidDate) return null
+
+  return {
+    dateKey,
+    start: mexicoTimeToInstant(year, month, day, 0, 0, 0, 0),
+    end: mexicoTimeToInstant(year, month, day, 23, 59, 59, 999),
+  }
+}
+
+/**
+ * Resuelve el rango de un día mexicano a partir de una clave `YYYY-MM-DD`.
  * Si la clave falta o no es una fecha real (p. ej. `2026-02-31`), devuelve el
  * día actual en `America/Mexico_City`.
  */
 export function parseMexicoDateKey(dateKey?: string): MexicoDateRange {
-  const match = dateKey ? DATE_KEY_PATTERN.exec(dateKey) : null
-
-  if (match && dateKey) {
-    const year = Number(match[1])
-    const month = Number(match[2])
-    const day = Number(match[3])
-    // Rechaza fechas inexistentes o desbordadas por Date (31 de febrero, etc.).
-    const validation = new Date(Date.UTC(year, month - 1, day))
-    const isValidDate =
-      validation.getUTCFullYear() === year &&
-      validation.getUTCMonth() === month - 1 &&
-      validation.getUTCDate() === day
-
-    if (isValidDate) {
-      return {
-        dateKey,
-        start: mexicoTimeToInstant(year, month, day, 0, 0, 0, 0),
-        end: mexicoTimeToInstant(year, month, day, 23, 59, 59, 999),
-      }
-    }
-  }
+  const parsed = tryParseMexicoDateKey(dateKey)
+  if (parsed) return parsed
 
   const bounds = getMexicoDayBounds()
   return {

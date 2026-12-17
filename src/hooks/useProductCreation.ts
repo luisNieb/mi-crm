@@ -1,12 +1,12 @@
 'use client'
 
-import { useCallback, useRef, useState, useTransition } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ParsedProduct } from '../types/catalog'
 import type { BusinessType } from '../generated/prisma'
 import {
-  uploadProductPhoto,
   uploadProductSecondaryPhoto,
+  uploadSelectedProductPhoto,
 } from '../lib/cloudinary-upload'
 import { getBusinessPreset } from '../config/business-presets'
 import {
@@ -90,11 +90,21 @@ async function requestProductParse(
 
 export type CreationStep = 'CAPTURE' | 'ANALYZING' | 'REVIEW'
 
-interface UploadedMainImages {
-  originalImage: string
-  processedImage: string
-  cutoutFallbackImage?: string | null
-  hasTransparentBg?: boolean
+/**
+ * Versiones preparadas localmente de la foto principal. Ambas viven solo en
+ * memoria (con object URLs para la vista previa) hasta que el usuario publica:
+ * en ese momento se sube únicamente la versión seleccionada a Cloudinary.
+ */
+interface PreparedMainImage {
+  originalBlob: Blob
+  cutoutBlob: Blob | null
+  hasTransparentBg: boolean
+  originalPreviewUrl: string
+  cutoutPreviewUrl: string | null
+}
+
+function revokeObjectUrl(url: string | null | undefined) {
+  if (url) URL.revokeObjectURL(url)
 }
 
 export function useProductCreation(
@@ -113,10 +123,10 @@ export function useProductCreation(
   const [preferOriginalImage, setPreferOriginalImage] = useState(false)
   const analyzeRunRef = useRef(0)
 
-  const [uploadedUrls, setUploadedUrls] = useState<UploadedMainImages | null>(
-    null
-  )
-  const uploadedUrlsRef = useRef<UploadedMainImages | null>(null)
+  // Foto principal preparada localmente (sin subir aún a Cloudinary).
+  const [preparedMainImage, setPreparedMainImage] =
+    useState<PreparedMainImage | null>(null)
+  const preparedMainImageRef = useRef<PreparedMainImage | null>(null)
 
   const [secondaryPreviewUrl, setSecondaryPreviewUrl] = useState<
     string | null
@@ -141,19 +151,38 @@ export function useProductCreation(
     })
   }, [])
 
-  const setMainUploadedUrls = useCallback((value: UploadedMainImages | null) => {
-    uploadedUrlsRef.current = value
-    setUploadedUrls(value)
+  // Al desmontar liberamos las vistas previas locales que sigan vivas.
+  useEffect(() => {
+    return () => {
+      const currentMain = preparedMainImageRef.current
+      if (currentMain) {
+        revokeObjectUrl(currentMain.originalPreviewUrl)
+        revokeObjectUrl(currentMain.cutoutPreviewUrl)
+      }
+      revokeObjectUrl(secondaryPreviewRef.current)
+    }
   }, [])
 
-  const discardUploadedMain = useCallback(() => {
-    const current = uploadedUrlsRef.current
+  const setMainPreparedImage = useCallback(
+    (value: PreparedMainImage | null) => {
+      preparedMainImageRef.current = value
+      setPreparedMainImage(value)
+    },
+    []
+  )
+
+  /**
+   * Libera las versiones locales de la foto principal. No hay nada que borrar
+   * en Cloudinary porque todavía no se ha subido ninguna versión.
+   */
+  const clearPreparedMainImage = useCallback(() => {
+    const current = preparedMainImageRef.current
     if (!current) return
-    uploadedUrlsRef.current = null
-    setUploadedUrls(null)
-    const uniqueUrls = new Set([current.processedImage, current.originalImage])
-    uniqueUrls.forEach((url) => discardTempImage(url))
-  }, [discardTempImage])
+    preparedMainImageRef.current = null
+    setPreparedMainImage(null)
+    revokeObjectUrl(current.originalPreviewUrl)
+    revokeObjectUrl(current.cutoutPreviewUrl)
+  }, [])
 
   const revokeSecondaryPreview = useCallback(() => {
     const preview = secondaryPreviewRef.current
@@ -185,8 +214,7 @@ export function useProductCreation(
     setIsRemovingBg(false)
     setBgWarning(null)
     setPreferOriginalImage(false)
-    uploadedUrlsRef.current = null
-    setUploadedUrls(null)
+    clearPreparedMainImage()
     // Las imágenes ya quedaron persistidas: solo limpiamos estado local.
     secondaryUploadIdRef.current += 1
     secondaryImageUrlRef.current = null
@@ -197,7 +225,7 @@ export function useProductCreation(
     setDraft(null)
     setError(null)
     setStep('CAPTURE')
-  }, [revokeSecondaryPreview])
+  }, [clearPreparedMainImage, revokeSecondaryPreview])
 
   const handleSelectImage = (file: File) => {
     setPreviewUrl((prev) => {
@@ -209,12 +237,13 @@ export function useProductCreation(
     setBgWarning(null)
     setBgProgress(0)
     setPreferOriginalImage(false)
-    // Si existía una subida previa aún no publicada, la liberamos.
-    discardUploadedMain()
+    // Si había una foto preparada sin publicar, liberamos sus vistas locales.
+    clearPreparedMainImage()
   }
 
   // Paso 1 -> Paso 2: pre-redimensiona, analiza con Gemini y quita el fondo
-  // localmente en paralelo; después sube los blobs preparados a Cloudinary.
+  // localmente en paralelo. Ambas versiones se conservan solo en memoria; la
+  // subida a Cloudinary ocurre al publicar y únicamente con la elegida.
   const analyzeWithAI = async (audioBlob: Blob | null) => {
     if (!imageFile) {
       setError('Primero toma o selecciona una foto del producto.')
@@ -227,11 +256,10 @@ export function useProductCreation(
     setBgProgress(0)
     setIsRemovingBg(false)
     setStep('ANALYZING')
-    discardUploadedMain()
+    clearPreparedMainImage()
 
     const runId = analyzeRunRef.current + 1
     analyzeRunRef.current = runId
-    let uploadedMain: UploadedMainImages | null = null
 
     try {
       // 1. Pre-resize rápido en el cliente (WebP máx. 1000 px).
@@ -283,34 +311,26 @@ export function useProductCreation(
       ])
       if (analyzeRunRef.current !== runId) return
 
-      // 3. Subir original + recorte opcional (transformaciones gratis).
-      const images = await uploadProductPhoto({
-        originalFile,
+      // 3. Conservar ambas versiones solo en memoria con object URLs locales.
+      // La subida a Cloudinary se difiere hasta publicar el producto.
+      const originalPreviewUrl = URL.createObjectURL(originalFile)
+      const cutoutPreviewUrl = bgResult.cutoutBlob
+        ? URL.createObjectURL(bgResult.cutoutBlob)
+        : null
+      const preparedImage: PreparedMainImage = {
+        originalBlob: originalFile,
         cutoutBlob: bgResult.cutoutBlob,
         hasTransparentBg: Boolean(bgResult.cutoutBlob),
-      })
-
-      uploadedMain = {
-        originalImage: images.originalImage,
-        processedImage: images.processedImage,
-        cutoutFallbackImage: images.cutoutFallbackImage,
-        hasTransparentBg: images.hasTransparentBg,
+        originalPreviewUrl,
+        cutoutPreviewUrl,
       }
-      setMainUploadedUrls(uploadedMain)
+      setMainPreparedImage(preparedImage)
       setDraft(product)
       setStep('REVIEW')
     } catch (err) {
       analyzeRunRef.current += 1
       setIsRemovingBg(false)
-      if (uploadedMain) {
-        uploadedUrlsRef.current = null
-        setUploadedUrls(null)
-        const uniqueUrls = new Set([
-          uploadedMain.processedImage,
-          uploadedMain.originalImage,
-        ])
-        uniqueUrls.forEach((url) => discardTempImage(url))
-      }
+      clearPreparedMainImage()
       setError(
         safeDisplayError(err, 'Ocurrió un error al procesar el producto.')
       )
@@ -373,7 +393,7 @@ export function useProductCreation(
   }
 
   const handleBackToCapture = () => {
-    discardUploadedMain()
+    clearPreparedMainImage()
     discardSecondary()
     setStep('CAPTURE')
   }
@@ -386,7 +406,8 @@ export function useProductCreation(
   ) => {
     // El editor envía el borrador final con la variante pendiente ya incluida.
     const candidate = draftOverride ?? draft
-    if (!candidate || !uploadedUrls) return
+    const preparedMain = preparedMainImageRef.current
+    if (!candidate || !preparedMain) return
 
     if (isUploadingSecondary) {
       setError('Espera a que termine de subirse la foto secundaria.')
@@ -430,34 +451,48 @@ export function useProductCreation(
       })),
     }))
 
-    const mainImages = uploadedUrls
-    const selectedProcessedImage = preferOriginalImage
-      ? mainImages.originalImage
-      : mainImages.processedImage
+    // Solo se persiste la versión elegida: recorte transparente u original.
+    const useCutout = Boolean(
+      !preferOriginalImage &&
+        preparedMain.hasTransparentBg &&
+        preparedMain.cutoutBlob
+    )
+    const selectedBlob =
+      useCutout && preparedMain.cutoutBlob
+        ? preparedMain.cutoutBlob
+        : preparedMain.originalBlob
 
     startSaveTransition(async () => {
+      let uploadedMain: Awaited<
+        ReturnType<typeof uploadSelectedProductPhoto>
+      > | null = null
+
       try {
+        uploadedMain = await uploadSelectedProductPhoto({
+          blob: selectedBlob,
+          hasTransparentBg: useCutout,
+        })
+
         const result = await createProductAction({
           ...candidate,
           variants,
-          originalImage: mainImages.originalImage,
-          processedImage: selectedProcessedImage,
+          originalImage: uploadedMain.originalImage,
+          processedImage: uploadedMain.processedImage,
           secondaryImageUrl: secondaryImageUrl ?? null,
           trackStock: productTrackStock,
         })
 
         if (!result.success) {
-          throw new Error(result.error)
+          // Si la acción falla, borramos la imagen recién subida de Cloudinary
+          // para no dejar un archivo huérfano.
+          discardTempImage(uploadedMain.originalImage)
+          uploadedMain = null
+          setError(result.error)
+          return
         }
 
-        // Si el comerciante prefirió la original, liberamos el recorte que no
-        // quedó referenciado en el producto.
-        if (
-          preferOriginalImage &&
-          mainImages.processedImage !== mainImages.originalImage
-        ) {
-          discardTempImage(mainImages.processedImage)
-        }
+        // La imagen ya quedó asociada al producto: no debe eliminarse.
+        uploadedMain = null
 
         // Limpiar todos los datos del producto recién creado
         resetCreation()
@@ -469,6 +504,9 @@ export function useProductCreation(
         router.refresh()
         router.push('/inventario')
       } catch (err) {
+        if (uploadedMain) {
+          discardTempImage(uploadedMain.originalImage)
+        }
         setError(
           err instanceof Error
             ? err.message
@@ -479,14 +517,16 @@ export function useProductCreation(
   }
 
   const hasCutoutImage = Boolean(
-    uploadedUrls?.hasTransparentBg &&
-      uploadedUrls.originalImage !== uploadedUrls.processedImage
+    preparedMainImage?.hasTransparentBg && preparedMainImage.cutoutPreviewUrl
   )
-  const selectedMainImageUrl = uploadedUrls
-    ? (preferOriginalImage
-        ? uploadedUrls.originalImage
-        : uploadedUrls.processedImage) || uploadedUrls.originalImage
+  const selectedMainImageUrl = preparedMainImage
+    ? preferOriginalImage || !hasCutoutImage
+      ? preparedMainImage.originalPreviewUrl
+      : preparedMainImage.cutoutPreviewUrl ??
+        preparedMainImage.originalPreviewUrl
     : null
+  const originalMainImageUrl =
+    preparedMainImage?.originalPreviewUrl ?? null
 
   return {
     step,
@@ -504,7 +544,7 @@ export function useProductCreation(
     setPreferOriginalImage,
     hasCutoutImage,
     selectedMainImageUrl,
-    uploadedUrls,
+    originalMainImageUrl,
     secondaryPreviewUrl,
     secondaryImageUrl,
     isUploadingSecondary,

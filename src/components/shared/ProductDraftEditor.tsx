@@ -21,6 +21,32 @@ import {
   type EditableAddon,
 } from '@/src/modules/products/components/AddonEditorList'
 
+/**
+ * Limpia la captura de un precio: acepta solo dígitos y un punto decimal, y
+ * elimina ceros a la izquierda (`033` → `33`) sin romper `0` ni `0.50`.
+ */
+function sanitizePriceInput(raw: string): string {
+  const cleaned = raw.replace(/,/g, '.').replace(/[^\d.]/g, '')
+  if (!cleaned) return ''
+
+  const [integerPart = '', ...decimalParts] = cleaned.split('.')
+  const integer = integerPart.replace(/^0+(?=\d)/, '')
+  if (!cleaned.includes('.')) return integer
+
+  const decimals = decimalParts.join('')
+  return `${integer || '0'}.${decimals}`
+}
+
+function toPriceValue(input: string): number {
+  if (!input) return 0
+  const parsed = Number(input)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function priceToInput(value: number): string {
+  return value > 0 ? String(value) : ''
+}
+
 interface ProductDraftEditorProps {
   imageUrl: string
   originalImageUrl?: string | null
@@ -109,6 +135,14 @@ export function ProductDraftEditor({
     )
   )
   const [productTrackStock, setProductTrackStock] = useState(true)
+  // Los precios se editan como texto para conservar capturas como `0.50` o
+  // `33.` y evitar ceros a la izquierda (`033`); el borrador guarda números.
+  const [retailPriceInput, setRetailPriceInput] = useState(() =>
+    priceToInput(draft.retailPrice)
+  )
+  const [wholesalePriceInput, setWholesalePriceInput] = useState(() =>
+    priceToInput(draft.wholesalePrice)
+  )
   const [hasVariantPrices, setHasVariantPrices] = useState(() =>
     draft.variants.some((variant) =>
       variant.sizes.some(
@@ -120,6 +154,35 @@ export function ProductDraftEditor({
   )
 
   const effectiveTrackStock = trackStock && productTrackStock
+
+  const handlePriceChange = (
+    field: 'retailPrice' | 'wholesalePrice',
+    raw: string
+  ) => {
+    const sanitized = sanitizePriceInput(raw)
+    if (field === 'retailPrice') {
+      setRetailPriceInput(sanitized)
+    } else {
+      setWholesalePriceInput(sanitized)
+    }
+    // Un campo vacío (p. ej. Precio Combo / Paquete opcional) vale 0.
+    onChange({ ...draft, [field]: toPriceValue(sanitized) })
+  }
+
+  const handlePriceBlur = (field: 'retailPrice' | 'wholesalePrice') => {
+    const current =
+      field === 'retailPrice' ? retailPriceInput : wholesalePriceInput
+    const value = toPriceValue(current)
+    const display = priceToInput(value)
+    if (field === 'retailPrice') {
+      setRetailPriceInput(display)
+    } else {
+      setWholesalePriceInput(display)
+    }
+    if (draft[field] !== value) {
+      onChange({ ...draft, [field]: value })
+    }
+  }
 
   const buildSize = (size: string) => {
     const baseSize = effectiveTrackStock
@@ -536,23 +599,23 @@ export function ProductDraftEditor({
         <div className="grid grid-cols-2 gap-3">
           <Input
             label={`Precio ${retailLabel} ($)`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            value={draft.retailPrice}
-            onChange={(e) =>
-              onChange({ ...draft, retailPrice: Number(e.target.value) || 0 })
-            }
+            type="text"
+            inputMode="decimal"
+            placeholder="0"
+            value={retailPriceInput}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => handlePriceChange('retailPrice', e.target.value)}
+            onBlur={() => handlePriceBlur('retailPrice')}
           />
           <Input
             label={`Precio ${wholesaleLabel} ($)`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            value={draft.wholesalePrice}
-            onChange={(e) =>
-              onChange({ ...draft, wholesalePrice: Number(e.target.value) || 0 })
-            }
+            type="text"
+            inputMode="decimal"
+            placeholder="0"
+            value={wholesalePriceInput}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => handlePriceChange('wholesalePrice', e.target.value)}
+            onBlur={() => handlePriceBlur('wholesalePrice')}
           />
         </div>
 
