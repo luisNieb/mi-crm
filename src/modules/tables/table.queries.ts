@@ -2,6 +2,7 @@ import { prisma } from '@/src/lib/prisma'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
 import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
+import { mapStoreToTicketSettings } from '@/src/modules/tickets/ticket.mappers'
 import {
   roundCurrency,
   serializeSession,
@@ -146,10 +147,15 @@ export async function getTablesBoardData(
         primaryColor: true,
         businessType: true,
         whatsappNumber: true,
+        logoUrl: true,
+        address: true,
         option1Label: true,
         option2Label: true,
         retailPriceLabel: true,
         wholesalePriceLabel: true,
+        ticketPaperWidth: true,
+        ticketFooterMessage: true,
+        showLogoOnTicket: true,
         trackStock: true,
         loyaltyEnabled: true,
         loyaltyType: true,
@@ -268,6 +274,7 @@ export async function getTablesBoardData(
       loyaltyRewardDescription: store.loyaltyRewardDescription,
       loyaltyRewardDiscount: store.loyaltyRewardDiscount,
     },
+    ticketSettings: mapStoreToTicketSettings(store),
     labels: {
       opt1: labels.opt1,
       opt2: labels.opt2,

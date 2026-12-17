@@ -193,6 +193,11 @@ model Store {
   deliveryFee        Float              @default(0)
   hasTables          Boolean            @default(false)
 
+  // Preferencias de tickets térmicos y comprobantes digitales
+  ticketPaperWidth     String  @default("80mm") // "58mm" | "80mm"
+  ticketFooterMessage  String?
+  showLogoOnTicket     Boolean @default(true)
+
   // Programa de lealtad y tarjeta digital
   loyaltyEnabled           Boolean  @default(false)
   loyaltyType              String   @default("STAMPS") // "STAMPS" | "POINTS"

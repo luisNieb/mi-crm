@@ -30,8 +30,16 @@ import {
   type CatalogProductOption,
   type EditableOrder,
 } from './OrderEditModal'
-import { ReceiptPreviewModal } from '../../receipt/ReceiptPreviewModal'
 import type { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
+import { TicketPreviewModal } from '@/src/components/shared/TicketPreviewModal'
+import {
+  mapOrderToComandaTicket,
+  mapOrderToSaleTicket,
+} from '@/src/modules/tickets/ticket.mappers'
+import type {
+  StoreTicketSettings,
+  TicketData,
+} from '@/src/modules/tickets/ticket.types'
 import type { SerializedOrder } from '../order.types'
 import {
   getPaymentMethodIcon,
@@ -56,6 +64,7 @@ interface PedidosOperacionesProps {
   catalogProducts: CatalogProductOption[]
   tableRounds?: TablePendingRound[]
   storeInfo: ReceiptStoreInfo
+  ticketSettings: StoreTicketSettings
 }
 
 interface TabDefinition {
@@ -96,7 +105,8 @@ function OrderCard({
   onConfirm,
   onEdit,
   onCancel,
-  onReceipt,
+  onComanda,
+  onTicket,
 }: {
   order: SerializedOrder
   mode: TabKey
@@ -110,7 +120,8 @@ function OrderCard({
   onConfirm: () => void
   onEdit: () => void
   onCancel: () => void
-  onReceipt: () => void
+  onComanda: () => void
+  onTicket: () => void
 }) {
   const totalPieces = order.items.reduce((acc, item) => acc + item.quantity, 0)
   const alreadyPaid = isOrderAlreadyPaid(order)
@@ -306,9 +317,18 @@ function OrderCard({
               size="sm"
               variant="outline"
               disabled={disabled}
-              onClick={onReceipt}
+              onClick={onComanda}
             >
-              🧾 Nota
+              Comanda
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={disabled}
+              onClick={onTicket}
+            >
+              Ticket
             </Button>
             <button
               type="button"
@@ -348,6 +368,24 @@ function OrderCard({
             >
               Editar
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={disabled}
+              onClick={onComanda}
+            >
+              Comanda
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={disabled}
+              onClick={onTicket}
+            >
+              Ticket
+            </Button>
             <button
               type="button"
               disabled={disabled}
@@ -373,13 +411,20 @@ function OrderCard({
               </span>
             )}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
-              onClick={onReceipt}
-              className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 font-bold text-gray-800 hover:bg-gray-100 cursor-pointer"
+              onClick={onComanda}
+              className="cursor-pointer rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 font-bold text-gray-800 hover:bg-gray-100"
             >
-              🧾 Nota
+              Comanda
+            </button>
+            <button
+              type="button"
+              onClick={onTicket}
+              className="cursor-pointer rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 font-bold text-gray-800 hover:bg-gray-100"
+            >
+              Ticket
             </button>
             <button
               type="button"
@@ -407,6 +452,7 @@ export function PedidosOperaciones({
   catalogProducts,
   tableRounds = [],
   storeInfo,
+  ticketSettings,
 }: PedidosOperacionesProps) {
   const router = useRouter()
   const isFood = storeInfo.businessType === 'FOOD'
@@ -424,7 +470,7 @@ export function PedidosOperaciones({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [clockNow, setClockNow] = useState<number | null>(null)
-  const [receiptOrder, setReceiptOrder] = useState<SerializedOrder | null>(null)
+  const [ticketTarget, setTicketTarget] = useState<TicketData | null>(null)
   const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null)
   const [cashModal, setCashModal] = useState<{
     order: SerializedOrder
@@ -1067,17 +1113,18 @@ export function PedidosOperaciones({
               onConfirm={() => handleConfirm(order)}
               onEdit={() => setEditingOrder(order)}
               onCancel={() => handleCancel(order)}
-              onReceipt={() => setReceiptOrder(order)}
+              onComanda={() => setTicketTarget(mapOrderToComandaTicket(order))}
+              onTicket={() => setTicketTarget(mapOrderToSaleTicket(order))}
             />
           ))}
         </div>
       )}
 
-      {receiptOrder && (
-        <ReceiptPreviewModal
-          store={storeInfo}
-          order={receiptOrder}
-          onClose={() => setReceiptOrder(null)}
+      {ticketTarget && (
+        <TicketPreviewModal
+          ticket={ticketTarget}
+          settings={ticketSettings}
+          onClose={() => setTicketTarget(null)}
         />
       )}
 

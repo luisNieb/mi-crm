@@ -6,11 +6,12 @@ import { Button } from '@/src/components/ui/Button'
 import { formatSelectedAddonsInline } from '@/src/lib/addons'
 import type { ReceiptStoreInfo } from '@/src/modules/receipt/teceipt.generator'
 import { useTablesBoard } from './useTablesBoard'
-import { PrecheckPreviewModal } from './PrecheckPreviewModal'
 import { TableCheckoutDrawer } from './TableCheckoutDrawer'
 import { OpenShiftModal } from '@/src/modules/cash-register/OpenShiftModal'
 import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
-import type { PrecheckSessionData } from './precheck.generator'
+import { TicketPreviewModal } from '@/src/components/shared/TicketPreviewModal'
+import { mapTableSessionToPrecheck } from '@/src/modules/tickets/ticket.mappers'
+import type { PrecheckTicketData } from '@/src/modules/tickets/ticket.types'
 import {
   formatElapsedTime,
   formatMexicoDateTime,
@@ -532,20 +533,12 @@ export function TablesBoardClient({
   const board = useTablesBoard(data)
   const { activeModal, activeTable } = board
   const [precheckTarget, setPrecheckTarget] =
-    useState<PrecheckSessionData | null>(null)
+    useState<PrecheckTicketData | null>(null)
   const [checkoutTarget, setCheckoutTarget] = useState<{
     table: TableBoardTable
     session: TableSessionDTO
   } | null>(null)
   const [isOpenShiftModalOpen, setIsOpenShiftModalOpen] = useState(false)
-
-  const precheckStore = useMemo(
-    () => ({
-      name: data.storeName,
-      brandColor: data.primaryColor,
-    }),
-    [data.storeName, data.primaryColor]
-  )
 
   const receiptStore = useMemo<ReceiptStoreInfo>(
     () => ({
@@ -578,14 +571,9 @@ export function TablesBoardClient({
     )
     if (!updatedSession) return
 
-    setPrecheckTarget({
-      tableName: activeTable.name,
-      guestName: updatedSession.guestName,
-      guestsCount: updatedSession.guestsCount,
-      openedByName: updatedSession.openedByName,
-      openedAt: updatedSession.openedAt,
-      items: updatedSession.items,
-    })
+    setPrecheckTarget(
+      mapTableSessionToPrecheck(updatedSession, activeTable.name)
+    )
   }
 
   const handleCancelItem = (tableId: string, itemId: string) => {
@@ -1366,8 +1354,8 @@ export function TablesBoardClient({
                       Pre-cuenta y cobro
                     </p>
                     <p className="mt-0.5 text-[10px] text-gray-500">
-                      La pre-cuenta marca la mesa como &ldquo;Cuenta
-                      pedida&rdquo; y genera un PNG sin registrar la venta.
+                      La precuenta marca la mesa como &ldquo;Cuenta
+                      pedida&rdquo; y genera un ticket sin registrar la venta.
                     </p>
                     <div className="mt-2 grid grid-cols-2 gap-2">
                       <button
@@ -1380,7 +1368,7 @@ export function TablesBoardClient({
                       >
                         {board.isRequestingBill
                           ? 'Preparando...'
-                          : 'Pre-cuenta PNG'}
+                          : 'Imprimir precuenta'}
                       </button>
                       <button
                         type="button"
@@ -1436,9 +1424,9 @@ export function TablesBoardClient({
       )}
 
       {precheckTarget && (
-        <PrecheckPreviewModal
-          store={precheckStore}
-          session={precheckTarget}
+        <TicketPreviewModal
+          ticket={precheckTarget}
+          settings={data.ticketSettings}
           onClose={() => setPrecheckTarget(null)}
         />
       )}
@@ -1450,6 +1438,7 @@ export function TablesBoardClient({
           session={checkoutTarget.session}
           coupons={data.coupons}
           storeInfo={receiptStore}
+          ticketSettings={data.ticketSettings}
           loyalty={data.loyalty}
           hasOpenCashShift={data.hasOpenCashShift}
           onOpenCashShift={() => setIsOpenShiftModalOpen(true)}

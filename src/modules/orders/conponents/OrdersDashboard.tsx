@@ -21,8 +21,9 @@ import {
   isOrderAlreadyPaid,
   type CashTenderedValues,
 } from '../cash-tendered'
-import { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
-import { ReceiptPreviewModal } from '../../receipt/ReceiptPreviewModal'
+import { TicketPreviewModal } from '@/src/components/shared/TicketPreviewModal'
+import { mapOrderToSaleTicket } from '@/src/modules/tickets/ticket.mappers'
+import type { StoreTicketSettings } from '@/src/modules/tickets/ticket.types'
 import type { SerializedOrder } from '../order.types'
 import {
   PAYMENT_METHOD_OPTIONS,
@@ -42,7 +43,7 @@ const NOTICE_TIMEOUT_MS = 6_000
 interface OrdersDashboardProps {
   orders: SerializedOrder[]
   catalogProducts: CatalogProductOption[]
-  storeInfo: ReceiptStoreInfo
+  ticketSettings: StoreTicketSettings
   storeSlug: string
   canExportSales: boolean
   dateFilter: {
@@ -78,7 +79,7 @@ function formatDateKey(dateKey: string) {
 }
 
 export function OrdersDashboard({
-  storeInfo,
+  ticketSettings,
   orders,
   catalogProducts,
   storeSlug,
@@ -856,9 +857,9 @@ export function OrdersDashboard({
 
        {/* receiptOrder */}
       {receiptOrder && (
-        <ReceiptPreviewModal
-          store={storeInfo}
-          order={receiptOrder}
+        <TicketPreviewModal
+          ticket={mapOrderToSaleTicket(receiptOrder)}
+          settings={ticketSettings}
           onClose={() => setReceiptOrder(null)}
         />
       )}

@@ -5,6 +5,8 @@ import { getCashRegisterState } from '@/src/modules/cash-register/cash.queries'
 import { CashRegisterView } from '@/src/modules/cash-register/CashRegisterView'
 import { getFinancialSummary } from '@/src/modules/finance/finance.queries'
 import { guardStorePage } from '@/src/modules/auth/store-permissions'
+import { prisma } from '@/src/lib/prisma'
+import { mapStoreToTicketSettings } from '@/src/modules/tickets/ticket.mappers'
 
 // Depende de la sesión, del turno abierto y de las ventas en tiempo real.
 export const instant = false
@@ -16,16 +18,36 @@ export default async function CajaPage() {
   }
   guardStorePage(user, 'cash')
 
-  const [{ activeShift, closedShifts }, financialSummary] = await Promise.all([
-    getCashRegisterState(user.store.id),
-    getFinancialSummary(user.store.id),
-  ])
+  const [{ activeShift, closedShifts }, financialSummary, store] =
+    await Promise.all([
+      getCashRegisterState(user.store.id),
+      getFinancialSummary(user.store.id),
+      prisma.store.findUniqueOrThrow({
+        where: { id: user.store.id },
+        select: {
+          name: true,
+          primaryColor: true,
+          businessType: true,
+          whatsappNumber: true,
+          logoUrl: true,
+          address: true,
+          option1Label: true,
+          option2Label: true,
+          retailPriceLabel: true,
+          wholesalePriceLabel: true,
+          ticketPaperWidth: true,
+          ticketFooterMessage: true,
+          showLogoOnTicket: true,
+        },
+      }),
+    ])
 
   return (
     <CashRegisterView
       activeShift={activeShift}
       closedShifts={closedShifts}
       financialSummary={financialSummary}
+      ticketSettings={mapStoreToTicketSettings(store)}
     />
   )
 }

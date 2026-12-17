@@ -131,6 +131,9 @@ export default async function ConfiguracionPage() {
           hasDelivery: store.hasDelivery,
           deliveryFee: store.deliveryFee,
           hasTables: store.hasTables,
+          ticketPaperWidth: store.ticketPaperWidth === '58mm' ? '58mm' : '80mm',
+          ticketFooterMessage: store.ticketFooterMessage ?? '',
+          showLogoOnTicket: store.showLogoOnTicket,
         }}
         initialTeamMembers={initialTeamMembers}
         initialTables={tables}

@@ -62,7 +62,8 @@ interface PosCartContentProps {
   onNotesChange: (value: string) => void
   onClear: () => void
   onRegister: () => void
-  onOpenReceipt: () => void
+  onOpenSaleTicket: () => void
+  onOpenComanda: () => void
   onNewSale: () => void
 }
 
@@ -111,7 +112,8 @@ export function PosCartContent({
   onNotesChange,
   onClear,
   onRegister,
-  onOpenReceipt,
+  onOpenSaleTicket,
+  onOpenComanda,
   onNewSale,
 }: PosCartContentProps) {
   const pricedByKey = new Map(
@@ -181,15 +183,27 @@ export function PosCartContent({
                 )}
             </div>
 
-            <Button
-              type="button"
-              size="lg"
-              fullWidth
-              className="bg-emerald-600 hover:bg-emerald-700"
-              onClick={onOpenReceipt}
-            >
-              🧾 {isPreparing ? 'Ver / Imprimir Comanda' : 'Ver / Compartir Nota PNG'}
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                size="md"
+                fullWidth
+                className="bg-emerald-600 hover:bg-emerald-700"
+                onClick={onOpenSaleTicket}
+              >
+                Imprimir ticket
+              </Button>
+              <Button
+                type="button"
+                size="md"
+                fullWidth
+                variant="outline"
+                className="border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                onClick={onOpenComanda}
+              >
+                Imprimir comanda
+              </Button>
+            </div>
 
             <Button
               type="button"

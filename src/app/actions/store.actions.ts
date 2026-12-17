@@ -131,6 +131,15 @@ const UpdateStoreSettingsSchema = z.object({
     .min(0, 'El costo de envío no puede ser negativo.')
     .optional(),
   hasTables: z.boolean().optional(),
+  ticketPaperWidth: z.enum(['58mm', '80mm']).default('80mm'),
+  ticketFooterMessage: z
+    .preprocess((value) => {
+      if (typeof value !== 'string') return value ?? null
+      const trimmed = value.trim()
+      return trimmed.length > 0 ? trimmed : null
+    }, z.string().max(180, 'El mensaje del ticket debe tener máximo 180 caracteres.').nullable())
+    .optional(),
+  showLogoOnTicket: z.boolean().optional(),
 })
 
 export async function updateStoreSettingsAction(
@@ -213,6 +222,9 @@ export async function updateStoreSettingsAction(
       hasDelivery: data.hasDelivery ?? false,
       deliveryFee: data.deliveryFee ?? 0,
       hasTables: data.hasTables ?? false,
+      ticketPaperWidth: data.ticketPaperWidth,
+      ticketFooterMessage: data.ticketFooterMessage ?? null,
+      showLogoOnTicket: data.showLogoOnTicket ?? true,
     },
   })
 

@@ -1,5 +1,11 @@
 import type { BusinessType } from '@/src/generated/prisma'
 import { formatSelectedAddonsInline } from '@/src/lib/addons'
+import { formatTicketForWhatsApp } from '@/src/modules/tickets/ticket.formatters'
+import type {
+  StoreTicketSettings,
+  TicketData,
+  TicketPaperWidth,
+} from '@/src/modules/tickets/ticket.types'
 
 export interface ReceiptStoreInfo {
   name: string
@@ -545,5 +551,130 @@ export async function generateReceiptPngBlob(
     blob,
     dataUrl,
     filename: `nota-remision-${order.folio}-${safeCustomer || 'cliente'}.png`,
+  }
+}
+
+function getTicketPngFilename(ticket: TicketData): string {
+  switch (ticket.kind) {
+    case 'SALE':
+      return `ticket-${String(ticket.folio).padStart(4, '0')}.png`
+    case 'COMANDA':
+      return `comanda-${String(ticket.folio).padStart(4, '0')}.png`
+    case 'PRECHECK':
+      return `precuenta-${ticket.tableName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '') || 'mesa'}.png`
+    case 'SHIFT_REPORT':
+      return `corte-${ticket.reportType.toLowerCase()}-${ticket.shiftId.slice(0, 8)}.png`
+  }
+}
+
+/**
+ * Extiende el generador de comprobantes existente para exportar cualquier
+ * ticket normalizado a PNG. Toma el texto de `formatTicketForWhatsApp` como
+ * única fuente de contenido para mantener consistencia digital/térmica.
+ */
+export async function generateTicketPngBlob(
+  ticket: TicketData,
+  settings: StoreTicketSettings,
+  options?: { paperWidth?: TicketPaperWidth; title?: string }
+): Promise<{ blob: Blob; dataUrl: string; filename: string }> {
+  const paperWidth = options?.paperWidth ?? settings.ticketPaperWidth
+  const width = paperWidth === '58mm' ? 420 : 600
+  const padding = paperWidth === '58mm' ? 24 : 32
+  const contentWidth = width - padding * 2
+  const baseFontSize = paperWidth === '58mm' ? 15 : 17
+  const lineHeight = Math.round(baseFontSize * 1.45)
+  const scale = 2
+
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  if (!ctx) {
+    throw new Error('No se pudo inicializar el lienzo para el ticket.')
+  }
+
+  const rawText = formatTicketForWhatsApp(ticket, settings)
+    .split('\n')
+    .map((line) => line.replace(/\*/g, ''))
+
+  const drawLines: Array<{
+    text: string
+    bold: boolean
+    fontSize: number
+    height: number
+  }> = []
+
+  rawText.forEach((line, index) => {
+    if (!line.trim()) {
+      drawLines.push({
+        text: '',
+        bold: false,
+        fontSize: baseFontSize,
+        height: Math.round(lineHeight * 0.6),
+      })
+      return
+    }
+    const isHeaderLine = index === 0
+    const fontSize = isHeaderLine ? baseFontSize + 5 : baseFontSize
+    const bold = isHeaderLine || line.startsWith('TOTAL') || line.startsWith('CORTE')
+    ctx.font = `${bold ? '800' : '600'} ${fontSize}px "Courier New", monospace`
+    const wrapped = wrapText(ctx, line, contentWidth)
+    wrapped.forEach((wrappedLine) => {
+      drawLines.push({
+        text: wrappedLine,
+        bold,
+        fontSize,
+        height: Math.round(fontSize * 1.45),
+      })
+    })
+  })
+
+  const headerHeight = 34
+  const footerHeight = 26
+  const contentHeight = drawLines.reduce((sum, line) => sum + line.height, 0)
+  const height = headerHeight + contentHeight + footerHeight
+
+  canvas.width = width * scale
+  canvas.height = height * scale
+  ctx.scale(scale, scale)
+
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillRect(0, 0, width, height)
+
+  ctx.fillStyle = '#111827'
+  ctx.fillRect(0, 0, width, 10)
+
+  let y = headerHeight - 6
+  ctx.textBaseline = 'top'
+  ctx.textAlign = 'left'
+  for (const line of drawLines) {
+    if (line.text) {
+      ctx.fillStyle = '#000000'
+      ctx.font = `${line.bold ? '800' : '600'} ${line.fontSize}px "Courier New", monospace`
+      ctx.fillText(line.text, padding, y)
+    }
+    y += line.height
+  }
+
+  ctx.strokeStyle = '#111827'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(padding, height - 18)
+  ctx.lineTo(width - padding, height - 18)
+  ctx.stroke()
+
+  const dataUrl = canvas.toDataURL('image/png')
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => {
+      if (result) resolve(result)
+      else reject(new Error('No se pudo exportar la imagen del ticket.'))
+    }, 'image/png')
+  })
+
+  return {
+    blob,
+    dataUrl,
+    filename: getTicketPngFilename(ticket),
   }
 }

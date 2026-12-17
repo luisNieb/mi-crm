@@ -36,6 +36,7 @@ import {
   updateTablesEnabledAction,
 } from '../app/actions/store.actions'
 import { getBusinessPreset } from '../config/business-presets'
+import type { TicketPaperWidth } from '../modules/tickets/ticket.types'
 import {
   normalizeWeeklyBusinessHours,
   parseWeeklyBusinessHours,
@@ -140,6 +141,9 @@ interface SettingsSnapshot {
   hasDelivery: boolean
   deliveryFee: string
   hasTables: boolean
+  ticketPaperWidth: TicketPaperWidth
+  ticketFooterMessage: string
+  showLogoOnTicket: boolean
 }
 
 function createSettingsSnapshot(
@@ -188,6 +192,10 @@ function createSettingsSnapshot(
     hasDelivery: initial.hasDelivery ?? false,
     deliveryFee: finalizeDeliveryFeeInput(String(initialDeliveryFee)),
     hasTables: initial.hasTables ?? false,
+    ticketPaperWidth:
+      initial.ticketPaperWidth === '58mm' ? '58mm' : '80mm',
+    ticketFooterMessage: (initial.ticketFooterMessage || '').trim(),
+    showLogoOnTicket: initial.showLogoOnTicket ?? true,
   }
 }
 
@@ -245,6 +253,9 @@ export interface StoreSettingsInitialData {
   hasDelivery?: boolean
   deliveryFee?: number
   hasTables?: boolean
+  ticketPaperWidth?: TicketPaperWidth | string | null
+  ticketFooterMessage?: string | null
+  showLogoOnTicket?: boolean
 }
 
 export function useStoreSettings(initial: StoreSettingsInitialData) {
@@ -358,6 +369,16 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
   )
   const deliverySavingRef = useRef(false)
 
+  const [ticketPaperWidth, setTicketPaperWidth] = useState<TicketPaperWidth>(
+    initial.ticketPaperWidth === '58mm' ? '58mm' : '80mm'
+  )
+  const [ticketFooterMessage, setTicketFooterMessage] = useState(
+    initial.ticketFooterMessage || ''
+  )
+  const [showLogoOnTicket, setShowLogoOnTicket] = useState(
+    initial.showLogoOnTicket ?? true
+  )
+
   const [hasTables, setHasTablesState] = useState(
     initial.hasTables ?? false
   )
@@ -421,6 +442,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     hasDelivery,
     deliveryFee: finalizeDeliveryFeeInput(deliveryFee),
     hasTables,
+    ticketPaperWidth,
+    ticketFooterMessage: ticketFooterMessage.trim(),
+    showLogoOnTicket,
   }
   const isDirty =
     JSON.stringify(currentSnapshot) !== JSON.stringify(savedSnapshot)
@@ -676,6 +700,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         hasDelivery,
         deliveryFee: numericDeliveryFee,
         hasTables,
+        ticketPaperWidth,
+        ticketFooterMessage: ticketFooterMessage.trim() || null,
+        showLogoOnTicket,
       })
 
       if (result?.error) {
@@ -741,6 +768,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setSavedDeliveryFee(parseDeliveryFee(saved.deliveryFee) ?? 0)
     setHasTablesState(saved.hasTables)
     setSavedHasTables(saved.hasTables)
+    setTicketPaperWidth(saved.ticketPaperWidth)
+    setTicketFooterMessage(saved.ticketFooterMessage)
+    setShowLogoOnTicket(saved.showLogoOnTicket)
     setError(null)
     setSavedSuccess(false)
     setDeliverySaveError(null)
@@ -841,5 +871,11 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setHasTables,
     isSavingTables,
     tablesSaveError,
+    ticketPaperWidth,
+    setTicketPaperWidth,
+    ticketFooterMessage,
+    setTicketFooterMessage,
+    showLogoOnTicket,
+    setShowLogoOnTicket,
   }
 }

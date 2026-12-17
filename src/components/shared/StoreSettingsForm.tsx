@@ -30,6 +30,7 @@ import { CardVariantSelector } from '@/src/modules/catalog/components/CardVarian
 import { BackgroundPatternSelector } from '@/src/modules/catalog/components/BackgroundPatternSelector'
 import { CatalogIdentityCard } from '@/src/modules/catalog/components/CatalogIdentityCard'
 import { HeaderStyleSelector } from '@/src/modules/settings/components/HeaderStyleSelector'
+import { TicketSettingsCard } from '@/src/modules/tickets/TicketSettingsCard'
 
 interface StoreSettingsFormProps {
   initialData: StoreSettingsInitialData
@@ -524,6 +525,16 @@ export function StoreSettingsForm({
             />
           </button>
         </section>
+
+        <TicketSettingsCard
+          storeName={s.name}
+          paperWidth={s.ticketPaperWidth}
+          showLogo={s.showLogoOnTicket}
+          footerMessage={s.ticketFooterMessage}
+          onChangePaperWidth={s.setTicketPaperWidth}
+          onChangeShowLogo={s.setShowLogoOnTicket}
+          onChangeFooterMessage={s.setTicketFooterMessage}
+        />
 
         <section className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
           <div>

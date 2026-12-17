@@ -9,6 +9,7 @@ import { ColorVariant } from '@/src/types/catalog'
 import { PedidosOperaciones } from '@/src/modules/orders/conponents/PedidosOperaciones'
 import { getPendingTableRounds } from '@/src/modules/tables/table.queries'
 import { guardStorePage } from '@/src/modules/auth/store-permissions'
+import { mapStoreToTicketSettings } from '@/src/modules/tickets/ticket.mappers'
 
 // Depende de la sesión y de las comandas en tiempo real.
 export const instant = false
@@ -44,10 +45,15 @@ export default async function PedidosPage() {
           businessType: true,
           whatsappNumber: true,
           primaryColor: true,
+          logoUrl: true,
+          address: true,
           option1Label: true,
           option2Label: true,
           retailPriceLabel: true,
           wholesalePriceLabel: true,
+          ticketPaperWidth: true,
+          ticketFooterMessage: true,
+          showLogoOnTicket: true,
         },
       }),
       // Las comandas abiertas nunca se ocultan: sin filtro de fecha.
@@ -187,6 +193,7 @@ export default async function PedidosPage() {
           retailPriceLabel: priceLabels.retailPriceLabel,
           wholesalePriceLabel: priceLabels.wholesalePriceLabel,
         }}
+        ticketSettings={mapStoreToTicketSettings(store)}
       />
     </div>
   )

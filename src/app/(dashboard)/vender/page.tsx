@@ -6,6 +6,7 @@ import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
 import { guardStorePage } from '@/src/modules/auth/store-permissions'
 import { PosClient } from '@/src/modules/pos/PosClient'
+import { mapStoreToTicketSettings } from '@/src/modules/tickets/ticket.mappers'
 
 // Depende de la sesión y del catálogo interno de la tienda.
 export const instant = false
@@ -26,10 +27,15 @@ export default async function VenderPage() {
         businessType: true,
         whatsappNumber: true,
         primaryColor: true,
+        logoUrl: true,
+        address: true,
         option1Label: true,
         option2Label: true,
         retailPriceLabel: true,
         wholesalePriceLabel: true,
+        ticketPaperWidth: true,
+        ticketFooterMessage: true,
+        showLogoOnTicket: true,
         wholesaleRuleType: true,
         wholesaleMinPieces: true,
         wholesaleMinAmount: true,
@@ -137,6 +143,7 @@ export default async function VenderPage() {
           retailPriceLabel: priceLabels.retailPriceLabel,
           wholesalePriceLabel: priceLabels.wholesalePriceLabel,
         }}
+        ticketSettings={mapStoreToTicketSettings(store)}
         loyalty={{
           loyaltyEnabled: store.loyaltyEnabled,
           loyaltyType: store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS',

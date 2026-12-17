@@ -8,6 +8,12 @@ import { useCashRegister } from '@/src/hooks/useCashRegister'
 import { FinancialSummaryCards } from '@/src/modules/finance/FinancialSummaryCards'
 import type { FinancialSummary } from '@/src/modules/finance/finance.types'
 import { CashExpenseModal } from './CashExpenseModal'
+import { TicketPreviewModal } from '@/src/components/shared/TicketPreviewModal'
+import { mapCashShiftToShiftReport } from '@/src/modules/tickets/ticket.mappers'
+import type {
+  ShiftReportTicketData,
+  StoreTicketSettings,
+} from '@/src/modules/tickets/ticket.types'
 import type {
   SerializedCashShift,
   ShiftSummary,
@@ -17,6 +23,7 @@ interface CashRegisterViewProps {
   activeShift: SerializedCashShift | null
   closedShifts: SerializedCashShift[]
   financialSummary: FinancialSummary
+  ticketSettings: StoreTicketSettings
 }
 
 function formatMoney(value: number): string {
@@ -108,7 +115,13 @@ function ShiftSummaryRows({ summary }: { summary: ShiftSummary }) {
   )
 }
 
-function ClosedShiftCard({ shift }: { shift: SerializedCashShift }) {
+function ClosedShiftCard({
+  shift,
+  onPrint,
+}: {
+  shift: SerializedCashShift
+  onPrint: () => void
+}) {
   const summary = shift.summary
 
   return (
@@ -125,7 +138,12 @@ function ClosedShiftCard({ shift }: { shift: SerializedCashShift }) {
               : ''}
           </p>
         </div>
-        <DifferenceBadge difference={summary.difference} />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <DifferenceBadge difference={summary.difference} />
+          <Button type="button" variant="outline" size="sm" onClick={onPrint}>
+            Imprimir Corte Z
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2 rounded-xl bg-gray-50 p-3 text-xs sm:grid-cols-4">
@@ -194,7 +212,13 @@ function ClosedShiftCard({ shift }: { shift: SerializedCashShift }) {
   )
 }
 
-function ActiveShiftDrawerCard({ shift }: { shift: SerializedCashShift }) {
+function ActiveShiftDrawerCard({
+  shift,
+  onPrint,
+}: {
+  shift: SerializedCashShift
+  onPrint: () => void
+}) {
   const summary = shift.summary
 
   return (
@@ -209,9 +233,14 @@ function ActiveShiftDrawerCard({ shift }: { shift: SerializedCashShift }) {
             {formatMexicoDateTime(shift.openedAt)}
           </p>
         </div>
-        <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
-          Turno en curso
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
+            Turno en curso
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={onPrint}>
+            Imprimir Corte X
+          </Button>
+        </div>
       </div>
 
       <p className="mt-2 text-3xl font-extrabold tracking-tight text-gray-900">
@@ -324,10 +353,13 @@ export function CashRegisterView({
   activeShift,
   closedShifts,
   financialSummary,
+  ticketSettings,
 }: CashRegisterViewProps) {
   const expectedCash = activeShift?.summary.expectedCash ?? 0
   const [activeTab, setActiveTab] = useState<'SHIFT' | 'MONTH'>('SHIFT')
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false)
+  const [shiftReportTarget, setShiftReportTarget] =
+    useState<ShiftReportTicketData | null>(null)
   const {
     activeModal,
     openMovementModal,
@@ -562,7 +594,13 @@ export function CashRegisterView({
               ) : (
                 <div className="flex flex-col gap-3">
                   {closedShifts.map((shift) => (
-                    <ClosedShiftCard key={shift.id} shift={shift} />
+                    <ClosedShiftCard
+                      key={shift.id}
+                      shift={shift}
+                      onPrint={() =>
+                        setShiftReportTarget(mapCashShiftToShiftReport(shift))
+                      }
+                    />
                   ))}
                 </div>
               )}
@@ -571,7 +609,12 @@ export function CashRegisterView({
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
-              <ActiveShiftDrawerCard shift={activeShift} />
+              <ActiveShiftDrawerCard
+                shift={activeShift}
+                onPrint={() =>
+                  setShiftReportTarget(mapCashShiftToShiftReport(activeShift))
+                }
+              />
               <ShiftMovementsCard shift={activeShift} />
             </div>
 
@@ -586,7 +629,13 @@ export function CashRegisterView({
               ) : (
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                   {closedShifts.map((shift) => (
-                    <ClosedShiftCard key={shift.id} shift={shift} />
+                    <ClosedShiftCard
+                      key={shift.id}
+                      shift={shift}
+                      onPrint={() =>
+                        setShiftReportTarget(mapCashShiftToShiftReport(shift))
+                      }
+                    />
                   ))}
                 </div>
               )}
@@ -854,6 +903,14 @@ export function CashRegisterView({
             </div>
           </div>
         </div>
+      )}
+
+      {shiftReportTarget && (
+        <TicketPreviewModal
+          ticket={shiftReportTarget}
+          settings={ticketSettings}
+          onClose={() => setShiftReportTarget(null)}
+        />
       )}
     </div>
   )

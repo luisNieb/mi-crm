@@ -7,6 +7,7 @@ import type {
 import type { ColorVariant } from '@/src/types/catalog'
 import type { PaymentMethod } from '@/src/modules/orders/payment-method'
 import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
+import type { StoreTicketSettings } from '@/src/modules/tickets/ticket.types'
 import type {
   ProductAddonOption,
   SelectedAddonSnapshot,
@@ -101,6 +102,7 @@ export interface TablesBoardData {
   trackStock: boolean
   hasOpenCashShift: boolean
   loyalty: LoyaltyProgramConfig
+  ticketSettings: StoreTicketSettings
   labels: TableBoardLabels
   coupons: TableBoardCoupon[]
   tables: TableBoardTable[]

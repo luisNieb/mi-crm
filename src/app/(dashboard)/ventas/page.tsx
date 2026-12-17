@@ -21,6 +21,7 @@ import {
 import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
 import { ColorVariant } from '@/src/types/catalog'
 import type { PaymentMethod } from '@/src/modules/orders/payment-method'
+import { mapStoreToTicketSettings } from '@/src/modules/tickets/ticket.mappers'
 import type { Prisma } from '@/src/generated/prisma'
 import { redirect } from 'next/navigation'
 
@@ -179,10 +180,15 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
         businessType: true,
         whatsappNumber: true,
         primaryColor: true,
+        logoUrl: true,
+        address: true,
         option1Label: true,
         option2Label: true,
         retailPriceLabel: true,
         wholesalePriceLabel: true,
+        ticketPaperWidth: true,
+        ticketFooterMessage: true,
+        showLogoOnTicket: true,
       },
     }),
     // Pedidos abiertos: sin filtro de fecha para no ocultar nada pendiente.
@@ -322,7 +328,7 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
   return (
     <div className="w-full">
       <OrdersDashboard
-        storeInfo={{ ...store, brandColor: store.primaryColor }}
+        ticketSettings={mapStoreToTicketSettings(store)}
         storeSlug={store.slug}
         canExportSales={canExportSales(user)}
         orders={serializedOrders}

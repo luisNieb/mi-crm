@@ -10,8 +10,13 @@ import {
   getPaymentMethodLabel,
 } from '@/src/modules/orders/payment-method'
 import { PaymentMethodSelector } from '@/src/modules/orders/PaymentMethodSelector'
-import { ReceiptPreviewModal } from '@/src/modules/receipt/ReceiptPreviewModal'
 import type { ReceiptStoreInfo } from '@/src/modules/receipt/teceipt.generator'
+import { TicketPreviewModal } from '@/src/components/shared/TicketPreviewModal'
+import {
+  mapOrderToSaleTicket,
+  mapTableSessionToPrecheck,
+} from '@/src/modules/tickets/ticket.mappers'
+import type { StoreTicketSettings } from '@/src/modules/tickets/ticket.types'
 import { CustomerQuickPicker } from '@/src/modules/loyalty/CustomerQuickPicker'
 import { formatSelectedAddonsInline } from '@/src/lib/addons'
 import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
@@ -29,6 +34,7 @@ interface TableCheckoutDrawerProps {
   session: TableSessionDTO
   coupons: TableBoardCoupon[]
   storeInfo: ReceiptStoreInfo
+  ticketSettings: StoreTicketSettings
   loyalty: LoyaltyProgramConfig
   hasOpenCashShift: boolean
   onOpenCashShift: () => void
@@ -60,6 +66,7 @@ export function TableCheckoutDrawer({
   session,
   coupons,
   storeInfo,
+  ticketSettings,
   loyalty,
   hasOpenCashShift,
   onOpenCashShift,
@@ -74,6 +81,7 @@ export function TableCheckoutDrawer({
     onCompleted,
   })
   const [isReceiptOpen, setIsReceiptOpen] = useState(false)
+  const [isPrecheckOpen, setIsPrecheckOpen] = useState(false)
 
   const completed = checkout.completed
   const receipt = completed?.receipt ?? null
@@ -185,7 +193,7 @@ export function TableCheckoutDrawer({
                   className="bg-emerald-600 hover:bg-emerald-700"
                   onClick={() => setIsReceiptOpen(true)}
                 >
-                  🧾 Abrir / Descargar Nota PNG
+                  Imprimir ticket
                 </Button>
               </div>
 
@@ -537,27 +545,38 @@ export function TableCheckoutDrawer({
                 )}
               </div>
 
-              <div className="flex gap-2 border-t border-gray-200 bg-gray-50 px-5 py-4">
+              <div className="flex flex-col gap-2 border-t border-gray-200 bg-gray-50 px-5 py-4">
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={onClose}
-                  disabled={checkout.isSubmitting}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  type="button"
                   fullWidth
-                  isLoading={checkout.isSubmitting}
-                  disabled={!checkout.canSubmit}
-                  className="bg-emerald-600 hover:bg-emerald-700"
-                  onClick={() => void checkout.submitCheckout()}
+                  disabled={checkout.isSubmitting}
+                  onClick={() => setIsPrecheckOpen(true)}
                 >
-                  {checkout.isSubmitting
-                    ? 'Registrando cobro...'
-                    : 'Confirmar cobro'}
+                  Imprimir precuenta
                 </Button>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onClose}
+                    disabled={checkout.isSubmitting}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="button"
+                    fullWidth
+                    isLoading={checkout.isSubmitting}
+                    disabled={!checkout.canSubmit}
+                    className="bg-emerald-600 hover:bg-emerald-700"
+                    onClick={() => void checkout.submitCheckout()}
+                  >
+                    {checkout.isSubmitting
+                      ? 'Registrando cobro...'
+                      : 'Confirmar cobro'}
+                  </Button>
+                </div>
               </div>
             </>
           )}
@@ -565,10 +584,18 @@ export function TableCheckoutDrawer({
       </div>
 
       {isReceiptOpen && receipt && (
-        <ReceiptPreviewModal
-          store={storeInfo}
-          order={receipt}
+        <TicketPreviewModal
+          ticket={mapOrderToSaleTicket(receipt)}
+          settings={ticketSettings}
           onClose={() => setIsReceiptOpen(false)}
+        />
+      )}
+
+      {isPrecheckOpen && (
+        <TicketPreviewModal
+          ticket={mapTableSessionToPrecheck(session, table.name)}
+          settings={ticketSettings}
+          onClose={() => setIsPrecheckOpen(false)}
         />
       )}
     </>

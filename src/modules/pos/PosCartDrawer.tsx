@@ -41,7 +41,8 @@ interface PosCartDrawerProps {
   onNotesChange: (value: string) => void
   onClear: () => void
   onRegister: () => void
-  onOpenReceipt: () => void
+  onOpenSaleTicket: () => void
+  onOpenComanda: () => void
   onNewSale: () => void
 }
 
@@ -75,7 +76,8 @@ export function PosCartDrawer({
   onNotesChange,
   onClear,
   onRegister,
-  onOpenReceipt,
+  onOpenSaleTicket,
+  onOpenComanda,
   onNewSale,
 }: PosCartDrawerProps) {
   if (!isOpen) return null
@@ -136,7 +138,8 @@ export function PosCartDrawer({
           onNotesChange={onNotesChange}
           onClear={onClear}
           onRegister={onRegister}
-          onOpenReceipt={onOpenReceipt}
+          onOpenSaleTicket={onOpenSaleTicket}
+          onOpenComanda={onOpenComanda}
           onNewSale={onNewSale}
         />
       </div>

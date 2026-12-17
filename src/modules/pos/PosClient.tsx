@@ -20,8 +20,13 @@ import type { PaymentMethod } from '@/src/modules/orders/payment-method'
 import { PosCartDrawer, type PosCartLine } from './PosCartDrawer'
 import { PosCartContent } from './PosCartContent'
 import type { ColorVariant } from '@/src/types/catalog'
-import { ReceiptPreviewModal } from '@/src/modules/receipt/ReceiptPreviewModal'
 import type { ReceiptStoreInfo } from '@/src/modules/receipt/teceipt.generator'
+import { TicketPreviewModal } from '@/src/components/shared/TicketPreviewModal'
+import {
+  mapOrderToComandaTicket,
+  mapOrderToSaleTicket,
+} from '@/src/modules/tickets/ticket.mappers'
+import type { StoreTicketSettings } from '@/src/modules/tickets/ticket.types'
 import { calculateLoyaltyProgress } from '@/src/modules/loyalty/loyalty.progress'
 import type {
   CustomerSnapshot,
@@ -65,6 +70,7 @@ interface PosClientProps {
   enableOrderNotes: boolean
   primaryColor: string
   storeInfo: ReceiptStoreInfo
+  ticketSettings: StoreTicketSettings
   pricingStore: OrderPricingStoreConfig
   loyalty: LoyaltyProgramConfig
 }
@@ -411,6 +417,7 @@ export function PosClient({
   enableOrderNotes,
   primaryColor,
   storeInfo,
+  ticketSettings,
   pricingStore,
   loyalty,
 }: PosClientProps) {
@@ -436,7 +443,7 @@ export function PosClient({
   const [successOrder, setSuccessOrder] = useState<ManualOrderReceipt | null>(
     null
   )
-  const [isReceiptOpen, setIsReceiptOpen] = useState(false)
+  const [ticketKind, setTicketKind] = useState<'SALE' | 'COMANDA' | null>(null)
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('ALL')
 
@@ -559,7 +566,7 @@ export function PosClient({
     // Si la venta anterior ya se registró, tocar el catálogo inicia una nueva.
     if (successOrder) {
       setSuccessOrder(null)
-      setIsReceiptOpen(false)
+      setTicketKind(null)
     }
 
     const key = buildLineKey(
@@ -738,6 +745,7 @@ export function PosClient({
 
   const handleNewSale = () => {
     setSuccessOrder(null)
+    setTicketKind(null)
     setIsCartOpen(false)
     setIsCheckoutModalOpen(false)
     setCashTendered(getCashTenderedValues(0, 0))
@@ -828,19 +836,22 @@ export function PosClient({
                       </p>
                     )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsReceiptOpen(true)}
-                  className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-white cursor-pointer ${
-                    successOrder.status === 'PREPARING'
-                      ? 'bg-amber-600 hover:bg-amber-700'
-                      : 'bg-emerald-600 hover:bg-emerald-700'
-                  }`}
-                >
-                  {successOrder.status === 'PREPARING'
-                    ? 'Ver / Imprimir Comanda'
-                    : 'Ver / Compartir Nota PNG'}
-                </button>
+                <div className="flex shrink-0 flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTicketKind('SALE')}
+                    className="cursor-pointer rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                  >
+                    Imprimir ticket
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTicketKind('COMANDA')}
+                    className="cursor-pointer rounded-xl bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700"
+                  >
+                    Imprimir comanda
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1052,7 +1063,8 @@ export function PosClient({
             onNotesChange={setNotes}
             onClear={handleClear}
             onRegister={handleOpenCheckout}
-            onOpenReceipt={() => setIsReceiptOpen(true)}
+            onOpenSaleTicket={() => setTicketKind('SALE')}
+            onOpenComanda={() => setTicketKind('COMANDA')}
             onNewSale={handleNewSale}
           />
         </aside>
@@ -1135,7 +1147,8 @@ export function PosClient({
         onNotesChange={setNotes}
         onClear={handleClear}
         onRegister={handleOpenCheckout}
-        onOpenReceipt={() => setIsReceiptOpen(true)}
+        onOpenSaleTicket={() => setTicketKind('SALE')}
+        onOpenComanda={() => setTicketKind('COMANDA')}
         onNewSale={handleNewSale}
       />
 
@@ -1233,11 +1246,15 @@ export function PosClient({
         </div>
       )}
 
-      {isReceiptOpen && successOrder && (
-        <ReceiptPreviewModal
-          store={storeInfo}
-          order={successOrder}
-          onClose={() => setIsReceiptOpen(false)}
+      {ticketKind && successOrder && (
+        <TicketPreviewModal
+          ticket={
+            ticketKind === 'SALE'
+              ? mapOrderToSaleTicket(successOrder)
+              : mapOrderToComandaTicket(successOrder)
+          }
+          settings={ticketSettings}
+          onClose={() => setTicketKind(null)}
         />
       )}
 
