@@ -8,7 +8,10 @@ import {
 } from '@/src/lib/date-mx'
 import { prisma } from '@/src/lib/prisma'
 import { OrdersDashboard } from '@/src/modules/orders/conponents/OrdersDashboard'
-import { canExportSales } from '@/src/modules/auth/store-permissions'
+import {
+  canExportSales,
+  guardStorePage,
+} from '@/src/modules/auth/store-permissions'
 import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
 import { ColorVariant } from '@/src/types/catalog'
 import { redirect } from 'next/navigation'
@@ -23,6 +26,7 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
   if (!user || !user.store) {
     redirect('/login')
   }
+  guardStorePage(user, 'sales')
 
   const params = await searchParams
   const requestedFecha = Array.isArray(params.fecha)
@@ -215,7 +219,7 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
       <OrdersDashboard
         storeInfo={{ ...store, brandColor: store.primaryColor }}
         storeSlug={store.slug}
-        canExportSales={canExportSales(user.storeRole)}
+        canExportSales={canExportSales(user)}
         orders={serializedOrders}
         catalogProducts={catalogProducts}
         dateFilter={{

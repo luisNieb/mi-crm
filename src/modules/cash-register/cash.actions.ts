@@ -7,6 +7,10 @@ import { prisma } from '@/src/lib/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import {
+  assertAnyStorePermission,
+  assertStorePermission,
+} from '@/src/modules/auth/store-permissions'
+import {
   calculateCashDifference,
   calculateShiftSummary,
 } from './cash.calculations'
@@ -63,12 +67,17 @@ const CashExpenseSchema = z.object({
     .max(250, 'La descripción es demasiado larga.'),
 })
 
-async function getAuthorizedStore() {
+async function getAuthorizedStore(options: { allowPos?: boolean } = {}) {
   const user = await getCurrentUser()
   if (!user || !user.store) {
     throw new Error('No autorizado.')
   }
 
+  if (options.allowPos) {
+    assertAnyStorePermission(user, ['cash', 'pos'])
+  } else {
+    assertStorePermission(user, 'cash')
+  }
   const { store } = await assertStoreOperational(user.store.id)
   return store
 }
@@ -78,7 +87,7 @@ export async function openShiftAction(
   notes?: string
 ): Promise<OpenShiftActionResult> {
   try {
-    const store = await getAuthorizedStore()
+    const store = await getAuthorizedStore({ allowPos: true })
     const parsed = OpenShiftSchema.safeParse({
       openingAmount,
       notes: notes?.trim() || undefined,

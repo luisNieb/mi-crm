@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
 import { getCurrentUser } from '@/src/lib/auth'
+import { guardStorePage } from '@/src/modules/auth/store-permissions'
 import { FinancialSummaryCards } from '@/src/modules/finance/FinancialSummaryCards'
 import {
   getFinancialSummary,
@@ -16,6 +17,7 @@ export default async function DashboardPage() {
   if (!user || !user.store) {
     redirect('/login')
   }
+  guardStorePage(user, 'dashboard')
 
   const [financialSummary, lowStockItems] = await Promise.all([
     getFinancialSummary(user.store.id),

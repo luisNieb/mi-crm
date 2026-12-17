@@ -32,7 +32,7 @@ async function getAuthorizedInventoryStore() {
     throw new Error('No autorizado.')
   }
 
-  assertStorePermission(user.storeRole, 'manageCatalog')
+  assertStorePermission(user, 'products')
   const { store } = await assertStoreOperational(user.store.id)
   return store
 }

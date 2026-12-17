@@ -39,7 +39,7 @@ export async function updateProductVariantsStockAction(input: {
     if (!user || !user.store) {
       return { error: 'No autorizado.' }
     }
-    if (!canManageCatalog(user.storeRole)) {
+    if (!canManageCatalog(user)) {
       return {
         error: 'Solo el propietario puede modificar el inventario.',
       }

@@ -14,11 +14,11 @@ export default async function MesasPage() {
     redirect('/login')
   }
 
+  guardStorePage(user, 'tables')
+
   if (!user.store.hasTables) {
     redirect('/vender')
   }
-
-  guardStorePage(user.storeRole, 'operate_pos')
 
   const data = await getTablesBoardData(user.store.id)
 

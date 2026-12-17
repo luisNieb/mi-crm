@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenAI } from '@google/genai'
 import { getCurrentUser } from '@/src/lib/auth'
+import { hasAnyPermission } from '@/src/lib/permissions'
 
 import { getStoreSalesSnapshot } from '@/src/modules/analytics-ai/analytics.query'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
@@ -14,6 +15,9 @@ export async function POST(req: NextRequest) {
     const user = await getCurrentUser()
     if (!user || !user.store) {
       return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
+    }
+    if (!hasAnyPermission(user, ['dashboard', 'sales'])) {
+      return NextResponse.json({ error: 'No autorizado.' }, { status: 403 })
     }
 
     const { store } = await assertStoreOperational(user.store.id)

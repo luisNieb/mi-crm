@@ -25,9 +25,9 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import {
-  canManageCatalog,
-  canManageSettings,
-} from '@/src/modules/auth/store-permissions'
+  hasAnyPermission,
+  hasPermission,
+} from '@/src/lib/permissions'
 import type { StoreRole } from '@/src/generated/prisma'
 import { useOrderNotificationCenter } from '@/src/modules/orders/OrderNotificationsProvider'
 import { usePushNotifications } from '@/src/hooks/usePushNotifications'
@@ -35,6 +35,8 @@ import { usePushNotifications } from '@/src/hooks/usePushNotifications'
 interface MobileNavProps {
   storeRole: StoreRole
   storeSlug: string
+  permissions?: readonly string[] | null
+  userRole?: string | null
   hasTables?: boolean
   loyaltyEnabled?: boolean
 }
@@ -66,6 +68,8 @@ function formatBadge(count: number): string {
 export function MobileNav({
   storeRole,
   storeSlug,
+  permissions = [],
+  userRole = null,
   hasTables = false,
   loyaltyEnabled = false,
 }: MobileNavProps) {
@@ -74,8 +78,10 @@ export function MobileNav({
   const [pushGuidance, setPushGuidance] = useState<string | null>(null)
   const { activeOrdersCount } = useOrderNotificationCenter()
   const push = usePushNotifications()
-  const canSettings = canManageSettings(storeRole)
-  const canCatalog = canManageCatalog(storeRole)
+  const session = { storeRole, role: userRole, permissions }
+  const canSettings = hasPermission(session, 'settings')
+  const canCatalog = hasPermission(session, 'products')
+  const canCustomers = hasAnyPermission(session, ['pos', 'orders', 'tables'])
   const closeMore = () => {
     setIsMoreOpen(false)
     setPushGuidance(null)
@@ -194,47 +200,53 @@ export function MobileNav({
     }
   }, [isMoreOpen])
 
-  const thirdItem: PrimaryItem = hasTables
-    ? {
-        href: '/mesas',
-        label: 'Mesas',
-        icon: UtensilsCrossed,
-      }
-    : {
-        href: '/pedidos',
-        label: 'Pedidos',
-        icon: ClipboardList,
-        badge: activeOrdersCount,
-      }
-
-  const primaryItems: PrimaryItem[] = [
-    {
+  const primaryItems: PrimaryItem[] = []
+  if (hasPermission(session, 'products')) {
+    primaryItems.push({
       href: '/inventario',
       label: 'Inventario',
       icon: Package,
-    },
-    {
+    })
+  }
+  if (hasPermission(session, 'pos')) {
+    primaryItems.push({
       href: '/vender',
       label: 'Vender',
       icon: ShoppingCart,
-    },
-    thirdItem,
-    {
+    })
+  }
+  if (hasTables && hasPermission(session, 'tables')) {
+    primaryItems.push({
+      href: '/mesas',
+      label: 'Mesas',
+      icon: UtensilsCrossed,
+    })
+  } else if (hasPermission(session, 'orders')) {
+    primaryItems.push({
+      href: '/pedidos',
+      label: 'Pedidos',
+      icon: ClipboardList,
+      badge: activeOrdersCount,
+    })
+  }
+  if (hasPermission(session, 'cash')) {
+    primaryItems.push({
       href: '/caja',
       label: 'Caja',
       icon: Wallet,
-    },
-  ]
+    })
+  }
 
-  const moreItems: MenuItem[] = [
-    {
+  const moreItems: MenuItem[] = []
+  if (hasPermission(session, 'dashboard')) {
+    moreItems.push({
       href: '/dashboard',
       label: 'Dashboard',
       description: 'Balance y resumen financiero',
       icon: BarChart3,
-    },
-  ]
-  if (hasTables) {
+    })
+  }
+  if (hasTables && hasPermission(session, 'orders')) {
     moreItems.push({
       href: '/pedidos',
       label: 'Pedidos Web',
@@ -243,7 +255,7 @@ export function MobileNav({
       badge: activeOrdersCount,
     })
   }
-  if (loyaltyEnabled) {
+  if (loyaltyEnabled && canCustomers) {
     moreItems.push({
       href: '/clientes',
       label: 'Clientes y Lealtad',
@@ -251,13 +263,14 @@ export function MobileNav({
       icon: Users,
     })
   }
-  moreItems.push({
-    href: '/ventas',
-    label: 'Ventas',
-    description: 'Historial y reportes',
-    icon: BarChart3,
-  })
-  // `BarChart3` se reutiliza en el acceso a Dashboard y Ventas.
+  if (hasPermission(session, 'sales')) {
+    moreItems.push({
+      href: '/ventas',
+      label: 'Ventas',
+      description: 'Historial y reportes',
+      icon: BarChart3,
+    })
+  }
   if (canSettings) {
     moreItems.push({
       href: '/configuracion',
@@ -285,7 +298,12 @@ export function MobileNav({
         aria-label="Navegación inferior"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-md lg:hidden"
       >
-        <div className="mx-auto grid h-16 w-full max-w-lg grid-cols-5 items-stretch px-1">
+        <div
+          className="mx-auto grid h-16 w-full max-w-lg items-stretch px-1"
+          style={{
+            gridTemplateColumns: `repeat(${Math.max(1, primaryItems.length + 1)}, minmax(0, 1fr))`,
+          }}
+        >
           {primaryItems.map((item) => {
             const Icon = item.icon
             const active = isActiveRoute(pathname, item.href)

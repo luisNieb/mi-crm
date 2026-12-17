@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
-import { guardStorePage } from '@/src/modules/auth/store-permissions'
+import { guardStorePageAny } from '@/src/modules/auth/store-permissions'
 import { CustomersDashboardClient } from '@/src/modules/loyalty/CustomersDashboardClient'
 import {
   customerSnapshotSelect,
@@ -22,7 +22,7 @@ export default async function ClientesPage() {
     redirect('/vender')
   }
 
-  guardStorePage(user.storeRole, 'operate_pos')
+  guardStorePageAny(user, ['pos', 'orders', 'tables'])
 
   const [store, customers] = await Promise.all([
     prisma.store.findUniqueOrThrow({

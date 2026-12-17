@@ -59,6 +59,8 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
             storeName={user.store.name}
             storeSlug={user.store.slug}
             storeRole={storeRole}
+            permissions={user.permissions}
+            userRole={user.role}
             hasTables={user.store.hasTables}
             loyaltyEnabled={user.store.loyaltyEnabled}
           />
@@ -106,6 +108,8 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
           <MobileNav
             storeRole={storeRole}
             storeSlug={user.store.slug}
+            permissions={user.permissions}
+            userRole={user.role}
             hasTables={user.store.hasTables}
             loyaltyEnabled={user.store.loyaltyEnabled}
           />

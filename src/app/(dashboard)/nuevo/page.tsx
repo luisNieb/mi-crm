@@ -12,7 +12,7 @@ export default async function NuevoProductoPage() {
   if (!user || !user.store) {
     redirect('/login')
   }
-  guardStorePage(user.storeRole, 'manageCatalog')
+  guardStorePage(user, 'products')
 
   const store = await prisma.store.findUnique({
     where: { id: user.store.id },

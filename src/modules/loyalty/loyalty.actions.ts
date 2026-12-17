@@ -5,7 +5,10 @@ import { revalidatePath } from 'next/cache'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
-import { assertStorePermission } from '@/src/modules/auth/store-permissions'
+import {
+  assertAnyStorePermission,
+  assertStorePermission,
+} from '@/src/modules/auth/store-permissions'
 import {
   AdjustCustomerLoyaltySchema,
   LookupOrRegisterCustomerSchema,
@@ -53,7 +56,7 @@ export async function updateLoyaltySettingsAction(
       return { error: 'No autorizado.' }
     }
 
-    assertStorePermission(user.storeRole, 'manage_settings')
+    assertStorePermission(user, 'settings')
 
     const parsed = UpdateLoyaltySettingsSchema.safeParse(input)
     if (!parsed.success) {
@@ -358,7 +361,7 @@ export async function searchCustomersForPosAction(
     if (!user || !user.store) {
       return { error: 'No autorizado.' }
     }
-    assertStorePermission(user.storeRole, 'operate_pos')
+    assertAnyStorePermission(user, ['pos', 'orders', 'tables'])
 
     const parsed = SearchCustomersForPosSchema.safeParse(query)
     if (!parsed.success) {
@@ -417,7 +420,7 @@ export async function quickCreateCustomerAction(
     if (!user || !user.store) {
       return { error: 'No autorizado.' }
     }
-    assertStorePermission(user.storeRole, 'operate_pos')
+    assertAnyStorePermission(user, ['pos', 'orders', 'tables'])
 
     const parsed = QuickCreateCustomerSchema.safeParse(input)
     if (!parsed.success) {
@@ -484,7 +487,7 @@ export async function adjustCustomerLoyaltyAction(
       return { error: 'No autorizado.' }
     }
 
-    assertStorePermission(user.storeRole, 'manage_settings')
+    assertStorePermission(user, 'settings')
 
     const parsed = AdjustCustomerLoyaltySchema.safeParse(input)
     if (!parsed.success) {

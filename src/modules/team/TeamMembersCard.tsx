@@ -3,6 +3,10 @@
 import { Button } from '@/src/components/ui/Button'
 import { PasswordInput } from '@/src/components/shared/PasswordInput'
 import { useTeamMembers } from '@/src/hooks/useTeamMembers'
+import {
+  GRANTABLE_COLLABORATOR_PERMISSIONS,
+  PERMISSION_LABELS,
+} from '@/src/lib/permissions'
 import type { StoreStaffItem } from './team.types'
 
 interface TeamMembersCardProps {
@@ -88,6 +92,48 @@ export function TeamMembersCard({
           className="h-10 text-xs"
         />
 
+        <div>
+          <p className="text-[11px] font-semibold text-gray-600">
+            Secciones permitidas
+          </p>
+          <p className="mt-0.5 text-[10px] text-gray-500">
+            Elige a qué partes del panel puede entrar este colaborador.
+          </p>
+          <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {GRANTABLE_COLLABORATOR_PERMISSIONS.map((permission) => {
+              const checked = team.permissions.includes(permission.id)
+              return (
+                <label
+                  key={permission.id}
+                  className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 transition-colors ${
+                    checked
+                      ? 'border-emerald-200 bg-emerald-50'
+                      : 'border-gray-200 bg-white'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => team.togglePermission(permission.id)}
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-bold text-gray-800">
+                      {permission.label}
+                    </span>
+                    <span className="block text-[10px] text-gray-500">
+                      {permission.description}
+                    </span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+          <p className="mt-1.5 text-[10px] text-gray-400">
+            Configuración siempre queda reservada para el propietario.
+          </p>
+        </div>
+
         {team.error && (
           <p className="rounded-lg bg-red-50 px-2.5 py-2 text-[11px] font-semibold text-red-600">
             {team.error}
@@ -154,31 +200,115 @@ export function TeamMembersCard({
                     </div>
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => void team.copyAccess(member)}
-                      className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[10px] font-bold text-gray-700 hover:bg-gray-100 cursor-pointer"
-                    >
-                      {isCopied ? '¡Copiado!' : 'Copiar acceso'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void team.toggleMember(member)}
-                      className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[10px] font-bold text-gray-700 hover:bg-gray-100 cursor-pointer disabled:opacity-50"
-                    >
-                      {member.active ? 'Pausar' : 'Activar'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void team.removeMember(member)}
-                      className="rounded-lg border border-red-100 bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50"
-                    >
-                      Revocar
-                    </button>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {member.permissions.length === 0 ? (
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500">
+                        Sin secciones asignadas
+                      </span>
+                    ) : (
+                      member.permissions.map((permission) => (
+                        <span
+                          key={permission}
+                          className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-gray-600 ring-1 ring-gray-200"
+                        >
+                          {PERMISSION_LABELS[permission]}
+                        </span>
+                      ))
+                    )}
                   </div>
+
+                  {team.editingMemberId === member.id ? (
+                    <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5">
+                      <p className="text-[11px] font-bold text-gray-800">
+                        Secciones permitidas
+                      </p>
+                      <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        {GRANTABLE_COLLABORATOR_PERMISSIONS.map(
+                          (permission) => {
+                            const checked =
+                              team.editingPermissions.includes(permission.id)
+                            return (
+                              <label
+                                key={permission.id}
+                                className="flex cursor-pointer items-start gap-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    team.toggleEditingPermission(permission.id)
+                                  }
+                                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600"
+                                />
+                                <span className="min-w-0">
+                                  <span className="block text-[11px] font-bold text-gray-800">
+                                    {permission.label}
+                                  </span>
+                                  <span className="block text-[10px] text-gray-500">
+                                    {permission.description}
+                                  </span>
+                                </span>
+                              </label>
+                            )
+                          }
+                        )}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void team.saveMemberPermissions(member)
+                          }
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+                        >
+                          {isBusy ? 'Guardando…' : 'Guardar secciones'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={team.cancelEditPermissions}
+                          className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[10px] font-bold text-gray-700 hover:bg-gray-100 cursor-pointer disabled:opacity-50"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => team.startEditPermissions(member)}
+                        className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[10px] font-bold text-gray-700 hover:bg-gray-100 cursor-pointer disabled:opacity-50"
+                      >
+                        Editar secciones
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void team.copyAccess(member)}
+                        className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[10px] font-bold text-gray-700 hover:bg-gray-100 cursor-pointer"
+                      >
+                        {isCopied ? '¡Copiado!' : 'Copiar acceso'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void team.toggleMember(member)}
+                        className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[10px] font-bold text-gray-700 hover:bg-gray-100 cursor-pointer disabled:opacity-50"
+                      >
+                        {member.active ? 'Pausar' : 'Activar'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void team.removeMember(member)}
+                        className="rounded-lg border border-red-100 bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50"
+                      >
+                        Revocar
+                      </button>
+                    </div>
+                  )}
                 </div>
               )
             })}

@@ -4,6 +4,7 @@ import { prisma } from '@/src/lib/prisma'
 import { redirect } from 'next/navigation'
 import { guardStorePage } from '@/src/modules/auth/store-permissions'
 import type { TeamMemberItem } from '@/src/modules/team/team.types'
+import { normalizePermissions } from '@/src/lib/permissions'
 import { listStoreTablesForSetup } from '@/src/modules/tables/table.queries'
 import { normalizeCardVariant } from '@/src/modules/catalog/card-variants'
 import {
@@ -25,7 +26,7 @@ export default async function ConfiguracionPage() {
   if (!user || !user.store) {
     redirect('/login')
   }
-  guardStorePage(user.storeRole, 'manageSettings')
+  guardStorePage(user, 'settings')
 
   const [store, coupons, tables] = await Promise.all([
     prisma.store.findUnique({
@@ -38,6 +39,7 @@ export default async function ConfiguracionPage() {
             name: true,
             username: true,
             active: true,
+            permissions: true,
             createdAt: true,
           },
         },
@@ -71,6 +73,7 @@ export default async function ConfiguracionPage() {
     name: member.name,
     username: member.username,
     active: member.active,
+    permissions: normalizePermissions(member.permissions),
     createdAt: member.createdAt.toISOString(),
   }))
 

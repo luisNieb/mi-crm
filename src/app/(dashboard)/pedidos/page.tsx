@@ -8,6 +8,7 @@ import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
 import { ColorVariant } from '@/src/types/catalog'
 import { PedidosOperaciones } from '@/src/modules/orders/conponents/PedidosOperaciones'
 import { getPendingTableRounds } from '@/src/modules/tables/table.queries'
+import { guardStorePage } from '@/src/modules/auth/store-permissions'
 
 // Depende de la sesión y de las comandas en tiempo real.
 export const instant = false
@@ -17,6 +18,7 @@ export default async function PedidosPage() {
   if (!user || !user.store) {
     redirect('/login')
   }
+  guardStorePage(user, 'orders')
 
   // /pedidos es una vista estrictamente operativa del día: "hoy" se calcula en
   // la zona horaria del negocio, no en la del servidor (Vercel corre en UTC).

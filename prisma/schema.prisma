@@ -375,6 +375,7 @@ model StoreStaff {
   username     String
   passwordHash String
   active       Boolean  @default(true)
+  permissions  String[] @default([])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

@@ -2,7 +2,10 @@ import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
-import { canManageCatalog } from '@/src/modules/auth/store-permissions'
+import {
+  canManageCatalog,
+  guardStorePage,
+} from '@/src/modules/auth/store-permissions'
 import { InventoryClientView } from '@/src/components/shared/InventoryClientView'
 
 // Depende de la sesión y de los productos de la tienda: render por request
@@ -15,6 +18,7 @@ export default async function InventarioPage() {
   if (!user || !user.store) {
     redirect('/login')
   }
+  guardStorePage(user, 'products')
 
   const [store, rawProducts, openCashShift] = await Promise.all([
    prisma.store.findUnique({
@@ -92,7 +96,7 @@ export default async function InventarioPage() {
     })),
   }))
 
-  const canUpload = canManageCatalog(user.storeRole)
+  const canUpload = canManageCatalog(user)
 
   return (
     <div className="mx-auto w-full max-w-7xl">

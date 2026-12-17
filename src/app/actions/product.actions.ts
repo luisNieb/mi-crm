@@ -56,7 +56,7 @@ async function getAuthorizedStore() {
   const user = await getCurrentUser()
   if (!user || !user.store) throw new Error('No autorizado')
 
-  assertStorePermission(user.storeRole, 'manageCatalog')
+  assertStorePermission(user, 'products')
   const { store } = await assertStoreOperational(user.store.id)
   return store
 }

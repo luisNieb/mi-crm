@@ -18,10 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { StoreRole } from '@/src/generated/prisma'
-import {
-  canManageCatalog,
-  canManageSettings,
-} from '@/src/modules/auth/store-permissions'
+import { hasAnyPermission, hasPermission } from '@/src/lib/permissions'
 import { logoutAction } from '@/src/app/actions/auth.actions'
 import { useOrderNotificationCenter } from '@/src/modules/orders/OrderNotificationsProvider'
 import { OrderSoundToggle } from '@/src/modules/orders/OrderSoundToggle'
@@ -30,6 +27,8 @@ interface DesktopNavProps {
   storeName: string
   storeSlug: string
   storeRole: StoreRole
+  permissions?: readonly string[] | null
+  userRole?: string | null
   hasTables?: boolean
   loyaltyEnabled?: boolean
 }
@@ -45,15 +44,19 @@ export function DesktopNav({
   storeName,
   storeSlug,
   storeRole,
+  permissions = [],
+  userRole = null,
   hasTables = false,
   loyaltyEnabled = false,
 }: DesktopNavProps) {
   const pathname = usePathname()
   const [copied, setCopied] = useState(false)
   const { activeOrdersCount } = useOrderNotificationCenter()
+  const session = { storeRole, role: userRole, permissions }
 
-  const canSettings = canManageSettings(storeRole)
-  const canCatalog = canManageCatalog(storeRole)
+  const canSettings = hasPermission(session, 'settings')
+  const canCatalog = hasPermission(session, 'products')
+  const canCustomers = hasAnyPermission(session, ['pos', 'orders', 'tables'])
   const roleLabel = storeRole === 'OWNER' ? 'Propietario' : 'Colaborador'
 
   const handleCopyLink = async () => {
@@ -67,28 +70,43 @@ export function DesktopNav({
     }
   }
 
-  const navItems: NavItem[] = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/vender', label: 'Vender', icon: ShoppingCart },
-    ...(hasTables
-      ? [{ href: '/mesas', label: 'Mesas', icon: UtensilsCrossed }]
-      : []),
-    ...(loyaltyEnabled
-      ? [{ href: '/clientes', label: 'Clientes', icon: Users }]
-      : []),
-    {
+  const navItems: NavItem[] = []
+  if (hasPermission(session, 'dashboard')) {
+    navItems.push({
+      href: '/dashboard',
+      label: 'Dashboard',
+      icon: LayoutDashboard,
+    })
+  }
+  if (hasPermission(session, 'pos')) {
+    navItems.push({ href: '/vender', label: 'Vender', icon: ShoppingCart })
+  }
+  if (hasTables && hasPermission(session, 'tables')) {
+    navItems.push({ href: '/mesas', label: 'Mesas', icon: UtensilsCrossed })
+  }
+  if (loyaltyEnabled && canCustomers) {
+    navItems.push({ href: '/clientes', label: 'Clientes', icon: Users })
+  }
+  if (hasPermission(session, 'orders')) {
+    navItems.push({
       href: '/pedidos',
       label: 'Pedidos',
       icon: ClipboardList,
       badge: activeOrdersCount,
-    },
-    { href: '/inventario', label: 'Inventario', icon: Package },
-    { href: '/ventas', label: 'Ventas', icon: ReceiptText },
-    { href: '/caja', label: 'Caja', icon: Wallet },
-  ]
+    })
+  }
+  if (hasPermission(session, 'products')) {
+    navItems.push({ href: '/inventario', label: 'Inventario', icon: Package })
+  }
+  if (hasPermission(session, 'sales')) {
+    navItems.push({ href: '/ventas', label: 'Ventas', icon: ReceiptText })
+  }
+  if (hasPermission(session, 'cash')) {
+    navItems.push({ href: '/caja', label: 'Caja', icon: Wallet })
+  }
 
   if (canCatalog) {
-    navItems.push({ href: '/nuevo', label: 'Subir IA', icon: Sparkles })
+    navItems.push({ href: '/nuevo', label: 'Subir producto', icon: Sparkles })
   }
   if (canSettings) {
     navItems.push({

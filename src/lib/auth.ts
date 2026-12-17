@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { SignJWT, jwtVerify } from 'jose'
 import type { StoreRole } from '@/src/generated/prisma'
 import { prisma } from './prisma'
+import { APP_PERMISSION_IDS } from './permissions'
 
 const COOKIE_NAME = 'catalogo_session'
 const secretKey = new TextEncoder().encode(
@@ -96,6 +97,7 @@ export async function getCurrentUser() {
         username: true,
         active: true,
         storeId: true,
+        permissions: true,
         store: { select: activeStoreSelect },
       },
     })
@@ -116,6 +118,7 @@ export async function getCurrentUser() {
       role: 'USER' as const,
       store: staff.store,
       storeRole: 'STAFF' as StoreRole,
+      permissions: staff.permissions,
     }
   }
 
@@ -139,5 +142,6 @@ export async function getCurrentUser() {
   return {
     ...data,
     storeRole: (data.store ? 'OWNER' : null) as StoreRole | null,
+    permissions: data.store ? [...APP_PERMISSION_IDS] : [],
   }
 }

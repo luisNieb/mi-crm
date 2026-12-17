@@ -51,6 +51,7 @@ import {
 import type { Prisma } from '@/src/generated/prisma'
 import type { NormalizedOrderItem } from './order-pricing'
 import { validateCashTender } from './cash-tendered'
+import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 
 function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
@@ -69,13 +70,16 @@ function toOrderItemsCreate(items: NormalizedOrderItem[]) {
   }))
 }
 
-// Helper exclusivo de acciones de venta: dueño autenticado + tienda operativa.
-async function getAuthorizedStore() {
+// Helper exclusivo de acciones de venta: sesión autenticada + permiso + tienda operativa.
+async function getAuthorizedStore(
+  permission: 'pos' | 'orders' = 'pos'
+) {
   const user = await getCurrentUser()
   if (!user || !user.store) {
     throw new Error('No autorizado.')
   }
 
+  assertStorePermission(user, permission)
   const { store } = await assertStoreOperational(user.store.id)
   return store
 }
@@ -860,6 +864,7 @@ export async function updateOrderDetailsAction(input: UpdateOrderDetailsInput) {
       return { error: 'No autorizado.' }
     }
 
+    assertStorePermission(user, 'orders')
     const { store } = await assertStoreOperational(user.store.id)
 
     const parsed = UpdateOrderDetailsSchema.safeParse(input)
@@ -958,7 +963,7 @@ async function finalizeOrder(
   cashTender?: CashTenderPayload
 ): Promise<FinalizeOrderResult> {
   try {
-    const store = await getAuthorizedStore()
+    const store = await getAuthorizedStore('orders')
 
     const finalized = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
@@ -1159,6 +1164,7 @@ export async function cancelOrderAction(orderId: string) {
       return { error: 'No autorizado.' }
     }
 
+    assertStorePermission(user, 'orders')
     const { store } = await assertStoreOperational(user.store.id)
 
     await prisma.$transaction(async (tx) => {

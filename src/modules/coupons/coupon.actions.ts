@@ -49,7 +49,7 @@ async function getAuthorizedStore() {
     throw new Error('No autorizado.')
   }
 
-  assertStorePermission(user.storeRole, 'manageSettings')
+  assertStorePermission(user, 'settings')
   const { store } = await assertStoreOperational(user.store.id)
   return store
 }

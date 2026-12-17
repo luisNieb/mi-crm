@@ -9,6 +9,7 @@ import { createSession, deleteSession } from '@/src/lib/auth'
 import { TRIAL_DURATION_MS } from '@/src/modules/subsbriptions/plans'
 import { getBusinessPreset } from '@/src/config/business-presets'
 import { normalizeStaffUsername } from '@/src/modules/team/team.utils'
+import { getDefaultRouteForSession } from '@/src/lib/permissions'
 
 // Helper para convertir "Modas Lupita" -> "modas-lupita" sin acentos ni símbolos
 function generateSlug(storeName: string): string {
@@ -192,6 +193,7 @@ export async function loginStaffAction(
       id: true,
       passwordHash: true,
       active: true,
+      permissions: true,
     },
   })
 
@@ -219,7 +221,12 @@ export async function loginStaffAction(
     storeId: store.id,
     role: 'STAFF',
   })
-  redirect('/vender')
+  redirect(
+    getDefaultRouteForSession({
+      storeRole: 'STAFF',
+      permissions: staff.permissions,
+    })
+  )
 }
 
 export async function logoutAction() {

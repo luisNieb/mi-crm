@@ -6,9 +6,14 @@ import {
   createStoreStaffAction,
   deleteStoreStaffAction,
   toggleStoreStaffAction,
+  updateStoreStaffPermissionsAction,
 } from '@/src/modules/team/team.actions'
 import type { StoreStaffItem } from '@/src/modules/team/team.types'
 import { normalizeStaffUsername } from '@/src/modules/team/team.utils'
+import {
+  DEFAULT_COLLABORATOR_PERMISSIONS,
+  type AppPermission,
+} from '@/src/lib/permissions'
 
 export function useTeamMembers(
   initialMembers: StoreStaffItem[],
@@ -18,6 +23,13 @@ export function useTeamMembers(
   const [name, setName] = useState('')
   const [username, setUsernameState] = useState('')
   const [password, setPassword] = useState('')
+  const [permissions, setPermissions] = useState<AppPermission[]>([
+    ...DEFAULT_COLLABORATOR_PERMISSIONS,
+  ])
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null)
+  const [editingPermissions, setEditingPermissions] = useState<AppPermission[]>(
+    []
+  )
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [isAdding, setIsAdding] = useState(false)
@@ -26,6 +38,67 @@ export function useTeamMembers(
   const [createdPasswords, setCreatedPasswords] = useState<
     Record<string, string>
   >({})
+
+  const togglePermission = (permission: AppPermission) => {
+    setError(null)
+    setPermissions((previous) =>
+      previous.includes(permission)
+        ? previous.filter((entry) => entry !== permission)
+        : [...previous, permission]
+    )
+  }
+
+  const startEditPermissions = (member: StoreStaffItem) => {
+    setError(null)
+    setSuccess(null)
+    setEditingMemberId(member.id)
+    setEditingPermissions([...member.permissions])
+  }
+
+  const cancelEditPermissions = () => {
+    setEditingMemberId(null)
+    setEditingPermissions([])
+  }
+
+  const toggleEditingPermission = (permission: AppPermission) => {
+    setError(null)
+    setEditingPermissions((previous) =>
+      previous.includes(permission)
+        ? previous.filter((entry) => entry !== permission)
+        : [...previous, permission]
+    )
+  }
+
+  const saveMemberPermissions = async (member: StoreStaffItem) => {
+    if (busyMemberId) return
+    setError(null)
+    setSuccess(null)
+    setBusyMemberId(member.id)
+    try {
+      const result = await updateStoreStaffPermissionsAction(
+        member.id,
+        editingPermissions
+      )
+      if ('error' in result) {
+        setError(result.error)
+        return
+      }
+      setMembers((previous) =>
+        previous.map((item) =>
+          item.id === member.id
+            ? { ...item, permissions: result.permissions }
+            : item
+        )
+      )
+      setEditingMemberId(null)
+      setEditingPermissions([])
+      setSuccess(`Permisos actualizados para ${member.username}.`)
+    } catch {
+      setError('No se pudieron actualizar los permisos del colaborador.')
+    } finally {
+      setBusyMemberId(null)
+    }
+  }
 
   const setUsername = (value: string) => {
     setUsernameState(normalizeStaffUsername(value))
@@ -59,6 +132,7 @@ export function useTeamMembers(
         name: name.trim(),
         username,
         password,
+        permissions,
       })
 
       if ('error' in result) {
@@ -74,6 +148,7 @@ export function useTeamMembers(
       setName('')
       setUsernameState('')
       setPassword('')
+      setPermissions([...DEFAULT_COLLABORATOR_PERMISSIONS])
       setSuccess(
         `Acceso creado para ${result.staff.name} (${result.staff.username}).`
       )
@@ -179,6 +254,14 @@ export function useTeamMembers(
     setUsername,
     password,
     setPassword,
+    permissions,
+    togglePermission,
+    editingMemberId,
+    editingPermissions,
+    startEditPermissions,
+    cancelEditPermissions,
+    toggleEditingPermission,
+    saveMemberPermissions,
     error,
     success,
     isAdding,

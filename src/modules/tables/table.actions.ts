@@ -146,7 +146,7 @@ async function getStructuralStoreId() {
   if (!user || !user.store) {
     throw new Error('No autorizado.')
   }
-  assertStorePermission(user.storeRole, 'manage_settings')
+  assertStorePermission(user, 'settings')
   return user.store.id
 }
 
@@ -155,7 +155,7 @@ async function getTableOperationalContext() {
   if (!user || !user.store) {
     throw new Error('No autorizado.')
   }
-  assertStorePermission(user.storeRole, 'operate_pos')
+  assertStorePermission(user, 'tables')
 
   if (!user.store.hasTables) {
     throw new Error('El servicio en mesas no está activado para esta tienda.')

@@ -140,7 +140,7 @@ export async function updateStoreSettingsAction(
   if (!user || !user.store) {
     return { error: 'No autorizado' }
   }
-  if (!canManageSettings(user.storeRole)) {
+  if (!canManageSettings(user)) {
     return { error: 'Solo el propietario puede modificar la configuración de la tienda.' }
   }
 
@@ -240,7 +240,7 @@ export async function discardUnsavedStoreCoverAction(coverUrl: string) {
     if (!user || !user.store) {
       return { error: 'No autorizado' }
     }
-    if (!canManageSettings(user.storeRole)) {
+    if (!canManageSettings(user)) {
       return { error: 'No tienes permisos para modificar la tienda.' }
     }
 
@@ -292,7 +292,7 @@ export async function updateDeliverySettingsAction(input: {
     if (!user || !user.store) {
       return { error: 'No autorizado' }
     }
-    if (!canManageSettings(user.storeRole)) {
+    if (!canManageSettings(user)) {
       return { error: 'Solo el propietario puede modificar la configuración de la tienda.' }
     }
 
@@ -334,7 +334,7 @@ export async function updateTablesEnabledAction(hasTables: boolean) {
     if (!user || !user.store) {
       return { error: 'No autorizado' }
     }
-    if (!canManageSettings(user.storeRole)) {
+    if (!canManageSettings(user)) {
       return {
         error:
           'Solo el propietario puede modificar la configuración de la tienda.',

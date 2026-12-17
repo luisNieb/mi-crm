@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { getStoreLabels, resolvePriceLabels } from '@/src/lib/store-labels'
+import { guardStorePage } from '@/src/modules/auth/store-permissions'
 import { PosClient } from '@/src/modules/pos/PosClient'
 
 // Depende de la sesión y del catálogo interno de la tienda.
@@ -14,6 +15,7 @@ export default async function VenderPage() {
   if (!user || !user.store) {
     redirect('/login')
   }
+  guardStorePage(user, 'pos')
 
   const [store, products, openCashShift] = await Promise.all([
     prisma.store.findUniqueOrThrow({
