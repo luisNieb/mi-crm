@@ -245,6 +245,20 @@ export interface MoveTableSessionInput {
   targetTableId: string
 }
 
+export interface CancelTableAccountInput {
+  tableId: string
+}
+
+export type CancelTableAccountResult =
+  | {
+      success: true
+      tableId: string
+      tableStatus: TableStatus
+      cancelledItems: number
+      releasedEmptyAccount: boolean
+    }
+  | { error: string }
+
 export interface TableCheckoutReceiptItem {
   productName: string
   color: string

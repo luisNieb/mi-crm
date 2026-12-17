@@ -67,3 +67,7 @@ export const MoveTableSessionSchema = z.object({
   sessionId: z.string().min(1, 'Cuenta de mesa inválida.'),
   targetTableId: z.string().min(1, 'Mesa destino inválida.'),
 })
+
+export const CancelTableAccountSchema = z.object({
+  tableId: z.string().min(1, 'Mesa inválida.'),
+})

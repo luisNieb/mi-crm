@@ -539,6 +539,7 @@ export function TablesBoardClient({
     session: TableSessionDTO
   } | null>(null)
   const [isOpenShiftModalOpen, setIsOpenShiftModalOpen] = useState(false)
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false)
 
   const receiptStore = useMemo<ReceiptStoreInfo>(
     () => ({
@@ -1389,6 +1390,30 @@ export function TablesBoardClient({
                       + Agregar productos
                     </Button>
                   </div>
+
+                  {activeTable.session.items.length === 0 ? (
+                    <button
+                      type="button"
+                      disabled={board.isCancellingAccount}
+                      onClick={() =>
+                        void board.cancelAccount(activeTable.id)
+                      }
+                      className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-3 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                      {board.isCancellingAccount
+                        ? 'Liberando mesa...'
+                        : 'Liberar mesa'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={board.isCancellingAccount}
+                      onClick={() => setShowCancelConfirm(true)}
+                      className="mt-3 w-full text-center text-[11px] font-semibold text-red-500 hover:underline disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                      Cancelar cuenta
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -1444,6 +1469,56 @@ export function TablesBoardClient({
           onClose={() => setIsOpenShiftModalOpen(false)}
           onOpened={() => board.resetActionError()}
         />
+      )}
+
+      {showCancelConfirm && activeTable?.session && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 px-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cancelar cuenta"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+            <h3 className="text-sm font-extrabold text-gray-900">
+              ¿Cancelar la cuenta de {activeTable.name}?
+            </h3>
+            <p className="mt-1.5 text-xs text-gray-500">
+              Se liberará la mesa y se cancelarán las partidas pendientes. Los
+              pagos ya registrados se conservan.
+            </p>
+            {board.actionError && (
+              <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-600">
+                {board.actionError}
+              </p>
+            )}
+            <div className="mt-4 flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                fullWidth
+                disabled={board.isCancellingAccount}
+                onClick={() => setShowCancelConfirm(false)}
+              >
+                Volver
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                fullWidth
+                isLoading={board.isCancellingAccount}
+                onClick={() => {
+                  void board
+                    .cancelAccount(activeTable.id)
+                    .then((ok) => {
+                      if (ok) setShowCancelConfirm(false)
+                    })
+                }}
+              >
+                Cancelar cuenta
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

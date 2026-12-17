@@ -12,6 +12,7 @@ import {
 } from '@/src/lib/addons'
 import {
   addItemsToTableSessionAction,
+  cancelTableAccountAction,
   cancelTableItemAction,
   moveTableSessionAction,
   openTableSessionAction,
@@ -66,6 +67,7 @@ export function useTablesBoard(data: TablesBoardData) {
   const [cancellingItemId, setCancellingItemId] = useState<string | null>(
     null
   )
+  const [isCancellingAccount, setIsCancellingAccount] = useState(false)
   const [isMovingTable, setIsMovingTable] = useState(false)
 
   // Formulario de apertura de mesa
@@ -428,6 +430,46 @@ export function useTablesBoard(data: TablesBoardData) {
     }
   }
 
+  const cancelAccount = async (tableId: string): Promise<boolean> => {
+    if (isCancellingAccount) return false
+    setActionError(null)
+    setIsCancellingAccount(true)
+
+    try {
+      const result = await cancelTableAccountAction({ tableId })
+      if ('error' in result) {
+        setActionError(result.error)
+        return false
+      }
+
+      setTables((previous) =>
+        previous.map((table) =>
+          table.id === result.tableId
+            ? { ...table, status: 'AVAILABLE', session: null }
+            : table
+        )
+      )
+      setActiveModal((previous) =>
+        previous && previous.tableId === result.tableId ? null : previous
+      )
+      setFeedback(
+        result.releasedEmptyAccount
+          ? 'Mesa liberada'
+          : 'Cuenta cancelada · mesa liberada'
+      )
+      notifyOrdersChanged()
+      router.refresh()
+      return true
+    } catch {
+      setActionError(
+        'No se pudo liberar la mesa. Revisa tu conexión e intenta de nuevo.'
+      )
+      return false
+    } finally {
+      setIsCancellingAccount(false)
+    }
+  }
+
   const applyCheckoutResult = (
     result: Extract<CheckoutTableSessionResult, { success: true }>
   ) => {
@@ -522,9 +564,11 @@ export function useTablesBoard(data: TablesBoardData) {
     isSubmitting,
     isRequestingBill,
     cancellingItemId,
+    isCancellingAccount,
     isMovingTable,
     requestBill,
     cancelItem,
+    cancelAccount,
     applyCheckoutResult,
     moveSession,
     openModal,

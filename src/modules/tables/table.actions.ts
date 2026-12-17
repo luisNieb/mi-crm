@@ -27,6 +27,7 @@ import {
   splitVariantLabel,
 } from './table.service'
 import {
+  CancelTableAccountSchema,
   CheckoutTableSessionSchema,
   MoveTableSessionSchema,
 } from './table.schema'
@@ -38,6 +39,8 @@ import type {
   AddItemsToTableSessionInput,
   AddTableItemsResult,
   BulkCreateTablesResult,
+  CancelTableAccountInput,
+  CancelTableAccountResult,
   CancelTableItemInput,
   CancelTableItemResult,
   CheckoutTableSessionInput,
@@ -887,6 +890,145 @@ export async function cancelTableItemAction(
         err instanceof Error
           ? err.message
           : 'No se pudo cancelar la partida.',
+    }
+  }
+}
+
+export async function cancelTableAccountAction(
+  input: CancelTableAccountInput
+): Promise<CancelTableAccountResult> {
+  try {
+    const { store } = await getTableOperationalContext()
+    const parsed = CancelTableAccountSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0].message }
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const table = await tx.storeTable.findFirst({
+        where: { id: parsed.data.tableId, storeId: store.id },
+        select: { id: true },
+      })
+      if (!table) {
+        throw new Error('Mesa no encontrada.')
+      }
+
+      const session = await tx.tableSession.findFirst({
+        where: {
+          storeId: store.id,
+          tableId: table.id,
+          status: { in: ['OPEN', 'BILL_REQUESTED'] },
+        },
+        orderBy: { openedAt: 'desc' },
+        select: {
+          id: true,
+          items: {
+            select: {
+              id: true,
+              productId: true,
+              variantId: true,
+              variantLabel: true,
+              quantity: true,
+              paidQuantity: true,
+              status: true,
+            },
+          },
+        },
+      })
+      if (!session) {
+        throw new Error('Esta mesa no tiene una cuenta abierta.')
+      }
+
+      // Las cuentas en mesa no generan una orden hasta el cobro; los pagos
+      // parciales sí dejan órdenes COMPLETED ligadas a la sesión. No las
+      // tocamos para no alterar ventas, caja ni reportes.
+      const linkedOrders = await tx.order.count({
+        where: { storeId: store.id, tableSessionId: session.id },
+      })
+      const hasPayments =
+        linkedOrders > 0 ||
+        session.items.some((item) => item.paidQuantity > 0)
+      const hasItems = session.items.length > 0
+      const isStrictlyEmpty = !hasItems && !hasPayments
+      let cancelledItems = 0
+
+      if (isStrictlyEmpty) {
+        // Cuenta abierta por error y sin consumo ni pagos: no hay historial
+        // que conservar, así que se elimina la sesión vacía.
+        await tx.tableSession.delete({ where: { id: session.id } })
+      } else {
+        const storeConfig = await tx.store.findUniqueOrThrow({
+          where: { id: store.id },
+          select: { trackStock: true },
+        })
+
+        for (const item of session.items) {
+          if (item.status === 'CANCELLED') continue
+
+          const remaining = Math.max(
+            0,
+            item.quantity - Math.max(0, item.paidQuantity ?? 0)
+          )
+          if (remaining > 0) {
+            await tx.tableSessionItem.update({
+              where: { id: item.id },
+              data: { status: 'CANCELLED' },
+            })
+            await restoreCancelledTableItemStockInTx(
+              tx,
+              store.id,
+              storeConfig.trackStock,
+              {
+                productId: item.productId,
+                variantId: item.variantId,
+                variantLabel: item.variantLabel,
+                quantity: remaining,
+              }
+            )
+            cancelledItems += 1
+          }
+        }
+
+        // La sesión se conserva cerrada como registro de auditoría.
+        await tx.tableSession.update({
+          where: { id: session.id },
+          data: { status: 'CLOSED', closedAt: new Date() },
+        })
+      }
+
+      await tx.storeTable.update({
+        where: { id: table.id },
+        data: { status: 'AVAILABLE' },
+      })
+
+      return {
+        tableId: table.id,
+        cancelledItems,
+        releasedEmptyAccount: isStrictlyEmpty,
+      }
+    })
+
+    revalidatePath('/mesas')
+    revalidatePath('/pedidos')
+    revalidatePath('/dashboard')
+    revalidatePath('/caja')
+    revalidatePath('/inventario')
+    revalidatePath('/configuracion')
+    revalidatePath(`/${store.slug}`)
+
+    return {
+      success: true,
+      tableId: result.tableId,
+      tableStatus: 'AVAILABLE',
+      cancelledItems: result.cancelledItems,
+      releasedEmptyAccount: result.releasedEmptyAccount,
+    }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo liberar la mesa.',
     }
   }
 }
