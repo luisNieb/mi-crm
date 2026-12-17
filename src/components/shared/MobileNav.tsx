@@ -5,10 +5,14 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   BarChart3,
+  Bell,
+  BellOff,
+  CheckCircle2,
   ChevronRight,
   ClipboardList,
   ExternalLink,
   Globe,
+  Loader2,
   Menu,
   Package,
   PlusCircle,
@@ -26,6 +30,7 @@ import {
 } from '@/src/modules/auth/store-permissions'
 import type { StoreRole } from '@/src/generated/prisma'
 import { useOrderNotificationCenter } from '@/src/modules/orders/OrderNotificationsProvider'
+import { usePushNotifications } from '@/src/hooks/usePushNotifications'
 
 interface MobileNavProps {
   storeRole: StoreRole
@@ -66,16 +71,118 @@ export function MobileNav({
 }: MobileNavProps) {
   const pathname = usePathname()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
+  const [pushGuidance, setPushGuidance] = useState<string | null>(null)
   const { activeOrdersCount } = useOrderNotificationCenter()
+  const push = usePushNotifications()
   const canSettings = canManageSettings(storeRole)
   const canCatalog = canManageCatalog(storeRole)
+  const closeMore = () => {
+    setIsMoreOpen(false)
+    setPushGuidance(null)
+  }
+  const isPushActive = push.status === 'active'
+  const isPushChecking =
+    push.status === 'checking' || push.busyAction !== null
+  const isPushUnavailable =
+    push.status === 'blocked' ||
+    push.status === 'unsupported' ||
+    push.status === 'ios-install'
+
+  const pushCardCopy = (() => {
+    switch (push.status) {
+      case 'active':
+        return {
+          title: 'Alertas activas',
+          subtitle: 'Toca para desactivar en este equipo',
+        }
+      case 'blocked':
+        return {
+          title: 'Alertas bloqueadas',
+          subtitle: 'Toca para ver cómo activarlas',
+        }
+      case 'unsupported':
+        return {
+          title: 'Alertas no disponibles',
+          subtitle: 'Toca para ver cómo activarlas',
+        }
+      case 'ios-install':
+        return {
+          title: 'Alertas en este equipo',
+          subtitle: 'Agrega la app a inicio para activarlas',
+        }
+      case 'checking':
+        return {
+          title: 'Revisando alertas…',
+          subtitle: 'Un momento',
+        }
+      default:
+        return {
+          title: 'Alertas en este equipo',
+          subtitle: 'Activar avisos de comandas',
+        }
+    }
+  })()
+
+  const handlePushCardClick = async () => {
+    if (isPushChecking) return
+    setPushGuidance(null)
+
+    if (push.status === 'active') {
+      await push.disableNotifications()
+      return
+    }
+
+    if (push.status === 'inactive') {
+      await push.enableNotifications()
+      return
+    }
+
+    if (push.status === 'blocked') {
+      setPushGuidance(
+        'Las notificaciones están bloqueadas en este equipo. Habilítalas desde los ajustes del navegador (icono del candado junto a la dirección) y vuelve a intentarlo.'
+      )
+      return
+    }
+
+    if (push.status === 'unsupported') {
+      setPushGuidance(
+        'Este equipo no admite avisos de comandas. Prueba desde Chrome o Safari actualizado.'
+      )
+      return
+    }
+
+    if (push.status === 'ios-install') {
+      setPushGuidance(
+        'En iPhone o iPad: toca Compartir en Safari, elige “Añadir a pantalla de inicio” y abre la app desde el ícono para activar los avisos.'
+      )
+    }
+  }
+
+  const pushStatusGuidance =
+    push.status === 'blocked'
+      ? 'Las notificaciones están bloqueadas en este equipo. Habilítalas desde los ajustes del navegador (icono del candado junto a la dirección) y vuelve a intentarlo.'
+      : push.status === 'unsupported'
+        ? 'Este equipo no admite avisos de comandas. Prueba desde Chrome o Safari actualizado.'
+        : push.status === 'ios-install'
+          ? 'En iPhone o iPad: toca Compartir en Safari, elige “Añadir a pantalla de inicio” y abre la app desde el ícono para activar los avisos.'
+          : null
+
+  const pushMessage =
+    pushGuidance || push.feedback?.text || pushStatusGuidance || null
+  const pushMessageIsError =
+    Boolean(pushGuidance) ||
+    Boolean(pushStatusGuidance) ||
+    push.feedback?.kind === 'error'
 
   useEffect(() => {
     if (!isMoreOpen) return
 
     const previousOverflow = document.body.style.overflow
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsMoreOpen(false)
+      if (event.key === 'Escape') {
+        setIsMoreOpen(false)
+        setPushGuidance(null)
+      }
     }
 
     document.body.style.overflow = 'hidden'
@@ -214,7 +321,10 @@ export function MobileNav({
 
           <button
             type="button"
-            onClick={() => setIsMoreOpen(true)}
+            onClick={() => {
+              setPushGuidance(null)
+              setIsMoreOpen(true)
+            }}
             aria-haspopup="dialog"
             aria-expanded={isMoreOpen}
             className={`flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 transition-colors ${
@@ -252,7 +362,7 @@ export function MobileNav({
           <button
             type="button"
             aria-label="Cerrar menú Más"
-            onClick={() => setIsMoreOpen(false)}
+            onClick={closeMore}
             className="absolute inset-0 h-full w-full cursor-default bg-slate-950/50 backdrop-blur-sm"
           />
 
@@ -270,7 +380,7 @@ export function MobileNav({
               </div>
               <button
                 type="button"
-                onClick={() => setIsMoreOpen(false)}
+                onClick={closeMore}
                 aria-label="Cerrar"
                 className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900"
               >
@@ -283,7 +393,7 @@ export function MobileNav({
                 {canCatalog && (
                   <Link
                     href="/nuevo"
-                    onClick={() => setIsMoreOpen(false)}
+                    onClick={closeMore}
                     className="col-span-2 flex items-center justify-between gap-3 rounded-2xl bg-emerald-600 p-4 text-white shadow-sm shadow-emerald-600/20 transition-colors active:bg-emerald-700"
                   >
                     <span className="flex min-w-0 items-center gap-3">
@@ -292,7 +402,7 @@ export function MobileNav({
                       </span>
                       <span className="min-w-0 text-left">
                         <span className="block text-sm font-extrabold">
-                          + Subir producto con IA
+                          + Subir producto rápido
                         </span>
                         <span className="mt-0.5 block text-xs text-emerald-100">
                           Toma una foto y publícalo en segundos
@@ -309,7 +419,7 @@ export function MobileNav({
                     <Link
                       key={item.href}
                       href={item.href}
-                      onClick={() => setIsMoreOpen(false)}
+                      onClick={closeMore}
                       aria-current={
                         isActiveRoute(pathname, item.href) ? 'page' : undefined
                       }
@@ -339,7 +449,7 @@ export function MobileNav({
                   href={`/${storeSlug}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => setIsMoreOpen(false)}
+                  onClick={closeMore}
                   className="flex min-h-[92px] min-w-0 flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition-colors active:bg-slate-50"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
@@ -354,7 +464,73 @@ export function MobileNav({
                     </span>
                   </span>
                 </a>
+
+                <button
+                  type="button"
+                  onClick={() => void handlePushCardClick()}
+                  disabled={isPushChecking}
+                  aria-pressed={isPushActive}
+                  className={`flex min-h-[92px] min-w-0 cursor-pointer flex-col items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition-colors active:bg-slate-50 disabled:cursor-wait disabled:opacity-70 ${
+                    isPushActive
+                      ? 'border-emerald-200 bg-emerald-50'
+                      : isPushUnavailable
+                        ? 'border-amber-200 bg-amber-50/60'
+                        : 'border-slate-200 bg-white'
+                  }`}
+                >
+                  <span
+                    className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      isPushActive
+                        ? 'bg-emerald-600 text-white'
+                        : isPushUnavailable
+                          ? 'bg-amber-100 text-amber-700'
+                          : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {isPushChecking ? (
+                      <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+                    ) : isPushUnavailable ? (
+                      <BellOff className="h-5 w-5" aria-hidden />
+                    ) : (
+                      <Bell className="h-5 w-5" aria-hidden />
+                    )}
+                    {isPushActive && (
+                      <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white ring-2 ring-emerald-50">
+                        <CheckCircle2 className="h-3 w-3" aria-hidden />
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span
+                      className={`block truncate text-sm font-bold ${
+                        isPushActive ? 'text-emerald-900' : 'text-slate-900'
+                      }`}
+                    >
+                      {pushCardCopy.title}
+                    </span>
+                    <span
+                      className={`mt-0.5 block text-[11px] leading-snug ${
+                        isPushActive ? 'text-emerald-700' : 'text-slate-500'
+                      }`}
+                    >
+                      {pushCardCopy.subtitle}
+                    </span>
+                  </span>
+                </button>
               </div>
+
+              {pushMessage && (
+                <div
+                  role={pushMessageIsError ? 'alert' : 'status'}
+                  className={`mt-3 rounded-2xl border px-3.5 py-2.5 text-xs font-medium ${
+                    pushMessageIsError
+                      ? 'border-amber-200 bg-amber-50 text-amber-900'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  {pushMessage}
+                </div>
+              )}
             </div>
           </div>
         </div>

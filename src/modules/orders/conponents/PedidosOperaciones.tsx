@@ -10,6 +10,7 @@ import { useOrdersSync } from '@/src/hooks/useOrdersSync'
 import {
   formatCashMoney,
   getCashTenderedValues,
+  isOrderAlreadyPaid,
   type CashTenderedValues,
 } from '../cash-tendered'
 import { OrderSoundToggle } from '../OrderSoundToggle'
@@ -112,6 +113,7 @@ function OrderCard({
   onReceipt: () => void
 }) {
   const totalPieces = order.items.reduce((acc, item) => acc + item.quantity, 0)
+  const alreadyPaid = isOrderAlreadyPaid(order)
   const elapsed =
     nowMs !== null
       ? formatElapsedTime(order.createdAt, nowMs)
@@ -263,11 +265,28 @@ function OrderCard({
 
       {mode === 'PREPARING' && (
         <div className="flex flex-col gap-2.5 pt-0.5">
-          <PaymentMethodSelector
-            value={paymentMethod}
-            onChange={onPaymentMethodChange}
-            disabled={disabled || isBusy}
-          />
+          {alreadyPaid ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-emerald-900">
+                  ✓ Pagado · {getPaymentMethodIcon(order.paymentMethod)}{' '}
+                  {getPaymentMethodLabel(order.paymentMethod)}
+                </span>
+                {order.cashReceived != null && (
+                  <span className="text-[10px] font-semibold text-emerald-700">
+                    Recibido: ${formatCashMoney(order.cashReceived)} · Cambio: $
+                    {formatCashMoney(order.changeGiven ?? 0)}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <PaymentMethodSelector
+              value={paymentMethod}
+              onChange={onPaymentMethodChange}
+              disabled={disabled || isBusy}
+            />
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -418,7 +437,9 @@ export function PedidosOperaciones({
   const [isPending, startTransition] = useTransition()
 
   const getOrderPaymentMethod = (order: SerializedOrder): PaymentMethod =>
-    paymentMethods[order.id] ?? order.paymentMethod ?? 'CASH'
+    isOrderAlreadyPaid(order)
+      ? order.paymentMethod ?? 'CASH'
+      : paymentMethods[order.id] ?? order.paymentMethod ?? 'CASH'
 
   // Polling continuo únicamente en /pedidos; se pausa al ocultar la pestaña.
   useOrdersSync({
@@ -660,11 +681,19 @@ export function PedidosOperaciones({
 
   const handleComplete = (order: SerializedOrder) => {
     const method = getOrderPaymentMethod(order)
-    if (method === 'CASH') {
+    const alreadyPaid = isOrderAlreadyPaid(order)
+    if (!alreadyPaid && method === 'CASH') {
       setCashModal({ order, action: 'complete', paymentMethod: method })
       return
     }
-    executeComplete(order, method)
+    const cashTender =
+      alreadyPaid && order.cashReceived != null
+        ? {
+            cashReceived: order.cashReceived,
+            changeGiven: order.changeGiven ?? null,
+          }
+        : undefined
+    executeComplete(order, method, cashTender)
   }
 
   const executeConfirm = (
@@ -684,11 +713,19 @@ export function PedidosOperaciones({
 
   const handleConfirm = (order: SerializedOrder) => {
     const method = getOrderPaymentMethod(order)
-    if (method === 'CASH') {
+    const alreadyPaid = isOrderAlreadyPaid(order)
+    if (!alreadyPaid && method === 'CASH') {
       setCashModal({ order, action: 'confirm', paymentMethod: method })
       return
     }
-    executeConfirm(order, method)
+    const cashTender =
+      alreadyPaid && order.cashReceived != null
+        ? {
+            cashReceived: order.cashReceived,
+            changeGiven: order.changeGiven ?? null,
+          }
+        : undefined
+    executeConfirm(order, method, cashTender)
   }
 
   const handleCashConfirm = (cash: CashTenderedValues) => {

@@ -17,6 +17,7 @@ import { CashTenderedPanel } from '@/src/components/shared/CashTenderedPanel'
 import {
   formatCashMoney,
   getCashTenderedValues,
+  isOrderAlreadyPaid,
   type CashTenderedValues,
 } from '../cash-tendered'
 import { ReceiptStoreInfo } from '../../receipt/teceipt.generator'
@@ -94,7 +95,9 @@ export function OrdersDashboard({
   const [isRefreshing, startRefresh] = useTransition()
 
   const getOrderPaymentMethod = (order: SerializedOrder): PaymentMethod =>
-    paymentMethods[order.id] ?? order.paymentMethod ?? 'CASH'
+    isOrderAlreadyPaid(order)
+      ? order.paymentMethod ?? 'CASH'
+      : paymentMethods[order.id] ?? order.paymentMethod ?? 'CASH'
   //analitics
   const [isAiModalOpen, setIsAiModalOpen] = useState(false)
 
@@ -167,12 +170,20 @@ export function OrdersDashboard({
 
   const handleConfirm = (order: SerializedOrder) => {
     const method = getOrderPaymentMethod(order)
-    if (method === 'CASH') {
+    const alreadyPaid = isOrderAlreadyPaid(order)
+    if (!alreadyPaid && method === 'CASH') {
       setError(null)
       setCashModalOrder(order)
       return
     }
-    executeConfirm(order, method)
+    const cashTender =
+      alreadyPaid && order.cashReceived != null
+        ? {
+            cashReceived: order.cashReceived,
+            changeGiven: order.changeGiven ?? null,
+          }
+        : undefined
+    executeConfirm(order, method, cashTender)
   }
 
   const handleCashConfirm = (cash: CashTenderedValues) => {
@@ -460,6 +471,7 @@ export function OrdersDashboard({
               (acc, i) => acc + i.quantity,
               0
             )
+            const alreadyPaid = isOrderAlreadyPaid(order)
             return (
               <div
                 key={order.id}
@@ -600,16 +612,30 @@ export function OrdersDashboard({
                 {/* Acciones según estado */}
                 {order.status === 'PENDING' ? (
                   <div className="flex flex-col gap-2.5 pt-1">
-                    <PaymentMethodSelector
-                      value={getOrderPaymentMethod(order)}
-                      onChange={(method) =>
-                        setPaymentMethods((previous) => ({
-                          ...previous,
-                          [order.id]: method,
-                        }))
-                      }
-                      disabled={isPending}
-                    />
+                    {alreadyPaid ? (
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-extrabold text-emerald-900">
+                        ✓ Pagado · {getPaymentMethodIcon(order.paymentMethod)}{' '}
+                        {getPaymentMethodLabel(order.paymentMethod)}
+                        {order.cashReceived != null && (
+                          <span className="mt-0.5 block text-[10px] font-semibold text-emerald-700">
+                            Recibido: $
+                            {formatCashMoney(order.cashReceived)} · Cambio: $
+                            {formatCashMoney(order.changeGiven ?? 0)}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <PaymentMethodSelector
+                        value={getOrderPaymentMethod(order)}
+                        onChange={(method) =>
+                          setPaymentMethods((previous) => ({
+                            ...previous,
+                            [order.id]: method,
+                          }))
+                        }
+                        disabled={isPending}
+                      />
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       <Button
                         type="button"

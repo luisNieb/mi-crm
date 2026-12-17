@@ -1,28 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import { Bell, BellOff, CheckCircle2, Loader2, Send, Smartphone } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
 import {
-  sendTestPushAction,
-  subscribePushAction,
-  unsubscribePushAction,
-} from '@/src/app/actions/push.actions'
-
-type PushStatus =
-  | 'checking'
-  | 'unsupported'
-  | 'blocked'
-  | 'ios-install'
-  | 'inactive'
-  | 'active'
-
-type Feedback = { kind: 'success' | 'error'; text: string }
-
-type BusyAction = 'enable' | 'disable' | 'test' | null
-
-const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ''
+  usePushNotifications,
+  type PushStatus,
+} from '@/src/hooks/usePushNotifications'
 
 const STATUS_LABEL: Record<PushStatus, string> = {
   checking: 'Revisando dispositivo…',
@@ -42,246 +26,19 @@ const STATUS_TONE: Record<PushStatus, string> = {
   active: 'border-emerald-200 bg-emerald-50 text-emerald-800',
 }
 
-function isIosDevice(): boolean {
-  if (typeof navigator === 'undefined') return false
-
-  return (
-    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  )
-}
-
-function isStandaloneDisplay(): boolean {
-  if (typeof window === 'undefined') return false
-
-  const iosStandalone = (
-    window.navigator as Navigator & { standalone?: boolean }
-  ).standalone
-
-  return (
-    iosStandalone === true ||
-    window.matchMedia('(display-mode: standalone)').matches
-  )
-}
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
-  const base64 = (base64String + padding)
-    .replace(/-/g, '+')
-    .replace(/_/g, '/')
-  const rawData = window.atob(base64)
-  const outputArray = new Uint8Array(new ArrayBuffer(rawData.length))
-
-  for (let i = 0; i < rawData.length; i += 1) {
-    outputArray[i] = rawData.charCodeAt(i)
-  }
-
-  return outputArray
-}
-
-async function registerServiceWorker(): Promise<ServiceWorkerRegistration> {
-  await navigator.serviceWorker.register('/sw.js')
-  return navigator.serviceWorker.ready
-}
-
 export function PushNotificationToggle() {
-  const [status, setStatus] = useState<PushStatus>('checking')
-  const [busyAction, setBusyAction] = useState<BusyAction>(null)
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-
-    async function detectStatus() {
-      const supported =
-        'serviceWorker' in navigator &&
-        'PushManager' in window &&
-        'Notification' in window
-
-      if (!supported) {
-        if (!cancelled) setStatus('unsupported')
-        return
-      }
-
-      // iOS Safari solo permite push cuando la app está instalada en inicio
-      // y se abre en modo standalone.
-      if (isIosDevice() && !isStandaloneDisplay()) {
-        if (!cancelled) setStatus('ios-install')
-        return
-      }
-
-      if (Notification.permission === 'denied') {
-        if (!cancelled) setStatus('blocked')
-        return
-      }
-
-      try {
-        const registration = await registerServiceWorker()
-        const subscription = await registration.pushManager.getSubscription()
-        if (!cancelled) setStatus(subscription ? 'active' : 'inactive')
-      } catch {
-        if (!cancelled) setStatus('inactive')
-      }
-    }
-
-    void detectStatus()
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const handleEnable = async () => {
-    if (!VAPID_PUBLIC_KEY) {
-      setFeedback({
-        kind: 'error',
-        text: 'Falta configurar NEXT_PUBLIC_VAPID_PUBLIC_KEY en el servidor.',
-      })
-      return
-    }
-
-    setBusyAction('enable')
-    setFeedback(null)
-
-    try {
-      const permission = await Notification.requestPermission()
-
-      if (permission === 'denied') {
-        setStatus('blocked')
-        setFeedback({
-          kind: 'error',
-          text: 'El navegador bloqueó las notificaciones. Habilítalas desde sus ajustes de sitio.',
-        })
-        return
-      }
-
-      if (permission !== 'granted') {
-        setFeedback({
-          kind: 'error',
-          text: 'No se otorgó permiso para enviar notificaciones.',
-        })
-        return
-      }
-
-      const registration = await registerServiceWorker()
-      let subscription = await registration.pushManager.getSubscription()
-
-      if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-        })
-      }
-
-      const json = subscription.toJSON()
-      const p256dh = json.keys?.p256dh
-      const auth = json.keys?.auth
-
-      if (!p256dh || !auth) {
-        await subscription.unsubscribe().catch(() => undefined)
-        throw new Error(
-          'El navegador devolvió una suscripción incompleta. Intenta de nuevo.'
-        )
-      }
-
-      const result = await subscribePushAction({
-        endpoint: subscription.endpoint,
-        keys: { p256dh, auth },
-        userAgent: navigator.userAgent,
-      })
-
-      if (!result.success) {
-        await subscription.unsubscribe().catch(() => undefined)
-        setFeedback({ kind: 'error', text: result.error })
-        return
-      }
-
-      setStatus('active')
-      setFeedback({
-        kind: 'success',
-        text: 'Listo. Este dispositivo recibirá avisos de pedidos nuevos.',
-      })
-    } catch (err) {
-      setFeedback({
-        kind: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : 'No se pudieron activar las notificaciones.',
-      })
-    } finally {
-      setBusyAction(null)
-    }
-  }
-
-  const handleDisable = async () => {
-    setBusyAction('disable')
-    setFeedback(null)
-
-    try {
-      const registration = await registerServiceWorker()
-      const subscription = await registration.pushManager.getSubscription()
-
-      if (subscription) {
-        const result = await unsubscribePushAction(subscription.endpoint)
-        if (!result.success) {
-          setFeedback({ kind: 'error', text: result.error })
-          return
-        }
-
-        await subscription.unsubscribe()
-      }
-
-      setStatus('inactive')
-      setFeedback({
-        kind: 'success',
-        text: 'Notificaciones desactivadas en este dispositivo.',
-      })
-    } catch (err) {
-      setFeedback({
-        kind: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : 'No se pudieron desactivar las notificaciones.',
-      })
-    } finally {
-      setBusyAction(null)
-    }
-  }
-
-  const handleTest = async () => {
-    setBusyAction('test')
-    setFeedback(null)
-
-    try {
-      const result = await sendTestPushAction()
-
-      if (!result.success) {
-        setFeedback({ kind: 'error', text: result.error })
-        return
-      }
-
-      setFeedback({
-        kind: 'success',
-        text: `Notificación enviada a ${result.sent} de ${result.total} dispositivo(s).`,
-      })
-    } catch (err) {
-      setFeedback({
-        kind: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : 'No se pudo enviar la notificación de prueba.',
-      })
-    } finally {
-      setBusyAction(null)
-    }
-  }
-
-  const isActive = status === 'active'
-  const canEnable =
-    status === 'inactive' && busyAction === null && Boolean(VAPID_PUBLIC_KEY)
+  const push = usePushNotifications()
+  const {
+    status,
+    busyAction,
+    feedback,
+    isActive,
+    canEnable,
+    vapidConfigured,
+    enableNotifications,
+    disableNotifications,
+    sendTestNotification,
+  } = push
 
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
@@ -316,7 +73,7 @@ export function PushNotificationToggle() {
 
           <p className="mt-1 text-xs text-gray-500">
             Recibe un aviso en este celular cada vez que entre un pedido o
-            comanda desde tu catálogo público.
+            comanda desde tu catálogo público, mostrador o mesas.
           </p>
 
           {status === 'checking' && (
@@ -351,10 +108,10 @@ export function PushNotificationToggle() {
             </div>
           )}
 
-          {!VAPID_PUBLIC_KEY && (
+          {!vapidConfigured && (
             <p className="mt-2 text-xs text-amber-700">
-              Falta la llave pública VAPID en el servidor. Configura
-              NEXT_PUBLIC_VAPID_PUBLIC_KEY para activar las notificaciones.
+              Las alertas no están disponibles en este momento. Intenta más
+              tarde.
             </p>
           )}
 
@@ -377,7 +134,7 @@ export function PushNotificationToggle() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleDisable}
+                onClick={disableNotifications}
                 isLoading={busyAction === 'disable'}
                 disabled={busyAction !== null}
               >
@@ -388,7 +145,7 @@ export function PushNotificationToggle() {
               <Button
                 type="button"
                 size="sm"
-                onClick={handleEnable}
+                onClick={enableNotifications}
                 isLoading={busyAction === 'enable'}
                 disabled={!canEnable}
               >
@@ -402,7 +159,7 @@ export function PushNotificationToggle() {
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={handleTest}
+                onClick={sendTestNotification}
                 isLoading={busyAction === 'test'}
                 disabled={busyAction !== null}
               >

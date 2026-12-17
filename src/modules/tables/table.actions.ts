@@ -12,6 +12,7 @@ import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription
 import { OPEN_SHIFT_REQUIRED_ERROR } from '@/src/modules/cash-register/cash.types'
 import { validateCashTender } from '@/src/modules/orders/cash-tendered'
 import { notifyLowStockIfNeeded } from '@/src/modules/notifications/low-stock.service'
+import { sendPushToStore } from '@/src/modules/notifications/push.service'
 import {
   awardLoyaltyInTx,
   redeemLoyaltyRewardInTx,
@@ -543,6 +544,7 @@ export async function addItemsToTableSessionAction(
           id: true,
           tableId: true,
           status: true,
+          table: { select: { name: true } },
         },
       })
 
@@ -597,7 +599,12 @@ export async function addItemsToTableSessionAction(
       return {
         session: updated,
         tableId: session.tableId,
+        tableName: session.table.name,
         roundNumber,
+        itemCount: prepared.items.reduce(
+          (sum, item) => sum + item.quantity,
+          0
+        ),
         deductedItems: prepared.deductedItems,
       }
     })
@@ -606,6 +613,16 @@ export async function addItemsToTableSessionAction(
     revalidatePath('/inventario')
     revalidatePath('/configuracion')
     revalidatePath(`/${store.slug}`)
+
+    void sendPushToStore(store.id, {
+      type: 'NEW_ORDER',
+      title: `Nueva comanda · ${result.tableName}`,
+      body: `${result.itemCount} prod. agregados`,
+      url: '/pedidos',
+      tag: `table-${result.tableId}-round-${result.roundNumber}`,
+    }).catch(() => {
+      // Las notificaciones son best-effort y nunca bloquean la comanda.
+    })
 
     if (result.deductedItems.length > 0) {
       after(async () => {

@@ -780,6 +780,24 @@ export async function createManualOrderAction(
     revalidatePath('/inventario')
     revalidatePath(`/${store.slug}`)
 
+    const itemCount = result.pricing.items.reduce(
+      (sum, item) => sum + item.quantity,
+      0
+    )
+    const formattedTotal = result.finalTotalAmount.toLocaleString('es-MX', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    })
+    void sendPushToStore(store.id, {
+      type: 'NEW_ORDER',
+      title: 'Nueva comanda · Mostrador',
+      body: `#${result.created.folio} · ${itemCount} prod. · $${formattedTotal}`,
+      url: '/pedidos',
+      tag: `order-${result.created.id}`,
+    }).catch(() => {
+      // Las notificaciones son best-effort y nunca bloquean la venta.
+    })
+
     if (result.deductedItems.length > 0) {
       after(async () => {
         try {
@@ -988,9 +1006,30 @@ async function finalizeOrder(
         throw new Error(OPEN_SHIFT_REQUIRED_ERROR)
       }
 
+      const hasRecordedPayment =
+        order.cashReceived != null || order.source === 'POS'
+      const resolvedPaymentMethod: ManualOrderPaymentMethod =
+        hasRecordedPayment && order.paymentMethod
+          ? order.paymentMethod
+          : paymentMethod
+
       let storedCashReceived: number | null = null
       let storedChangeGiven: number | null = null
-      if (paymentMethod === 'CASH') {
+
+      if (order.cashReceived != null) {
+        // El pedido ya fue cobrado (p. ej. en el POS): conservamos el efectivo
+        // recibido y el cambio sin pedirlos o sobrescribirlos de nuevo.
+        storedCashReceived = Number(order.cashReceived)
+        storedChangeGiven =
+          order.changeGiven != null
+            ? Number(order.changeGiven)
+            : roundMoney(
+                Math.max(
+                  0,
+                  storedCashReceived - Number(order.totalAmount)
+                )
+              )
+      } else if (resolvedPaymentMethod === 'CASH') {
         const cashResult = validateCashTender(
           Number(order.totalAmount),
           cashTender?.cashReceived
@@ -1007,7 +1046,7 @@ async function finalizeOrder(
         data: {
           status: 'COMPLETED',
           confirmedAt: now,
-          paymentMethod,
+          paymentMethod: resolvedPaymentMethod,
           cashReceived: storedCashReceived,
           changeGiven: storedChangeGiven,
           cashShiftId: openCashShift?.id ?? null,

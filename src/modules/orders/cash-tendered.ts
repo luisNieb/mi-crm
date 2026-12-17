@@ -47,6 +47,13 @@ export function getCashTenderedValues(
   }
 }
 
+export function isOrderAlreadyPaid(order: {
+  source?: string | null
+  cashReceived?: number | null
+}): boolean {
+  return order.cashReceived != null || order.source === 'POS'
+}
+
 export function validateCashTender(
   totalAmount: number,
   cashReceived: number | null | undefined
