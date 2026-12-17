@@ -20,6 +20,7 @@ import { QuickStockModal } from '@/src/modules/inventory/QuickStockModal'
 import { RestockModal } from '@/src/modules/inventory/RestockModal'
 import { ProductSupplyFormModal } from '@/src/modules/inventory/ProductSupplyFormModal'
 import { ProductAddonsModal } from '@/src/modules/inventory/ProductAddonsModal'
+import { EditProductDetailsModal } from '@/src/modules/inventory/EditProductDetailsModal'
 import { UpdateProductImageModal } from './UpdateProductImageModal'
 import { MenuBulkImportButton } from '@/src/modules/products/components/MenuBulkImportButton'
 
@@ -77,6 +78,9 @@ export function InventoryClientView({
   const [restockTarget, setRestockTarget] = useState<InventoryProduct | null>(null)
   const [imageTarget, setImageTarget] = useState<InventoryProduct | null>(null)
   const [addonsTarget, setAddonsTarget] = useState<InventoryProduct | null>(null)
+  const [detailsTarget, setDetailsTarget] = useState<InventoryProduct | null>(
+    null
+  )
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -136,6 +140,7 @@ export function InventoryClientView({
     clearError,
     handleToggleActive,
     handleToggleTrackStock,
+    handleProductDetailsUpdated,
     handleToggleSize,
     handleUpdateVariantPrice,
     handleUpdatePrices,
@@ -336,6 +341,7 @@ export function InventoryClientView({
               onOpenCopyModal={setCopyTarget}
               onOpenImageModal={setImageTarget}
               onOpenAddonsModal={setAddonsTarget}
+              onOpenDetailsModal={setDetailsTarget}
             />
           ))}
         </div>
@@ -375,6 +381,24 @@ export function InventoryClientView({
                     secondaryImageUrl,
                   }
                 : prev
+            )
+          }}
+        />
+      )}
+
+      {detailsTarget && (
+        <EditProductDetailsModal
+          productId={detailsTarget.id}
+          productName={detailsTarget.name}
+          initialDescription={detailsTarget.description}
+          initialTrackStock={detailsTarget.trackStock}
+          onClose={() => setDetailsTarget(null)}
+          onSaved={(details) => {
+            handleProductDetailsUpdated(detailsTarget.id, details)
+            setNotice(
+              details.trackStock
+                ? 'Producto actualizado: ahora controla stock.'
+                : 'Producto actualizado: preparado / sin control de stock.'
             )
           }}
         />

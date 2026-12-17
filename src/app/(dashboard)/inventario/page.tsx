@@ -121,6 +121,7 @@ export default async function InventarioPage({
   const productSelect = {
     id: true,
     name: true,
+    description: true,
     category: true,
     retailPrice: true,
     wholesalePrice: true,
@@ -199,6 +200,7 @@ export default async function InventarioPage({
   const initialProducts = pagedProducts.map((p) => ({
     id: p.id,
     name: p.name,
+    description: p.description,
     category: p.category,
     retailPrice: Number(p.retailPrice),
     wholesalePrice: Number(p.wholesalePrice),

@@ -19,6 +19,7 @@ const NETWORK_ERROR =
 export interface InventoryProduct {
   id: string
   name: string
+  description: string | null
   category: string | null
   retailPrice: number
   wholesalePrice: number
@@ -115,6 +116,33 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     } finally {
       setBusyProductId(null)
     }
+  }
+
+  // 1.8. Actualización instantánea tras editar descripción / tipo de inventario
+  const handleProductDetailsUpdated = (
+    productId: string,
+    details: { description: string | null; trackStock: boolean }
+  ) => {
+    setError(null)
+    setProducts((prev) =>
+      prev.map((product) => {
+        if (product.id !== productId) return product
+        return {
+          ...product,
+          description: details.description,
+          trackStock: details.trackStock,
+          variants: details.trackStock
+            ? product.variants
+            : product.variants.map((variant) => ({
+                ...variant,
+                sizes: variant.sizes.map((size) => ({
+                  ...size,
+                  available: true,
+                })),
+              })),
+        }
+      })
+    )
   }
 
   // 1.75. Edición rápida de precio específico por variante/talla
@@ -361,6 +389,7 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     clearError,
     handleToggleActive,
     handleToggleTrackStock,
+    handleProductDetailsUpdated,
     handleToggleSize,
     handleUpdateVariantPrice,
     handleUpdatePrices,

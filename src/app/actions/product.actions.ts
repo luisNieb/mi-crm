@@ -484,6 +484,82 @@ export async function toggleProductTrackStockAction(
   }
 }
 
+// 3.6. Editar descripción y tipo de inventario (con stock / preparado)
+const UpdateProductDetailsSchema = z.object({
+  productId: z.string().min(1, 'Producto inválido.'),
+  description: z
+    .string()
+    .trim()
+    .max(500, 'La descripción no puede superar los 500 caracteres.')
+    .optional()
+    .nullable(),
+  trackStock: z.boolean({ error: 'El tipo de inventario no es válido.' }),
+})
+
+export type UpdateProductDetailsResult = ActionResult<{
+  description: string | null
+  trackStock: boolean
+}>
+
+export async function updateProductDetailsAction(input: {
+  productId: string
+  description: string | null
+  trackStock: boolean
+}): Promise<UpdateProductDetailsResult> {
+  const parsed = UpdateProductDetailsSchema.safeParse(input)
+  if (!parsed.success) return validationFailure(parsed.error)
+
+  const { productId, description, trackStock } = parsed.data
+  const nextDescription = description?.trim() || null
+
+  try {
+    const store = await getAuthorizedStore()
+
+    const product = await prisma.product.findFirst({
+      where: { id: productId, storeId: store.id },
+      select: { id: true, trackStock: true, variants: true },
+    })
+    if (!product) {
+      return { success: false, error: 'Producto no encontrado.' }
+    }
+
+    // Al pasar a "Preparado / Sin stock" todas las tallas quedan disponibles:
+    // el producto se surte al momento y no depende de existencias.
+    let nextVariants: Prisma.InputJsonValue | undefined
+    if (product.trackStock && !trackStock) {
+      const normalized = normalizeStoredVariants(product.variants).map(
+        (variant) => ({
+          ...variant,
+          sizes: variant.sizes.map((size) => ({
+            ...size,
+            available: true,
+          })),
+        })
+      )
+      nextVariants = normalized as unknown as Prisma.InputJsonValue
+    }
+
+    await prisma.product.update({
+      where: { id: product.id },
+      data: {
+        description: nextDescription,
+        trackStock,
+        ...(nextVariants ? { variants: nextVariants } : {}),
+      },
+    })
+
+    revalidatePath('/inventario')
+    revalidatePath('/vender')
+    revalidatePath('/mesas')
+    revalidatePath('/pedidos')
+    revalidatePath('/dashboard')
+    revalidatePath(`/${store.slug}`)
+    return { success: true, description: nextDescription, trackStock }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
 // 3.75. Editar precio específico opcional de una variante/talla
 const UpdateVariantPriceSchema = z.object({
   productId: z.string().min(1, 'Producto inválido.'),

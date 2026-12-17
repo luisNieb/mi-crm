@@ -2,7 +2,7 @@
 
 import { InventoryProduct } from '@/src/hooks/useInventoryManager'
 import { useState } from 'react'
-import { Camera, ImagePlus, Package } from 'lucide-react'
+import { Camera, ImagePlus, Package, Pencil } from 'lucide-react'
 import { Switch } from '../ui/Switch'
 import { Button } from '../ui/Button'
 import {
@@ -46,6 +46,7 @@ interface InventoryProductCardProps {
   onOpenStockModal?: (product: InventoryProduct) => void
   onOpenRestockModal?: (product: InventoryProduct) => void
   onOpenAddonsModal?: (product: InventoryProduct) => void
+  onOpenDetailsModal?: (product: InventoryProduct) => void
 }
 
 export function InventoryProductCard({
@@ -65,6 +66,7 @@ export function InventoryProductCard({
   onOpenStockModal,
   onOpenRestockModal,
   onOpenAddonsModal,
+  onOpenDetailsModal,
 }: InventoryProductCardProps) {
   const { retailLabel, wholesaleLabel } = getStoreLabels(storeInfo)
   const retailShort = retailLabel.split(' ')[0]
@@ -232,13 +234,10 @@ export function InventoryProductCard({
                 type="button"
                 disabled={isBusy || !onToggleTrackStock}
                 onClick={() => onToggleTrackStock?.(product.id)}
-                title="Activar control de existencias para este producto"
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+                title="Sin control de stock · Toca para activar existencias"
+                className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-semibold text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 cursor-pointer"
               >
-                <span>∞ Preparado / Sin stock</span>
-                <span className="text-[10px] font-semibold opacity-80">
-                  Activar
-                </span>
+                <span>∞ Preparado</span>
               </button>
             ) : trackStock && onOpenStockModal ? (
               <div className="inline-flex items-center gap-1">
@@ -270,7 +269,7 @@ export function InventoryProductCard({
               </div>
             ) : null}
 
-            {onOpenRestockModal && (
+            {onOpenRestockModal && product.trackStock && (
               <button
                 type="button"
                 disabled={isBusy}
@@ -305,6 +304,19 @@ export function InventoryProductCard({
                     ? ` (${product.addons?.length})`
                     : ''}
                 </span>
+              </button>
+            )}
+
+            {onOpenDetailsModal && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onOpenDetailsModal(product)}
+                title="Editar descripción y tipo de inventario"
+                className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 cursor-pointer"
+              >
+                <Pencil className="h-3 w-3" aria-hidden="true" />
+                <span>Editar</span>
               </button>
             )}
           </div>
