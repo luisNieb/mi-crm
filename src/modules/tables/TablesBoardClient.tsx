@@ -627,38 +627,30 @@ export function TablesBoardClient({
         </div>
       )}
 
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5">
-          <span className="text-[11px] font-semibold text-emerald-700">
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <div className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50/80 px-3.5 py-1.5">
+          <span
+            className="h-2 w-2 rounded-full bg-orange-500"
+            aria-hidden="true"
+          />
+          <span className="text-xs font-semibold text-orange-800">
+            Mesas ocupadas
+          </span>
+          <span className="text-sm font-extrabold text-orange-900">
+            {board.summary.occupied}
+          </span>
+        </div>
+        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/80 px-3.5 py-1.5">
+          <span
+            className="h-2 w-2 rounded-full bg-emerald-500"
+            aria-hidden="true"
+          />
+          <span className="text-xs font-semibold text-emerald-800">
             Disponibles
           </span>
-          <p className="mt-1 text-2xl font-extrabold text-emerald-800">
+          <span className="text-sm font-extrabold text-emerald-900">
             {board.summary.available}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-3.5">
-          <span className="text-[11px] font-semibold text-orange-700">
-            Ocupadas
           </span>
-          <p className="mt-1 text-2xl font-extrabold text-orange-800">
-            {board.summary.occupied}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
-          <span className="text-[11px] font-semibold text-amber-700">
-            Cuenta pedida
-          </span>
-          <p className="mt-1 text-2xl font-extrabold text-amber-800">
-            {board.summary.billRequested}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-2xs">
-          <span className="text-[11px] font-semibold text-gray-500">
-            Consumo activo total
-          </span>
-          <p className="mt-1 text-2xl font-extrabold text-gray-900">
-            ${formatMoney(board.summary.activeConsumptionTotal)}
-          </p>
         </div>
       </div>
 

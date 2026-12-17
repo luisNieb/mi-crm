@@ -17,9 +17,8 @@ import type {
 
 export interface TableBoardSummary {
   available: number
+  /** Mesas con cuenta abierta, incluida la precuenta solicitada. */
   occupied: number
-  billRequested: number
-  activeConsumptionTotal: number
 }
 
 export interface SessionRoundGroup {
@@ -87,33 +86,19 @@ export function calculateTableBoardSummary(
 ): TableBoardSummary {
   let available = 0
   let occupied = 0
-  let billRequested = 0
-  let activeConsumptionTotal = 0
 
   for (const table of tables) {
     if (table.status === 'AVAILABLE' && !table.session) {
       available += 1
-    } else if (table.status === 'OCCUPIED') {
-      occupied += 1
-    } else if (table.status === 'BILL_REQUESTED') {
-      billRequested += 1
-    }
-
-    if (
-      table.session &&
-      (table.session.status === 'OPEN' ||
-        table.session.status === 'BILL_REQUESTED')
+    } else if (
+      table.status === 'OCCUPIED' ||
+      table.status === 'BILL_REQUESTED'
     ) {
-      activeConsumptionTotal += table.session.total
+      occupied += 1
     }
   }
 
-  return {
-    available,
-    occupied,
-    billRequested,
-    activeConsumptionTotal: roundCurrency(activeConsumptionTotal),
-  }
+  return { available, occupied }
 }
 
 export function canTableBeInactive(status: string): boolean {
