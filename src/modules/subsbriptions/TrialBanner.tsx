@@ -9,7 +9,7 @@ interface TrialBannerProps {
 
 export function TrialBanner({ storeName, daysRemaining }: TrialBannerProps) {
   const supportPhone =
-    process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '5214450000000'
+    process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '5214451057644'
   const whatsappHref = `https://wa.me/${supportPhone}?text=${encodeURIComponent(
     `Hola, quiero activar el plan completo para mi tienda "${storeName}" en Catálogo Exprés IA.`
   )}`

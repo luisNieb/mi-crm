@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 import { formatAiErrorMessage } from '@/src/lib/ai-errors'
-import { resolveStoreAssistantContext } from '@/src/modules/catalog-ai/catalog-ai.context'
+import {
+  hydrateRecommendedProducts,
+  resolveStoreAssistantContext,
+} from '@/src/modules/catalog-ai/catalog-ai.context'
 import {
   checkPublicChatIpRateLimit,
   consumeStoreAssistantQuota,
@@ -119,7 +122,19 @@ export async function POST(req: NextRequest) {
       history,
     })
 
-    return NextResponse.json(result)
+    const recommendedProducts = await hydrateRecommendedProducts({
+      storeId: context.storeId,
+      storeSlug: context.storeSlug,
+      trackStock: context.trackStock,
+      productIds: result.recommendedProductIds,
+    })
+
+    return NextResponse.json({
+      reply: result.reply,
+      whatsappUrl: result.whatsappUrl,
+      suggestWhatsapp: result.suggestWhatsapp,
+      recommendedProducts,
+    })
   } catch (error) {
     if (consumedStoreId) {
       await refundStoreAssistantQuota(consumedStoreId)

@@ -2,7 +2,7 @@ import type { BusinessType, StorePlan, SubscriptionStatus, WholesaleRuleType } f
 import { getBusinessPreset } from '@/src/config/business-presets'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { getMexicoMonthStart } from '@/src/lib/date-mx'
-import { getEffectiveBasePrice } from '@/src/lib/pricing'
+import { getEffectiveBasePrice, normalizePriceOverride } from '@/src/lib/pricing'
 import { prisma } from '@/src/lib/prisma'
 import { resolvePriceLabels } from '@/src/lib/store-labels'
 import {
@@ -15,9 +15,10 @@ import {
   evaluateTrialState,
   isStorePro,
 } from '@/src/modules/subsbriptions/subscription'
-import type { ColorVariant } from '@/src/types/catalog'
+import type { ColorVariant, SizeVariant } from '@/src/types/catalog'
 import type {
   CatalogChatMessage,
+  RecommendedCatalogProduct,
   StoreAssistantSettings,
 } from './catalog-ai.types'
 
@@ -36,6 +37,7 @@ const SPANISH_STOPWORDS = new Set([
 ])
 
 interface SerializedCatalogProduct {
+  id: string
   name: string
   category: string | null
   description: string | null
@@ -54,6 +56,7 @@ interface CachedStoreCatalogContext {
   createdAt: Date
   whatsappEnabled: boolean
   whatsappNumber: string | null
+  trackStock: boolean
   assistantEnabled: boolean
   customInstructions: string | null
   businessHours: unknown
@@ -77,6 +80,7 @@ export interface ResolvedStoreAssistantContext {
   businessType: BusinessType
   whatsappEnabled: boolean
   whatsappNumber: string | null
+  trackStock: boolean
   isPro: boolean
   isOperational: boolean
   assistantEnabled: boolean
@@ -425,6 +429,7 @@ async function fetchStoreCatalogContext(
         where: { isActive: true, isInternalSupply: false },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         select: {
+          id: true,
           name: true,
           description: true,
           category: true,
@@ -472,7 +477,7 @@ async function fetchStoreCatalogContext(
       const categoryLabel = product.category?.trim() || null
 
       const summaryLine = [
-        `- ${product.name}`,
+        `- [id:${product.id}] ${product.name}`,
         categoryLabel ? `Cat: ${categoryLabel}` : null,
         priceText,
         `Opciones: ${variantText}`,
@@ -493,6 +498,7 @@ async function fetchStoreCatalogContext(
       )
 
       return {
+        id: product.id,
         name: product.name,
         category: categoryLabel,
         description: cleanDesc || null,
@@ -522,6 +528,7 @@ async function fetchStoreCatalogContext(
     createdAt: store.createdAt,
     whatsappEnabled: store.whatsappEnabled,
     whatsappNumber: store.whatsappNumber,
+    trackStock: store.trackStock,
     assistantEnabled: Boolean(store.assistantConfig?.enabled),
     customInstructions: store.assistantConfig?.customInstructions ?? null,
     businessHours: store.businessHours,
@@ -641,6 +648,7 @@ export async function resolveStoreAssistantContext(params: {
     businessType: data.businessType,
     whatsappEnabled: data.whatsappEnabled,
     whatsappNumber: data.whatsappNumber,
+    trackStock: data.trackStock,
     isPro,
     isOperational,
     assistantEnabled: data.assistantEnabled,
@@ -677,4 +685,108 @@ export function serializeStoreAssistantSettings(params: {
     monthlyMessagesUsed: effectiveUsed,
     usageResetAt: (config?.usageResetAt ?? new Date()).toISOString(),
   }
+}
+
+/**
+ * Valida e hidrata únicamente IDs de productos activos pertenecientes a la
+ * tienda actual (excluye insumos internos y campos sensibles).
+ */
+export async function hydrateRecommendedProducts(params: {
+  storeId: string
+  storeSlug: string
+  trackStock: boolean
+  productIds: string[]
+}): Promise<RecommendedCatalogProduct[]> {
+  const candidateIds = Array.from(
+    new Set(params.productIds.map((id) => id.trim()).filter(Boolean))
+  ).slice(0, 3)
+
+  if (candidateIds.length === 0) return []
+
+  const products = await prisma.product.findMany({
+    where: {
+      id: { in: candidateIds },
+      storeId: params.storeId,
+      isActive: true,
+      isInternalSupply: false,
+    },
+    select: {
+      id: true,
+      name: true,
+      retailPrice: true,
+      wholesalePrice: true,
+      processedImage: true,
+      originalImage: true,
+      trackStock: true,
+      variants: true,
+      addons: {
+        where: { isAvailable: true },
+        select: { id: true },
+        take: 1,
+      },
+    },
+  })
+
+  const byId = new Map(products.map((product) => [product.id, product]))
+  const hydrated: RecommendedCatalogProduct[] = []
+
+  for (const id of candidateIds) {
+    const product = byId.get(id)
+    if (!product) continue
+
+    const retailPrice = Number(product.retailPrice)
+    const wholesalePrice = Number(product.wholesalePrice)
+    const variants = normalizeStoredVariants(product.variants)
+    const productTracksStock = params.trackStock && product.trackStock
+
+    const isSizePurchasable = (size: SizeVariant) => {
+      if (!product.trackStock) return true
+      if (!size.available) return false
+      if (!params.trackStock) return true
+      if (typeof size.stock !== 'number') return true
+      return size.stock > 0
+    }
+
+    const firstAvailableVariant = variants.find((variant) =>
+      variant.sizes.some(isSizePurchasable)
+    )
+    const firstAvailableSize =
+      firstAvailableVariant?.sizes.find(isSizePurchasable) ?? null
+
+    const defaultColor =
+      firstAvailableVariant?.color || variants[0]?.color || 'Único'
+    const defaultSize = firstAvailableSize?.size || 'Única'
+    const hasAvailableVariants =
+      variants.length === 0 ||
+      Boolean(firstAvailableVariant && firstAvailableSize)
+
+    const variantPriceOverride = normalizePriceOverride(
+      firstAvailableSize?.priceOverride
+    )
+    const price = getEffectiveBasePrice(retailPrice, variantPriceOverride)
+    const maxStock =
+      productTracksStock &&
+      firstAvailableSize &&
+      typeof firstAvailableSize.stock === 'number'
+        ? firstAvailableSize.stock
+        : undefined
+
+    hydrated.push({
+      id: product.id,
+      name: product.name,
+      price,
+      imageUrl: product.processedImage || product.originalImage || null,
+      slug: params.storeSlug,
+      retailPrice,
+      wholesalePrice,
+      defaultColor,
+      defaultSize,
+      variantPriceOverride,
+      maxStock,
+      hasAvailableVariants,
+      hasAddons: product.addons.length > 0,
+    })
+  }
+
+  return hydrated
 }

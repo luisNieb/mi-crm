@@ -1,4 +1,10 @@
 import { ChevronDown } from 'lucide-react'
+import {
+  MONTHLY_PLAN_PRICE_MXN,
+  TRIAL_DAYS,
+} from '@/src/modules/subsbriptions/plans'
+
+const formattedMonthlyPrice = MONTHLY_PLAN_PRICE_MXN.toLocaleString('es-MX')
 
 const FAQS = [
   {
@@ -17,9 +23,8 @@ const FAQS = [
       'No cobramos comisiones por venta ni por pedido. Solo pagas tu plan mensual si decides continuar después de la prueba gratuita. Lo que vendas por WhatsApp, mostrador o mesas es tuyo.',
   },
   {
-    question: '¿Por qué tiene un costo mensual después de los 5 días gratis?',
-    answer:
-      'Tu catálogo en línea, inventario, punto de venta, mesas y tarjetas de lealtad operan en la nube las 24 horas para que tus clientes puedan pedir en cualquier momento. En lugar de cobrarte hasta un 30% de comisión por cada venta como otras plataformas, manejamos una cuota fija de $199 MXN al mes (menos de $10 pesos al día) para que toda tu ganancia se quede en tu negocio.',
+    question: `¿Por qué tiene un costo mensual después de los ${TRIAL_DAYS} días gratis?`,
+    answer: `Tu catálogo en línea, inventario, punto de venta, mesas y tarjetas de lealtad operan en la nube las 24 horas para que tus clientes puedan pedir en cualquier momento. En lugar de cobrarte hasta un 30% de comisión por cada venta como otras plataformas, manejamos una cuota fija de $${formattedMonthlyPrice} MXN al mes (menos de $10 pesos al día) para que toda tu ganancia se quede en tu negocio.`,
   },
   {
     question: '¿La plataforma incluye repartidores para los envíos a domicilio?',
@@ -32,9 +37,8 @@ const FAQS = [
       'Sí. El sistema adapta etiquetas, inventario y operación según tu giro: productos preparados sin stock y mesas para comida; tallas, colores y mayoreo para ropa o calzado; horarios, recepción de pedidos a domicilio y sellos para abarrotes, repostería y comercio local.',
   },
   {
-    question: '¿Cómo funciona la prueba gratuita de 5 días?',
-    answer:
-      'Al crear tu cuenta tienes acceso completo durante 5 días: catálogo listo para publicar, POS, mesas, inventario, lealtad y caja. No necesitas tarjeta de crédito y puedes dejar todo configurado desde el primer día.',
+    question: `¿Cómo funciona la prueba gratuita de ${TRIAL_DAYS} días?`,
+    answer: `Al crear tu cuenta tienes acceso completo durante ${TRIAL_DAYS} días: catálogo listo para publicar, POS, mesas, inventario, lealtad y caja. No necesitas tarjeta de crédito y puedes dejar todo configurado desde el primer día.`,
   },
   {
     question: '¿Qué pasa cuando termina la prueba?',

@@ -96,13 +96,18 @@ export function BusinessVerticalsSection() {
           </p>
         </div>
 
-        <div className="mt-10 grid gap-2 rounded-2xl border border-[#E5DDD0] bg-white p-2 shadow-sm sm:grid-cols-3">
+        <div
+          role="tablist"
+          aria-label="Giros de negocio"
+          className="mt-10 grid gap-2 rounded-2xl border border-[#E5DDD0] bg-white p-2 shadow-sm sm:grid-cols-3"
+        >
           {VERTICALS.map((vertical) => {
             const Icon = vertical.icon
             const isActive = vertical.id === active.id
             return (
               <button
                 key={vertical.id}
+                id={`vertical-tab-${vertical.id}`}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
@@ -124,6 +129,7 @@ export function BusinessVerticalsSection() {
         <div
           id={`vertical-panel-${active.id}`}
           role="tabpanel"
+          aria-labelledby={`vertical-tab-${active.id}`}
           className="mt-5 grid gap-6 rounded-3xl border border-[#E5DDD0] bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center"
         >
           <div>

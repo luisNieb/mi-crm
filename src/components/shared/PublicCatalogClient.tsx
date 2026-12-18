@@ -423,6 +423,16 @@ export function PublicCatalogClient({
           whatsappFallbackUrl={whatsappFallbackUrl}
           hasCartItems={cart.summary.totalPieces > 0}
           hidden={isCartDrawerOpen || Boolean(detail)}
+          onAddToCart={cart.addItem}
+          onOpenProductDetail={(recommended) => {
+            const fullProduct = products.find((p) => p.id === recommended.id)
+            if (!fullProduct) return
+            setDetail({
+              product: fullProduct,
+              color: recommended.defaultColor,
+              size: recommended.defaultSize,
+            })
+          }}
         />
       )}
     </div>

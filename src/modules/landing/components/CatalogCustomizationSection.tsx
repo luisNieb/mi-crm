@@ -11,7 +11,10 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { ProductCard } from '@/src/modules/catalog/ProductCard'
-import type { PublicProduct } from '@/src/modules/catalog/product.types'
+import type {
+  PublicAddToCart,
+  PublicProduct,
+} from '@/src/modules/catalog/product.types'
 import type { CardVariant } from '@/src/modules/catalog/card-variants'
 import {
   CATALOG_PATTERNS,
@@ -147,12 +150,15 @@ const DEMO_PRODUCT: PublicProduct = {
   ],
 }
 
-const noopAddToCart = () => {}
-
 export function CatalogCustomizationSection() {
   const [cardStyle, setCardStyle] = useState<CardVariant>('classic')
   const [pattern, setPattern] = useState<CatalogPatternId>('dots')
   const [patternColor, setPatternColor] = useState(PATTERN_COLORS[0].hex)
+  const [previewCartCount, setPreviewCartCount] = useState(2)
+
+  const handlePreviewAddToCart: PublicAddToCart = (_item, quantity = 1) => {
+    setPreviewCartCount((count) => count + Math.max(1, quantity))
+  }
 
   const previewBackground = getCatalogBackgroundStyle(
     pattern,
@@ -171,7 +177,7 @@ export function CatalogCustomizationSection() {
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#E7F0EC] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-[#4E7A69]">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#E7F0EC] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-[#36594C]">
             <Palette className="h-3.5 w-3.5" aria-hidden />
             Diseño a tu medida
           </span>
@@ -376,8 +382,12 @@ export function CatalogCustomizationSection() {
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full bg-[#1B2A28] px-2 py-1 text-[9px] font-bold text-white">
-                      2
+                    <span
+                      aria-live="polite"
+                      aria-label={`Carrito de prueba con ${previewCartCount} artículos`}
+                      className="rounded-full bg-[#1B2A28] px-2 py-1 text-[9px] font-bold text-white"
+                    >
+                      {previewCartCount}
                     </span>
                   </div>
 
@@ -392,7 +402,7 @@ export function CatalogCustomizationSection() {
                       retailPriceLabel="Precio"
                       wholesalePriceLabel="Mayoreo"
                       trackStock={false}
-                      onAddToCart={noopAddToCart}
+                      onAddToCart={handlePreviewAddToCart}
                     />
                   </div>
                 </div>

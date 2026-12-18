@@ -12,6 +12,11 @@ const GEMINI_CATALOG_MODEL = 'gemini-2.5-flash'
 const GeminiCatalogReplySchema = z.object({
   reply: z.string().trim().min(1),
   needsWhatsapp: z.boolean().default(false),
+  recommendedProductIds: z
+    .array(z.string().trim().min(1))
+    .max(10)
+    .optional()
+    .default([]),
 })
 
 interface GeminiTurn {
@@ -91,6 +96,9 @@ function buildSystemInstruction(
     'FORMATO DE RESPUESTA JSON:',
     '- "reply": texto final para el cliente.',
     '- "needsWhatsapp": booleano (false por defecto; true únicamente en los casos indicados en la regla 5).',
+    channel === 'whatsapp'
+      ? '- "recommendedProductIds": devuelve siempre [].'
+      : '- "recommendedProductIds": arreglo opcional con hasta 3 IDs exactos (el código dentro de [id:...] en <CATALOGO_Y_TIENDA>) ÚNICAMENTE cuando estés recomendando, comparando o ofreciendo alternativas de productos concretos. Omítelo o devuelve [] para preguntas generales (horarios, envíos, ubicación, políticas, promociones generales o saludos). Nunca inventes IDs.',
     '',
     '<CATALOGO_Y_TIENDA>',
     context.catalogText,
@@ -105,6 +113,7 @@ function buildSystemInstruction(
 function parseStructuredReply(rawText: string | undefined): {
   reply: string
   needsWhatsapp: boolean
+  recommendedProductIds: string[]
 } {
   const cleaned = (rawText ?? '')
     .trim()
@@ -118,6 +127,7 @@ function parseStructuredReply(rawText: string | undefined): {
       reply:
         'Por el momento no pude generar una respuesta clara. Puedes consultar directamente con la tienda.',
       needsWhatsapp: true,
+      recommendedProductIds: [],
     }
   }
 
@@ -125,7 +135,13 @@ function parseStructuredReply(rawText: string | undefined): {
     const parsedJson = JSON.parse(cleaned) as unknown
     const validated = GeminiCatalogReplySchema.safeParse(parsedJson)
     if (validated.success) {
-      return validated.data
+      return {
+        reply: validated.data.reply,
+        needsWhatsapp: validated.data.needsWhatsapp,
+        recommendedProductIds: Array.from(
+          new Set(validated.data.recommendedProductIds)
+        ).slice(0, 3),
+      }
     }
   } catch {
     // Respaldo defensivo si la respuesta no llegó como JSON válido.
@@ -134,6 +150,7 @@ function parseStructuredReply(rawText: string | undefined): {
   return {
     reply: cleaned,
     needsWhatsapp: false,
+    recommendedProductIds: [],
   }
 }
 
@@ -153,13 +170,17 @@ export function buildStoreWhatsAppFallbackUrl(params: {
   return buildWhatsAppChatUrl(params.whatsappNumber, text)
 }
 
+export interface GeneratedCatalogChatResult extends CatalogChatApiResponse {
+  recommendedProductIds: string[]
+}
+
 export async function generateCatalogChatReply(params: {
   context: ResolvedStoreAssistantContext
   userMessage: string
   history: CatalogChatMessage[]
   channel?: CatalogAssistantChannel
   customerName?: string
-}): Promise<CatalogChatApiResponse> {
+}): Promise<GeneratedCatalogChatResult> {
   const channel = params.channel ?? 'web'
   const whatsappUrl =
     channel === 'web'
@@ -186,13 +207,17 @@ export async function generateCatalogChatReply(params: {
       config: {
         systemInstruction,
         temperature: 0.25,
-        maxOutputTokens: 380,
+        maxOutputTokens: 450,
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
           properties: {
             reply: { type: Type.STRING },
             needsWhatsapp: { type: Type.BOOLEAN },
+            recommendedProductIds: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
           },
           required: ['reply', 'needsWhatsapp'],
         },
@@ -210,5 +235,7 @@ export async function generateCatalogChatReply(params: {
     reply: parsed.reply,
     whatsappUrl: channel === 'web' && suggestWhatsapp ? whatsappUrl : null,
     suggestWhatsapp,
+    recommendedProductIds:
+      channel === 'whatsapp' ? [] : parsed.recommendedProductIds,
   }
 }

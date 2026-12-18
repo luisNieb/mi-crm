@@ -11,7 +11,7 @@ const FOOTER_LINKS = [
 
 export function LandingFooter() {
   const supportPhone =
-    process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '5214450000000'
+    process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '5214451057644'
   const whatsappHref = `https://wa.me/${supportPhone}?text=${encodeURIComponent(
     'Hola, quiero información sobre Catálogo Exprés IA.'
   )}`
@@ -32,14 +32,14 @@ export function LandingFooter() {
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#526360]">
               Catálogo profesional, pedidos por WhatsApp, POS, mesas,
               inventario, lealtad y caja para comercios que quieren vender más
-              simples.
+              simple.
             </p>
           </div>
 
           <div>
-            <h3 className="text-xs font-black uppercase tracking-[0.18em] text-[#526360]">
+            <h2 className="text-xs font-black uppercase tracking-[0.18em] text-[#526360]">
               Producto
-            </h3>
+            </h2>
             <ul className="mt-4 space-y-2.5">
               {FOOTER_LINKS.map((link) => (
                 <li key={link.href}>
@@ -55,9 +55,9 @@ export function LandingFooter() {
           </div>
 
           <div>
-            <h3 className="text-xs font-black uppercase tracking-[0.18em] text-[#526360]">
+            <h2 className="text-xs font-black uppercase tracking-[0.18em] text-[#526360]">
               Acceso
-            </h3>
+            </h2>
             <ul className="mt-4 space-y-2.5">
               <li>
                 <Link

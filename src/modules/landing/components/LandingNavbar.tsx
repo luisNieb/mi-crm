@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Menu, Sparkles, X } from 'lucide-react'
+import { TRIAL_DAYS } from '@/src/modules/subsbriptions/plans'
 
 interface LandingNavbarProps {
   isAuthenticated: boolean
@@ -23,6 +24,17 @@ export function LandingNavbar({
 }: LandingNavbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const closeMenu = () => setIsMenuOpen(false)
+
+  useEffect(() => {
+    if (!isMenuOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isMenuOpen])
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#E5DDD0]/80 bg-[#FAF7F2]/90 backdrop-blur-xl">
@@ -55,11 +67,11 @@ export function LandingNavbar({
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           {isAuthenticated ? (
             <Link
               href={panelHref}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#D95D39] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#C24D2B]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C24D2B] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#A93E20]"
             >
               Ir a mi panel
               <ArrowRight className="h-4 w-4" aria-hidden />
@@ -74,9 +86,9 @@ export function LandingNavbar({
               </Link>
               <Link
                 href="/register"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#D95D39] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#C24D2B]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C24D2B] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#A93E20]"
               >
-                Probar 5 días gratis
+                Probar {TRIAL_DAYS} días gratis
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </>
@@ -89,7 +101,7 @@ export function LandingNavbar({
           aria-expanded={isMenuOpen}
           aria-controls="landing-mobile-menu"
           aria-label={isMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5DDD0] bg-white text-[#1B2A28] md:hidden"
+          className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#E5DDD0] bg-white text-[#1B2A28] lg:hidden"
         >
           {isMenuOpen ? (
             <X className="h-5 w-5" aria-hidden />
@@ -102,7 +114,7 @@ export function LandingNavbar({
       {isMenuOpen && (
         <div
           id="landing-mobile-menu"
-          className="border-t border-[#E5DDD0] bg-[#FAF7F2] px-4 pb-5 pt-3 shadow-lg shadow-[#1B2A28]/5 md:hidden"
+          className="border-t border-[#E5DDD0] bg-[#FAF7F2] px-4 pb-5 pt-3 shadow-lg shadow-[#1B2A28]/5 lg:hidden"
         >
           <nav aria-label="Navegación móvil" className="flex flex-col gap-1">
             {NAV_LINKS.map((link) => (
@@ -122,7 +134,7 @@ export function LandingNavbar({
               <Link
                 href={panelHref}
                 onClick={closeMenu}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#D95D39] px-4 py-3 text-sm font-bold text-white"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C24D2B] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-[#A93E20]"
               >
                 Ir a mi panel
                 <ArrowRight className="h-4 w-4" aria-hidden />
@@ -139,9 +151,9 @@ export function LandingNavbar({
                 <Link
                   href="/register"
                   onClick={closeMenu}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#D95D39] px-4 py-3 text-sm font-bold text-white"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C24D2B] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-[#A93E20]"
                 >
-                  Probar 5 días gratis
+                  Probar {TRIAL_DAYS} días gratis
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </Link>
               </>

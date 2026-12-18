@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { getCurrentUser } from '@/src/lib/auth'
+import { getDefaultRouteForSession } from '@/src/lib/permissions'
 import { prisma } from '@/src/lib/prisma'
+import { TRIAL_DAYS } from '@/src/modules/subsbriptions/plans'
 import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
 import { LandingNavbar } from '@/src/modules/landing/components/LandingNavbar'
 import { HeroSection } from '@/src/modules/landing/components/HeroSection'
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
     template: '%s | Catálogo Exprés IA',
   },
   description:
-    'Crea tu catálogo profesional desde una foto o un audio, recibe pedidos por WhatsApp y opera mostrador, mesas, inventario, caja y lealtad. Prueba gratis 5 días, sin tarjeta y con 0% comisiones por venta.',
+    `Crea tu catálogo profesional desde una foto o un audio, recibe pedidos por WhatsApp y opera mostrador, mesas, inventario, caja y lealtad. Prueba gratis ${TRIAL_DAYS} días, sin tarjeta y con 0% comisiones por venta.`,
   keywords: [
     'catálogo digital para negocios',
     'pedidos por WhatsApp',
@@ -59,7 +61,7 @@ export const metadata: Metadata = {
     siteName: 'Catálogo Exprés IA',
     title: 'Catálogo Exprés IA | Vende por WhatsApp, mostrador y mesas',
     description:
-      'Catálogo profesional, pedidos por WhatsApp, POS, mesas, inventario, lealtad y caja en un solo sistema. Prueba gratuita de 5 días y 0% comisiones por venta.',
+      `Catálogo profesional, pedidos por WhatsApp, POS, mesas, inventario, lealtad y caja en un solo sistema. Prueba gratuita de ${TRIAL_DAYS} días y 0% comisiones por venta.`,
     images: [
       {
         url: '/icon-512.png',
@@ -73,7 +75,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Catálogo Exprés IA | Vende por WhatsApp, mostrador y mesas',
     description:
-      'Catálogo profesional, pedidos por WhatsApp, POS, mesas y lealtad. Prueba 5 días gratis, sin tarjeta de crédito.',
+      `Catálogo profesional, pedidos por WhatsApp, POS, mesas y lealtad. Prueba ${TRIAL_DAYS} días gratis, sin tarjeta de crédito.`,
     images: ['/icon-512.png'],
   },
 }
@@ -214,7 +216,7 @@ export default async function Home() {
   ])
 
   const isAuthenticated = Boolean(user)
-  const panelHref = '/vender'
+  const panelHref = getDefaultRouteForSession(user)
 
   return (
     <div className="min-h-dvh scroll-smooth bg-[#FAF7F2] text-[#1B2A28]">

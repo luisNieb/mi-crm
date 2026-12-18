@@ -33,7 +33,7 @@ export function PricingSection() {
         <article className="mx-auto mt-12 max-w-2xl rounded-[2rem] border border-[#E5DDD0] bg-white p-7 shadow-xl shadow-[#1B2A28]/5 sm:p-10">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <span className="inline-flex items-center rounded-full bg-[#E7F0EC] px-3 py-1 text-[11px] font-black uppercase tracking-wide text-[#4E7A69]">
+              <span className="inline-flex items-center rounded-full bg-[#E7F0EC] px-3 py-1 text-[11px] font-black uppercase tracking-wide text-[#36594C]">
                 Plan mensual
               </span>
               <h3 className="mt-4 text-xl font-extrabold tracking-tight text-[#1B2A28] sm:text-2xl">
@@ -74,7 +74,7 @@ export function PricingSection() {
 
           <Link
             href="/register"
-            className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#D95D39] px-5 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-[#D95D39]/20 transition-transform hover:-translate-y-0.5 hover:bg-[#C24D2B] sm:text-base"
+            className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#C24D2B] px-5 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-[#C24D2B]/20 transition-transform hover:-translate-y-0.5 hover:bg-[#A93E20] sm:text-base"
           >
             Comenzar prueba de {TRIAL_DAYS} días
             <ArrowRight className="h-4.5 w-4.5" aria-hidden />

@@ -47,38 +47,40 @@ export function HowItWorksSection() {
           </p>
         </div>
 
-        <ol className="relative mt-14 grid gap-6 md:grid-cols-3 md:gap-5">
+        <div className="relative mt-14">
           <div
             aria-hidden
             className="absolute left-[16%] right-[16%] top-10 hidden border-t-2 border-dashed border-[#E5DDD0] md:block"
           />
-          {STEPS.map((step) => {
-            const Icon = step.icon
-            return (
-              <li
-                key={step.number}
-                className="relative flex flex-col rounded-3xl border border-[#E5DDD0] bg-white p-6 shadow-sm shadow-[#1B2A28]/5 transition-shadow hover:shadow-md"
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`flex h-14 w-14 items-center justify-center rounded-2xl ring-1 ${step.accent}`}
-                  >
-                    <Icon className="h-6 w-6" aria-hidden />
-                  </span>
-                  <span className="text-4xl font-black text-[#E5DDD0]">
-                    {step.number}
-                  </span>
-                </div>
-                <h3 className="mt-5 text-lg font-extrabold tracking-tight text-[#1B2A28]">
-                  {step.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#526360]">
-                  {step.description}
-                </p>
-              </li>
-            )
-          })}
-        </ol>
+          <ol className="relative grid gap-6 md:grid-cols-3 md:gap-5">
+            {STEPS.map((step) => {
+              const Icon = step.icon
+              return (
+                <li
+                  key={step.number}
+                  className="relative flex flex-col rounded-3xl border border-[#E5DDD0] bg-white p-6 shadow-sm shadow-[#1B2A28]/5 transition-shadow hover:shadow-md"
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`flex h-14 w-14 items-center justify-center rounded-2xl ring-1 ${step.accent}`}
+                    >
+                      <Icon className="h-6 w-6" aria-hidden />
+                    </span>
+                    <span className="text-4xl font-black text-[#E5DDD0]">
+                      {step.number}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-lg font-extrabold tracking-tight text-[#1B2A28]">
+                    {step.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#526360]">
+                    {step.description}
+                  </p>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
       </div>
     </section>
   )

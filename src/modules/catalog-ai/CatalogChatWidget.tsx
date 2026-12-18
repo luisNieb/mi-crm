@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { MessageCircle, Send, Sparkles, X } from 'lucide-react'
+import { Check, Eye, MessageCircle, Plus, Send, Sparkles, X } from 'lucide-react'
 import type { BusinessType } from '@/src/generated/prisma'
 import { trackStoreEventAction } from '@/src/app/actions/store.actions'
 import { formatAiErrorMessage } from '@/src/lib/ai-errors'
@@ -9,16 +9,22 @@ import {
   getSurfaceThemeClasses,
   type SurfaceTheme,
 } from '@/src/modules/catalog/brand-theme'
+import type { PublicAddToCart } from '@/src/modules/catalog/product.types'
 import {
   CATALOG_CHAT_MAX_HISTORY,
   CATALOG_CHAT_MAX_MESSAGE_LENGTH,
 } from './catalog-ai.schema'
-import type { CatalogChatApiResponse, CatalogChatMessage } from './catalog-ai.types'
+import type {
+  CatalogChatApiResponse,
+  CatalogChatMessage,
+  RecommendedCatalogProduct,
+} from './catalog-ai.types'
 
 interface WidgetChatEntry extends CatalogChatMessage {
   id: string
   whatsappUrl?: string | null
   suggestWhatsapp?: boolean
+  recommendedProducts?: RecommendedCatalogProduct[]
   isError?: boolean
 }
 
@@ -33,42 +39,41 @@ interface CatalogChatWidgetProps {
   whatsappFallbackUrl: string | null
   hasCartItems: boolean
   hidden?: boolean
+  onAddToCart?: PublicAddToCart
+  onOpenProductDetail?: (product: RecommendedCatalogProduct) => void
 }
 
-function getQuickPrompts(businessType: BusinessType): string[] {
-  if (businessType === 'FOOD') {
-    return [
-      '¿Qué horarios manejan hoy?',
-      '¿Tienen envío a domicilio?',
-      '¿Qué opciones recomiendan?',
-    ]
-  }
-  return [
-    '¿Tienen precios de mayoreo?',
-    '¿Hacen envíos y cuánto cuesta?',
-    '¿Cuál es su horario de atención?',
-  ]
-}
+const QUICK_REPLY_CHIPS = [
+  '¿Qué horarios tienen?',
+  '¿Hacen envíos?',
+  '¿Qué está en promo?',
+  'Recomiéndame algo popular',
+] as const
 
 export function CatalogChatWidget({
   storeId,
   storeSlug,
   storeName,
-  businessType,
+  businessType: _businessType,
   welcomeMessage,
   primaryColor,
   surfaceTheme,
   whatsappFallbackUrl,
   hasCartItems,
   hidden = false,
+  onAddToCart,
+  onOpenProductDetail,
 }: CatalogChatWidgetProps) {
+  void _businessType
   const theme = getSurfaceThemeClasses(surfaceTheme)
   const [isOpen, setIsOpen] = useState(false)
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<WidgetChatEntry[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  const [addedProductId, setAddedProductId] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const greetingText = useMemo(
     () =>
@@ -77,10 +82,11 @@ export function CatalogChatWidget({
     [welcomeMessage, storeName]
   )
 
-  const quickPrompts = useMemo(
-    () => getQuickPrompts(businessType),
-    [businessType]
-  )
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current) clearTimeout(addedTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     if (!isOpen) return
@@ -163,6 +169,9 @@ export function CatalogChatWidget({
           : 'No pude generar una respuesta en este momento.'
 
       const suggestWhatsapp = Boolean(data?.suggestWhatsapp && data?.whatsappUrl)
+      const recommendedProducts = Array.isArray(data?.recommendedProducts)
+        ? data.recommendedProducts.slice(0, 3)
+        : []
 
       setMessages((prev) => [
         ...prev,
@@ -172,6 +181,7 @@ export function CatalogChatWidget({
           content: replyText,
           whatsappUrl: suggestWhatsapp ? data.whatsappUrl : null,
           suggestWhatsapp,
+          recommendedProducts,
         },
       ])
     } catch (err) {
@@ -191,11 +201,48 @@ export function CatalogChatWidget({
     }
   }
 
+  const handleAddRecommended = (product: RecommendedCatalogProduct) => {
+    if (!product.hasAvailableVariants) return
+
+    if (product.hasAddons && onOpenProductDetail) {
+      setIsOpen(false)
+      onOpenProductDetail(product)
+      return
+    }
+
+    if (!onAddToCart) return
+
+    onAddToCart(
+      {
+        productId: product.id,
+        productName: product.name,
+        color: product.defaultColor,
+        size: product.defaultSize,
+        retailPrice: product.retailPrice,
+        wholesalePrice: product.wholesalePrice,
+        variantPriceOverride: product.variantPriceOverride,
+        maxStock: product.maxStock,
+      },
+      1
+    )
+
+    setAddedProductId(product.id)
+    if (addedTimerRef.current) clearTimeout(addedTimerRef.current)
+    addedTimerRef.current = setTimeout(() => setAddedProductId(null), 1200)
+  }
+
+  const handleOpenDetail = (product: RecommendedCatalogProduct) => {
+    if (!onOpenProductDetail) return
+    setIsOpen(false)
+    onOpenProductDetail(product)
+  }
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     void sendMessage(input)
   }
 
+  const hasUserMessages = messages.some((entry) => entry.role === 'user')
   const launcherPositionClass = hasCartItems ? 'bottom-28' : 'bottom-5'
 
   return (
@@ -278,9 +325,9 @@ export function CatalogChatWidget({
               </div>
 
               {/* Sugerencias rápidas iniciales */}
-              {messages.length === 0 && (
+              {!hasUserMessages && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {quickPrompts.map((prompt) => (
+                  {QUICK_REPLY_CHIPS.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
@@ -296,11 +343,18 @@ export function CatalogChatWidget({
 
               {messages.map((entry) => {
                 const isUser = entry.role === 'user'
+                const hasRecommendations =
+                  !isUser &&
+                  Array.isArray(entry.recommendedProducts) &&
+                  entry.recommendedProducts.length > 0
+
                 return (
                   <div
                     key={entry.id}
-                    className={`flex max-w-[88%] flex-col gap-1.5 ${
-                      isUser ? 'self-end items-end' : 'self-start items-start'
+                    className={`flex flex-col gap-2 ${
+                      isUser
+                        ? 'max-w-[88%] self-end items-end'
+                        : 'w-full self-start items-start'
                     }`}
                   >
                     <div
@@ -316,12 +370,118 @@ export function CatalogChatWidget({
                         isUser
                           ? 'whitespace-pre-line rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs leading-relaxed shadow-xs'
                           : entry.isError
-                            ? 'whitespace-pre-line rounded-2xl rounded-tl-sm border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-950'
-                            : `whitespace-pre-line rounded-2xl rounded-tl-sm border px-3.5 py-2.5 text-xs leading-relaxed ${theme.cardSoft} ${theme.text}`
+                            ? 'max-w-[88%] whitespace-pre-line rounded-2xl rounded-tl-sm border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-950'
+                            : `max-w-[88%] whitespace-pre-line rounded-2xl rounded-tl-sm border px-3.5 py-2.5 text-xs leading-relaxed ${theme.cardSoft} ${theme.text}`
                       }
                     >
                       {entry.content}
                     </div>
+
+                    {hasRecommendations && (
+                      <div className="flex w-full gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+                        {entry.recommendedProducts!.map((product) => {
+                          const isAdded = addedProductId === product.id
+                          const monogram =
+                            product.name.trim().charAt(0).toUpperCase() || '?'
+
+                          return (
+                            <article
+                              key={product.id}
+                              className={`flex w-40 shrink-0 flex-col overflow-hidden rounded-2xl border p-2 shadow-2xs ${theme.card}`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => handleOpenDetail(product)}
+                                disabled={!onOpenProductDetail}
+                                className={`relative aspect-square w-full overflow-hidden rounded-xl text-left ${theme.imageBg} ${
+                                  onOpenProductDetail ? 'cursor-pointer' : 'cursor-default'
+                                }`}
+                              >
+                                {product.imageUrl ? (
+                                  <img
+                                    src={product.imageUrl}
+                                    alt={product.name}
+                                    loading="lazy"
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div
+                                    aria-hidden="true"
+                                    className="flex h-full w-full items-center justify-center bg-gradient-to-br from-stone-100 via-stone-50 to-stone-200 text-xl font-black text-stone-400"
+                                  >
+                                    {monogram}
+                                  </div>
+                                )}
+                              </button>
+
+                              <div className="mt-2 flex flex-1 flex-col justify-between gap-2">
+                                <div className="min-w-0">
+                                  <h3
+                                    className={`truncate text-xs font-bold ${theme.heading}`}
+                                    title={product.name}
+                                  >
+                                    {product.name}
+                                  </h3>
+                                  <p className={`mt-0.5 text-xs font-extrabold ${theme.heading}`}>
+                                    ${product.price.toLocaleString('es-MX')} MXN
+                                  </p>
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      !product.hasAvailableVariants ||
+                                      (!onAddToCart &&
+                                        !(product.hasAddons && onOpenProductDetail))
+                                    }
+                                    onClick={() => handleAddRecommended(product)}
+                                    style={
+                                      product.hasAvailableVariants
+                                        ? {
+                                            backgroundColor: `var(--brand-primary, ${primaryColor})`,
+                                            color: 'var(--brand-primary-fg, #ffffff)',
+                                          }
+                                        : undefined
+                                    }
+                                    className={`inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold transition-opacity disabled:cursor-not-allowed disabled:opacity-50 ${
+                                      !product.hasAvailableVariants
+                                        ? 'bg-gray-200 text-gray-500'
+                                        : ''
+                                    }`}
+                                  >
+                                    {!product.hasAvailableVariants ? (
+                                      <span>Agotado</span>
+                                    ) : isAdded ? (
+                                      <>
+                                        <Check className="h-3.5 w-3.5" aria-hidden />
+                                        <span>Agregado</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Plus className="h-3.5 w-3.5" aria-hidden />
+                                        <span>Agregar</span>
+                                      </>
+                                    )}
+                                  </button>
+
+                                  {onOpenProductDetail && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenDetail(product)}
+                                      aria-label={`Ver detalle de ${product.name}`}
+                                      className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border ${theme.chip}`}
+                                    >
+                                      <Eye className="h-3.5 w-3.5" aria-hidden />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </article>
+                          )
+                        })}
+                      </div>
+                    )}
 
                     {!isUser && entry.suggestWhatsapp && entry.whatsappUrl && (
                       <button
