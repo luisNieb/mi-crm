@@ -87,7 +87,7 @@ export function WhatsappHandoffPanel({
         </div>
       </div>
 
-      <p className="mt-0.5 text-[10px] text-gray-500">
+      <p className="mt-0.5 text-xs text-gray-500">
         Cuando el asistente deriva un chat a un asesor humano, el bot se pausa
         hasta que lo reactives aquí.
       </p>
@@ -104,6 +104,7 @@ export function WhatsappHandoffPanel({
       {feedback && (
         <p
           role="status"
+          aria-live="polite"
           className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800"
         >
           ✓ {feedback}
@@ -138,7 +139,7 @@ export function WhatsappHandoffPanel({
                         {phoneLabel}
                       </span>
                       {timestampLabel && (
-                        <span className="text-[10px] text-gray-400">
+                        <span className="text-xs text-gray-500">
                           {timestampLabel}
                         </span>
                       )}
@@ -163,7 +164,8 @@ export function WhatsappHandoffPanel({
                           setExpandedId(isExpanded ? null : conversation.id)
                         }
                         aria-expanded={isExpanded}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 text-[11px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        aria-controls={`handoff-history-${conversation.id}`}
+                        className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 text-[11px] font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:opacity-50"
                       >
                         <span>
                           {isExpanded
@@ -185,7 +187,7 @@ export function WhatsappHandoffPanel({
                       isLoading={isReactivating}
                       disabled={Boolean(reactivatingId)}
                       onClick={() => void handleReactivate(conversation)}
-                      className="h-8 px-2.5 text-[11px]"
+                      className="h-10 px-3 text-[11px]"
                     >
                       {!isReactivating && (
                         <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -196,7 +198,10 @@ export function WhatsappHandoffPanel({
                 </div>
 
                 {isExpanded && conversation.messages.length > 0 && (
-                  <div className="mt-2.5 flex flex-col gap-1.5 border-t border-gray-100 pt-2">
+                  <div
+                    id={`handoff-history-${conversation.id}`}
+                    className="mt-2.5 flex flex-col gap-1.5 border-t border-gray-100 pt-2"
+                  >
                     {conversation.messages.map((msg, index) => (
                       <div
                         key={`${conversation.id}-${index}`}

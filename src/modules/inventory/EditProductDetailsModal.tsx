@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 
 import { updateProductDetailsAction } from '@/src/app/actions/product.actions'
 import { Button } from '@/src/components/ui/Button'
@@ -60,6 +60,35 @@ export function EditProductDetailsModal({
   const [trackStock, setTrackStock] = useState(initialTrackStock)
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+    nameInputRef.current?.focus()
+    return () => {
+      if (opener && opener.isConnected) {
+        opener.focus()
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSaving) {
+        onCloseRef.current()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isSaving])
 
   const handleSave = async (event?: FormEvent) => {
     event?.preventDefault()
@@ -139,9 +168,9 @@ export function EditProductDetailsModal({
             onClick={onClose}
             disabled={isSaving}
             aria-label="Cerrar"
-            className="cursor-pointer rounded-lg px-2 py-1 text-xs font-bold text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-sm font-bold text-gray-500 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:opacity-50"
           >
-            ✕
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
 
@@ -159,6 +188,7 @@ export function EditProductDetailsModal({
                 Nombre del producto
               </label>
               <input
+                ref={nameInputRef}
                 id="product-details-name"
                 type="text"
                 required
@@ -196,7 +226,7 @@ export function EditProductDetailsModal({
                 ) : (
                   <span />
                 )}
-                <p className="text-[10px] text-gray-400">
+                <p className="text-xs text-gray-500">
                   {name.length}/{MAX_PRODUCT_NAME_LENGTH}
                 </p>
               </div>
@@ -270,7 +300,7 @@ export function EditProductDetailsModal({
                 placeholder="Ej. Ingredientes, materiales o características del producto."
                 className="w-full resize-y rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none disabled:bg-gray-50"
               />
-              <p className="mt-1 text-right text-[10px] text-gray-400">
+              <p className="mt-1 text-right text-xs text-gray-500">
                 {description.length}/{MAX_PRODUCT_DESCRIPTION_LENGTH}
               </p>
             </div>

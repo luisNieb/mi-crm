@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { Sparkles } from 'lucide-react'
 import { StorePlan, SubscriptionStatus } from '@/src/generated/prisma'
@@ -188,7 +189,7 @@ export function AdminDashboardClient({
         <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
           <span className="text-xs text-gray-500">Tiendas Activas</span>
           <p className="mt-1 text-2xl font-extrabold text-gray-900">
-            {activeStoresCount} <span className="text-xs font-normal text-gray-400">/ {stores.length}</span>
+            {activeStoresCount} <span className="text-xs font-normal text-gray-500">/ {stores.length}</span>
           </p>
           <p className="mt-0.5 text-[11px] font-semibold text-indigo-600">
             {proStoresCount} en Plan Pro
@@ -215,13 +216,20 @@ export function AdminDashboardClient({
       </div>
 
       {admin.error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+        >
           {admin.error}
         </div>
       )}
 
       {admin.successMsg && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800"
+        >
           {admin.successMsg}
         </div>
       )}
@@ -301,7 +309,7 @@ export function AdminDashboardClient({
 
         {/* Listado de banners subidos */}
         {banners.length === 0 ? (
-          <p className="text-xs text-gray-400 italic">
+          <p className="text-xs text-gray-500 italic">
             Aún no has subido banners personalizados a Cloudinary.
           </p>
         ) : (
@@ -314,10 +322,12 @@ export function AdminDashboardClient({
                 }`}
               >
                 <div className="relative h-24 w-full bg-gray-100">
-                  <img
+                  <Image
                     src={banner.imageUrl}
                     alt={banner.name}
-                    className="h-full w-full object-cover"
+                    fill
+                    sizes="(min-width: 640px) 33vw, 100vw"
+                    className="object-cover"
                   />
                   <span className="absolute top-2 left-2 rounded bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
                     {banner.categoryHint}
@@ -328,7 +338,7 @@ export function AdminDashboardClient({
                     <p className="truncate text-xs font-bold text-gray-900">
                       {banner.name}
                     </p>
-                    <p className="text-[10px] text-gray-500">
+                    <p className="text-xs text-gray-500">
                       {banner.isActive ? 'Visible para clientes' : 'Oculto'}
                     </p>
                   </div>
@@ -339,7 +349,7 @@ export function AdminDashboardClient({
                       onClick={() =>
                         admin.handleToggleBanner(banner.id, !banner.isActive)
                       }
-                      className="rounded-lg border border-gray-200 px-2 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
+                      className="min-h-9 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 cursor-pointer"
                     >
                       {banner.isActive ? 'Ocultar' : 'Activar'}
                     </button>
@@ -347,9 +357,10 @@ export function AdminDashboardClient({
                       type="button"
                       disabled={admin.isPending}
                       onClick={() => admin.handleDeleteBanner(banner.id)}
-                      className="rounded-lg border border-red-100 bg-red-50 px-2 py-1 text-[11px] font-medium text-red-600 hover:bg-red-100 cursor-pointer"
+                      aria-label={`Eliminar banner ${banner.name}`}
+                      className="min-h-9 min-w-9 rounded-lg border border-red-100 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 cursor-pointer"
                     >
-                      ✕
+                      <span aria-hidden="true">✕</span>
                     </button>
                   </div>
                 </div>
@@ -395,7 +406,7 @@ export function AdminDashboardClient({
                     <Link
                       href={`/${store.slug}`}
                       target="_blank"
-                      className="truncate text-sm font-bold text-gray-900 hover:underline"
+                      className="truncate rounded text-sm font-bold text-gray-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
                     >
                       {store.name} ↗
                     </Link>
@@ -427,7 +438,7 @@ export function AdminDashboardClient({
                         {displayedLimit.toLocaleString('es-MX')} msgs
                       </span>
                     ) : (
-                      <span className="rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-400">
+                      <span className="rounded-full bg-gray-50 px-2 py-0.5 text-xs font-medium text-gray-500">
                         IA: Solo Pro
                       </span>
                     )}
@@ -436,7 +447,7 @@ export function AdminDashboardClient({
                     Dueño: {store.ownerName} ({store.ownerEmail}) · WhatsApp:{' '}
                     {store.whatsappNumber?.trim() || 'No configurado'}
                   </p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">
+                  <p className="text-xs text-gray-500 mt-0.5">
                     {store.productsCount} productos · {store.viewsCount} visitas · {store.whatsappClicks} pedidos WA
                     {store.status === 'TRIAL' && trialEnd && (
                       <> · Prueba termina: {trialEnd}</>
@@ -446,6 +457,9 @@ export function AdminDashboardClient({
                   {addonFeedback && (
                     <p
                       role={addonFeedback.kind === 'error' ? 'alert' : 'status'}
+                      aria-live={
+                        addonFeedback.kind === 'error' ? undefined : 'polite'
+                      }
                       className={`mt-1.5 text-[11px] font-semibold ${
                         addonFeedback.kind === 'error'
                           ? 'text-red-600'
@@ -473,7 +487,7 @@ export function AdminDashboardClient({
                         step={50}
                         value={limitDraft}
                         onChange={(e) => setLimitDraft(e.target.value)}
-                        className="h-8 w-24 rounded-lg border border-indigo-300 bg-white px-2 text-xs font-semibold text-gray-900 focus:border-indigo-600 focus:outline-none"
+                        className="h-9 w-24 rounded-lg border border-indigo-300 bg-white px-2 text-xs font-semibold text-gray-900 focus:border-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
                       />
                       <Button
                         type="button"
@@ -488,7 +502,7 @@ export function AdminDashboardClient({
                         type="button"
                         disabled={isSavingLimit}
                         onClick={() => setEditingLimitStoreId(null)}
-                        className="cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-100"
+                        className="min-h-9 cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
                       >
                         Cancelar
                       </button>
@@ -553,7 +567,7 @@ export function AdminDashboardClient({
                         e.target.value as SubscriptionStatus
                       )
                     }
-                    className="h-8 cursor-pointer rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-semibold text-gray-800 focus:border-gray-900 focus:outline-none disabled:opacity-50"
+                    className="h-9 min-h-9 cursor-pointer rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-semibold text-gray-800 focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:opacity-50"
                   >
                     <option value="TRIAL">Prueba</option>
                     <option value="ACTIVE">Activa</option>

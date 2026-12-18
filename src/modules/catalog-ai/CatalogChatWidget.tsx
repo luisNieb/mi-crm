@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
+import Image from 'next/image'
 import { Check, Eye, MessageCircle, Plus, Send, Sparkles, X } from 'lucide-react'
 import type { BusinessType } from '@/src/generated/prisma'
 import { trackStoreEventAction } from '@/src/app/actions/store.actions'
@@ -69,6 +70,8 @@ export function CatalogChatWidget({
   const [addedProductId, setAddedProductId] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const launcherButtonRef = useRef<HTMLButtonElement>(null)
+  const wasOpenRef = useRef(false)
   const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const greetingText = useMemo(
@@ -96,9 +99,29 @@ export function CatalogChatWidget({
 
   useEffect(() => {
     if (!isOpen) return
-    const timer = setTimeout(() => inputRef.current?.focus(), 120)
-    return () => clearTimeout(timer)
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false)
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
   }, [isOpen])
+
+  useEffect(() => {
+    if (isOpen) {
+      wasOpenRef.current = true
+      inputRef.current?.focus()
+      return
+    }
+
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false
+      if (!hidden) {
+        launcherButtonRef.current?.focus()
+      }
+    }
+  }, [isOpen, hidden])
 
   const handleOpenWhatsapp = (url: string) => {
     void trackStoreEventAction(storeId, 'WHATSAPP_CLICK')
@@ -250,6 +273,7 @@ export function CatalogChatWidget({
     <>
       {!isOpen && !hidden && (
         <button
+          ref={launcherButtonRef}
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Abrir asistente de tienda"
@@ -257,7 +281,7 @@ export function CatalogChatWidget({
             backgroundColor: `var(--brand-primary, ${primaryColor})`,
             color: 'var(--brand-primary-fg, #ffffff)',
           }}
-          className={`fixed right-4 ${launcherPositionClass} z-40 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-3 text-xs font-bold shadow-xl ring-1 ring-black/10 transition-all hover:scale-[1.02] active:scale-[0.98]`}
+          className={`fixed right-4 ${launcherPositionClass} z-40 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-3 text-xs font-bold shadow-xl ring-1 ring-black/10 transition-all hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2`}
         >
           <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
           <span>Asistente IA</span>
@@ -310,14 +334,19 @@ export function CatalogChatWidget({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Cerrar asistente"
-                className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full ${theme.closeButton}`}
+                className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.closeButton}`}
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
             </div>
 
             {/* Conversación */}
-            <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
+            <div
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions"
+              className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
+            >
               {/* Mensaje de bienvenida */}
               <div
                 className={`max-w-[88%] self-start rounded-2xl rounded-tl-sm border px-3.5 py-2.5 text-xs leading-relaxed ${theme.cardSoft} ${theme.text}`}
@@ -334,7 +363,7 @@ export function CatalogChatWidget({
                       type="button"
                       disabled={isLoading}
                       onClick={() => void sendMessage(prompt)}
-                      className={`cursor-pointer rounded-full border px-3 py-1.5 text-left text-[11px] font-semibold transition-colors ${theme.chip}`}
+                      className={`min-h-9 cursor-pointer rounded-full border px-3 py-2 text-left text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.chip}`}
                     >
                       {prompt}
                     </button>
@@ -394,16 +423,17 @@ export function CatalogChatWidget({
                                 type="button"
                                 onClick={() => handleOpenDetail(product)}
                                 disabled={!onOpenProductDetail}
-                                className={`relative aspect-square w-full overflow-hidden rounded-xl text-left ${theme.imageBg} ${
+                                className={`relative aspect-square w-full overflow-hidden rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.imageBg} ${
                                   onOpenProductDetail ? 'cursor-pointer' : 'cursor-default'
                                 }`}
                               >
                                 {product.imageUrl ? (
-                                  <img
+                                  <Image
                                     src={product.imageUrl}
                                     alt={product.name}
-                                    loading="lazy"
-                                    className="h-full w-full object-cover"
+                                    fill
+                                    sizes="160px"
+                                    className="object-cover"
                                   />
                                 ) : (
                                   <div
@@ -445,7 +475,7 @@ export function CatalogChatWidget({
                                           }
                                         : undefined
                                     }
-                                    className={`inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold transition-opacity disabled:cursor-not-allowed disabled:opacity-50 ${
+                                    className={`inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                                       !product.hasAvailableVariants
                                         ? 'bg-gray-200 text-gray-500'
                                         : ''
@@ -471,7 +501,7 @@ export function CatalogChatWidget({
                                       type="button"
                                       onClick={() => handleOpenDetail(product)}
                                       aria-label={`Ver detalle de ${product.name}`}
-                                      className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border ${theme.chip}`}
+                                      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.chip}`}
                                     >
                                       <Eye className="h-3.5 w-3.5" aria-hidden />
                                     </button>
@@ -488,7 +518,7 @@ export function CatalogChatWidget({
                       <button
                         type="button"
                         onClick={() => handleOpenWhatsapp(entry.whatsappUrl!)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition-colors hover:bg-emerald-700"
+                        className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2 text-[11px] font-bold text-white shadow-xs transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
                       >
                         <MessageCircle className="h-3.5 w-3.5" aria-hidden />
                         <span>Hablar por WhatsApp</span>
@@ -515,12 +545,13 @@ export function CatalogChatWidget({
                 <input
                   ref={inputRef}
                   type="text"
+                  aria-label="Escribe tu pregunta para el asistente"
                   value={input}
                   maxLength={CATALOG_CHAT_MAX_MESSAGE_LENGTH}
                   onChange={(event) => setInput(event.target.value)}
                   placeholder="Pregunta por productos, precios o envíos..."
                   disabled={isLoading}
-                  className={`h-11 min-w-0 flex-1 rounded-xl border px-3.5 text-xs focus:outline-none ${theme.input}`}
+                  className={`h-11 min-w-0 flex-1 rounded-xl border px-3.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.input}`}
                 />
                 <button
                   type="submit"
@@ -530,7 +561,7 @@ export function CatalogChatWidget({
                     backgroundColor: `var(--brand-primary, ${primaryColor})`,
                     color: 'var(--brand-primary-fg, #ffffff)',
                   }}
-                  className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl shadow-xs transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
+                  className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl shadow-xs transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Send className="h-4 w-4" aria-hidden />
                 </button>

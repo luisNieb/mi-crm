@@ -263,16 +263,22 @@ export function PublicCatalogClient({
       >
         <input
           type="search"
+          aria-label="Buscar productos en el catálogo"
           placeholder="Buscar por nombre o descripción..."
           value={catalog.search}
           onChange={(e) => catalog.setSearch(e.target.value)}
-          className={`h-11 w-full rounded-xl border px-3.5 text-sm shadow-2xs focus:outline-none ${theme.input}`}
+          className={`h-11 w-full rounded-xl border px-3.5 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+            theme.isDark
+              ? 'focus-visible:ring-slate-200 focus-visible:ring-offset-slate-900'
+              : 'focus-visible:ring-gray-900'
+          } ${theme.input}`}
         />
 
         {catalog.categories.length > 0 && (
           <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
             <button
               type="button"
+              aria-pressed={catalog.selectedCategory === 'ALL'}
               onClick={() => catalog.setSelectedCategory('ALL')}
               style={
                 catalog.selectedCategory === 'ALL'
@@ -282,7 +288,11 @@ export function PublicCatalogClient({
                     }
                   : undefined
               }
-              className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+              className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+                theme.isDark
+                  ? 'focus-visible:ring-slate-200 focus-visible:ring-offset-slate-900'
+                  : 'focus-visible:ring-gray-900'
+              } ${
                 catalog.selectedCategory === 'ALL'
                   ? ''
                   : `border ${theme.chip}`
@@ -295,6 +305,7 @@ export function PublicCatalogClient({
               <button
                 key={cat}
                 type="button"
+                aria-pressed={catalog.selectedCategory === cat}
                 onClick={() => catalog.setSelectedCategory(cat)}
                 style={
                   catalog.selectedCategory === cat
@@ -304,7 +315,11 @@ export function PublicCatalogClient({
                       }
                     : undefined
                 }
-                className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+                  theme.isDark
+                    ? 'focus-visible:ring-slate-200 focus-visible:ring-offset-slate-900'
+                    : 'focus-visible:ring-gray-900'
+                } ${
                   catalog.selectedCategory === cat
                     ? ''
                     : `border ${theme.chip}`

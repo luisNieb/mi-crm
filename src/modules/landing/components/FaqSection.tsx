@@ -29,7 +29,7 @@ const FAQS = [
   {
     question: '¿La plataforma incluye repartidores para los envíos a domicilio?',
     answer:
-      'No. La logística, costos y tiempos de entrega son operados directamente por tu negocio con tus propios repartidores. Catálogo Exprés IA se encarga de recibir el pedido organizado con la dirección y referencias del cliente, y si es un cliente frecuente con tarjeta de lealtad, su dirección se llena de forma automática.',
+      'No. La logística, costos y tiempos de entrega son operados directamente por tu negocio con tus propios repartidores. Catálogo Exprés IA se encarga de recibir el pedido organizado con la dirección y referencias del cliente, y si es un cliente frecuente con tarjeta de lealtad, su compra suma sellos o puntos automáticamente.',
   },
   {
     question: '¿Sirve para restaurantes, cafeterías, ropa y comercio local?',

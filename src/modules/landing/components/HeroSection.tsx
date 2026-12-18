@@ -64,7 +64,7 @@ export function HeroSection({ demoStores }: HeroSectionProps) {
 
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-14 sm:px-6 sm:pb-24 sm:pt-20 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:px-8 lg:pb-28 lg:pt-24">
         <div className="text-center lg:text-left">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#4E7A69]/25 bg-[#E7F0EC] px-3.5 py-1.5 text-[11px] font-bold tracking-wide text-[#4E7A69] sm:text-xs">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#4E7A69]/25 bg-[#E7F0EC] px-3.5 py-1.5 text-[11px] font-bold tracking-wide text-[#36594C] sm:text-xs">
             <Sparkles className="h-3.5 w-3.5" aria-hidden />
             5 días gratis · Acceso completo · 0% comisiones por venta
           </span>
@@ -83,7 +83,7 @@ export function HeroSection({ demoStores }: HeroSectionProps) {
           <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row lg:justify-start">
             <Link
               href="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#D95D39] px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-[#D95D39]/20 transition-transform hover:-translate-y-0.5 hover:bg-[#C24D2B] sm:text-base"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#C24D2B] px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-[#C24D2B]/20 transition-transform hover:-translate-y-0.5 hover:bg-[#A93E20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C24D2B] focus-visible:ring-offset-2 sm:text-base"
             >
               Comenzar prueba de 5 días
               <ArrowRight className="h-4.5 w-4.5" aria-hidden />

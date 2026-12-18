@@ -16,7 +16,7 @@ const variantClasses: Record<Variant, string> = {
   outline: 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50 active:scale-[0.98]',
   ghost: 'bg-transparent text-gray-700 hover:bg-gray-100',
   danger: 'bg-red-600 text-white hover:bg-red-700 active:scale-[0.98]',
-  whatsapp: 'bg-[#25D366] text-white hover:bg-[#20bd5a] active:scale-[0.98] shadow-sm',
+  whatsapp: 'bg-[#047857] text-white hover:bg-[#065F46] active:scale-[0.98] shadow-sm',
 }
 
 const sizeClasses: Record<Size, string> = {
@@ -43,7 +43,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         disabled={disabled || isLoading}
-        className={`inline-flex items-center justify-center gap-2 transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer ${
           variantClasses[variant]
         } ${sizeClasses[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
         {...props}

@@ -41,7 +41,7 @@ export function LandingNavbar({
         <Link
           href="#inicio"
           onClick={closeMenu}
-          className="flex min-w-0 items-center gap-2.5"
+          className="flex min-w-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4E7A69] focus-visible:ring-offset-2"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#4E7A69] text-white shadow-sm shadow-[#4E7A69]/25">
             <Sparkles className="h-4.5 w-4.5" aria-hidden />
@@ -59,7 +59,7 @@ export function LandingNavbar({
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-[#526360] transition-colors hover:text-[#1B2A28]"
+              className="rounded-md px-1.5 py-1 text-sm font-medium text-[#526360] transition-colors hover:text-[#1B2A28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4E7A69] focus-visible:ring-offset-2"
             >
               {link.label}
             </a>
@@ -74,7 +74,7 @@ export function LandingNavbar({
           aria-expanded={isMenuOpen}
           aria-controls="landing-mobile-menu"
           aria-label={isMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
-          className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#E5DDD0] bg-white text-[#1B2A28] lg:hidden"
+          className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#E5DDD0] bg-white text-[#1B2A28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4E7A69] focus-visible:ring-offset-2 lg:hidden"
         >
           {isMenuOpen ? (
             <X className="h-5 w-5" aria-hidden />
@@ -95,7 +95,7 @@ export function LandingNavbar({
                 key={link.href}
                 href={link.href}
                 onClick={closeMenu}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#1B2A28] transition-colors hover:bg-[#F3EDE4]"
+                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#1B2A28] transition-colors hover:bg-[#F3EDE4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4E7A69] focus-visible:ring-offset-2"
               >
                 {link.label}
               </a>

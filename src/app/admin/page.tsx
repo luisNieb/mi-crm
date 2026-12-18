@@ -60,7 +60,7 @@ export default async function AdminPage() {
       viewsCount: s.viewsCount,
       whatsappClicks: s.whatsappClicks,
       productsCount: s._count.products,
-      ownerName: s.owner.name || 'no name',
+      ownerName: s.owner.name || 'Sin nombre',
       ownerEmail: s.owner.email,
       createdAt: s.createdAt.toISOString(),
       assistantEnabled: assistant.enabled,

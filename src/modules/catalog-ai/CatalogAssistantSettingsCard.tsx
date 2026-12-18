@@ -200,7 +200,7 @@ export function CatalogAssistantSettingsCard({
             setError(null)
             setSuccess(null)
           }}
-          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${
             enabled ? 'bg-gray-900' : 'bg-gray-200'
           }`}
         >
@@ -235,7 +235,7 @@ export function CatalogAssistantSettingsCard({
             }`}
           />
         </div>
-        <p className="mt-1 text-[10px] text-gray-500">
+        <p className="mt-1 text-xs text-gray-500">
           El contador se reinicia automáticamente al inicio de cada mes (hora de
           México).
         </p>
@@ -257,9 +257,9 @@ export function CatalogAssistantSettingsCard({
               value={welcomeMessage}
               onChange={(event) => setWelcomeMessage(event.target.value)}
               placeholder="¡Hola! Pregúntame por precios, tallas disponibles, envíos u horarios."
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
             />
-            <p className="mt-1 text-[10px] text-gray-500">
+            <p className="mt-1 text-xs text-gray-500">
               {welcomeMessage.length}/{ASSISTANT_WELCOME_MAX_LENGTH} caracteres.
             </p>
           </div>
@@ -278,9 +278,9 @@ export function CatalogAssistantSettingsCard({
               value={customInstructions}
               onChange={(event) => setCustomInstructions(event.target.value)}
               placeholder="Ej. Aceptamos efectivo, transferencia y tarjeta. Envíos locales el mismo día comprando antes de las 3:00 PM. Cambios dentro de los primeros 7 días."
-              className="w-full rounded-xl border border-gray-300 bg-white p-3 text-xs leading-relaxed text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+              className="w-full rounded-xl border border-gray-300 bg-white p-3 text-xs leading-relaxed text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
             />
-            <p className="mt-1 text-[10px] text-gray-500">
+            <p className="mt-1 text-xs text-gray-500">
               {customInstructions.length}/{ASSISTANT_INSTRUCTIONS_MAX_LENGTH}{' '}
               caracteres. El asistente usará estos datos junto con tu catálogo
               en vivo.
@@ -292,7 +292,7 @@ export function CatalogAssistantSettingsCard({
               <span className="block text-[11px] font-semibold text-gray-600">
                 Preguntas rápidas del chat
               </span>
-              <span className="text-[10px] text-gray-400">
+              <span className="text-xs text-gray-500">
                 Máx. {MAX_QUICK_REPLY_CHIP_LENGTH} caracteres c/u
               </span>
             </div>
@@ -310,12 +310,12 @@ export function CatalogAssistantSettingsCard({
                   }
                   placeholder={placeholder}
                   aria-label={`Pregunta rápida ${index + 1}`}
-                  className="h-9 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                  className="h-9 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
                 />
               ))}
             </div>
 
-            <p className="mt-1.5 text-[10px] text-gray-500">
+            <p className="mt-1.5 text-xs text-gray-500">
               Si dejas estos campos vacíos, se mostrarán las preguntas sugeridas
               por defecto.
             </p>
@@ -324,13 +324,20 @@ export function CatalogAssistantSettingsCard({
       )}
 
       {error && (
-        <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700">
+        <p
+          role="alert"
+          className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700"
+        >
           {error}
         </p>
       )}
 
       {success && (
-        <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800"
+        >
           ✓ {success}
         </p>
       )}
@@ -362,12 +369,12 @@ export function CatalogAssistantSettingsCard({
             Dudas frecuentes sin resolver (últimos 30 días)
           </h3>
           {unresolvedQueries.length > 0 && (
-            <span className="text-[10px] font-semibold text-gray-500">
+            <span className="text-xs font-semibold text-gray-500">
               Top {unresolvedQueries.length} recientes
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-[10px] text-gray-500">
+        <p className="mt-0.5 text-xs text-gray-500">
           Agrégalas a tus FAQs o políticas para que el asistente las responda
           solo.
         </p>

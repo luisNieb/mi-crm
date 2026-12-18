@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 
 import { Button } from '@/src/components/ui/Button'
 import { createPendingOrderAction } from '@/src/modules/orders/order.actions'
@@ -185,6 +186,40 @@ export function CartDrawer({
   } | null>(null)
   const [deliveryFieldErrors, setDeliveryFieldErrors] =
     useState<DeliveryFieldErrors>({})
+  const openerButtonRef = useRef<HTMLButtonElement>(null)
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const wasOpenRef = useRef(false)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onCloseRef.current()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen])
+
+  useEffect(() => {
+    if (isOpen && !orderConfirmation) {
+      wasOpenRef.current = true
+      drawerRef.current?.focus()
+      return
+    }
+
+    if (wasOpenRef.current && !isOpen) {
+      wasOpenRef.current = false
+      if (!orderConfirmation) {
+        openerButtonRef.current?.focus()
+      }
+    }
+  }, [isOpen, orderConfirmation])
 
   const clearDeliveryFieldError = (field: DeliveryFieldKey) => {
     setDeliveryFieldErrors((previous) => {
@@ -205,6 +240,23 @@ export function CartDrawer({
   const requiresContactPhone = !canSendToWhatsApp
   const contactPhoneHelper =
     'Necesario para contactarte si hay dudas con tu pedido o al estar listo.'
+  const isNameOrderError =
+    orderError === 'Por favor escribe tu nombre antes de enviar el pedido.'
+  const loyaltyPhoneDescribedBy =
+    [
+      requiresContactPhone ? 'cart-loyalty-phone-helper' : null,
+      phoneError ? 'cart-loyalty-phone-error' : null,
+      !isLookingUp && lookupError ? 'cart-loyalty-lookup-error' : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
+  const orderPhoneDescribedBy =
+    [
+      requiresContactPhone ? 'cart-order-phone-helper' : null,
+      phoneError ? 'cart-order-phone-error' : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
 
   const loyaltyProgress = matchedCustomer
     ? calculateLoyaltyProgress({
@@ -551,6 +603,7 @@ export function CartDrawer({
       {!isOpen && (
         <div className="fixed bottom-4 inset-x-3 z-40 mx-auto max-w-2xl">
           <button
+            ref={openerButtonRef}
             type="button"
             onClick={onOpen}
             style={{
@@ -585,14 +638,29 @@ export function CartDrawer({
 
       {/* Modal / Drawer deslizable del pedido */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-xs">
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-xs"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              onClose()
+            }
+          }}
+        >
           <div
-            className={`mx-auto flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl border-t shadow-2xl ${theme.border} ${theme.panel}`}
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-drawer-title"
+            tabIndex={-1}
+            className={`mx-auto flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl border-t shadow-2xl focus:outline-none ${theme.border} ${theme.panel}`}
           >
             {/* Cabecera del carrito */}
             <div className={`flex items-center justify-between border-b px-5 py-4 ${theme.border}`}>
               <div>
-                <h2 className={`text-base font-bold ${theme.heading}`}>
+                <h2
+                  id="cart-drawer-title"
+                  className={`text-base font-bold ${theme.heading}`}
+                >
                   Tu Pedido ({summary.totalPieces}{' '}
                   {summary.totalPieces === 1
                     ? isFood
@@ -621,10 +689,10 @@ export function CartDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full ${theme.closeButton}`}
+                className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.closeButton}`}
                 aria-label="Cerrar carrito"
               >
-                ✕
+                <span aria-hidden="true">✕</span>
               </button>
             </div>
 
@@ -684,6 +752,7 @@ export function CartDrawer({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
+                          aria-label={`Quitar una unidad de ${item.productName}`}
                           onClick={() => {
                             if (summary.totalPieces <= 1 && item.quantity <= 1) {
                               onClose()
@@ -696,13 +765,13 @@ export function CartDrawer({
                               addonsKey
                             )
                           }}
-                          className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border font-bold ${
+                          className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${
                             theme.isDark
                               ? 'border-slate-600 bg-slate-800 text-slate-100'
                               : 'border-gray-300 bg-white text-gray-800'
                           }`}
                         >
-                          −
+                          <span aria-hidden="true">−</span>
                         </button>
                         <span className={`w-6 text-center text-sm font-bold ${theme.heading}`}>
                           {item.quantity}
@@ -710,6 +779,7 @@ export function CartDrawer({
                         <button
                           type="button"
                           disabled={isAtMaxStock}
+                          aria-label={`Agregar una unidad de ${item.productName}`}
                           title={
                             isAtMaxStock
                               ? `Máximo disponible: ${item.maxStock}`
@@ -724,7 +794,7 @@ export function CartDrawer({
                               addonsKey
                             )
                           }
-                          className={`flex h-8 w-8 items-center justify-center rounded-lg border font-bold ${
+                          className={`flex h-10 w-10 items-center justify-center rounded-lg border font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${
                             theme.isDark
                               ? 'border-slate-600 bg-slate-800 text-slate-100'
                               : 'border-gray-300 bg-white text-gray-800'
@@ -734,7 +804,7 @@ export function CartDrawer({
                               : 'cursor-pointer'
                           }`}
                         >
-                          +
+                          <span aria-hidden="true">+</span>
                         </button>
                       </div>
                       {typeof item.maxStock === 'number' && (
@@ -750,12 +820,16 @@ export function CartDrawer({
               {/* Nota opcional del comprador (solo si la tienda la tiene activa) */}
               {wholesaleConfig.enableOrderNotes && (
                 <div className="mt-2">
-                  <label className={`mb-1 block text-xs font-medium ${theme.body}`}>
+                  <label
+                    htmlFor="cart-order-notes"
+                    className={`mb-1 block text-xs font-medium ${theme.body}`}
+                  >
                     {isFood
                       ? 'Instrucciones de preparación o recolección (opcional)'
                       : 'Nota para la tienda (opcional)'}
                   </label>
                   <input
+                    id="cart-order-notes"
                     type="text"
                     placeholder={preset.orderNotesPlaceholder}
                     value={customerNote}
@@ -774,6 +848,7 @@ export function CartDrawer({
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
+                      aria-pressed={fulfillmentType === 'PICKUP'}
                       onClick={() => onFulfillmentTypeChange('PICKUP')}
                       style={
                         fulfillmentType === 'PICKUP'
@@ -783,7 +858,7 @@ export function CartDrawer({
                             }
                           : undefined
                       }
-                      className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                      className={`min-h-10 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${
                         fulfillmentType === 'PICKUP'
                           ? 'border-transparent'
                           : theme.chip
@@ -793,6 +868,7 @@ export function CartDrawer({
                     </button>
                     <button
                       type="button"
+                      aria-pressed={fulfillmentType === 'DELIVERY'}
                       onClick={() => onFulfillmentTypeChange('DELIVERY')}
                       style={
                         fulfillmentType === 'DELIVERY'
@@ -802,7 +878,7 @@ export function CartDrawer({
                             }
                           : undefined
                       }
-                      className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                      className={`min-h-10 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${
                         fulfillmentType === 'DELIVERY'
                           ? 'border-transparent'
                           : theme.chip
@@ -816,12 +892,22 @@ export function CartDrawer({
                     <div className="mt-3 flex flex-col gap-2">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div>
-                          <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
+                          <label
+                            htmlFor="cart-delivery-recipient"
+                            className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}
+                          >
                             Nombre de quien recibe *
                           </label>
                           <input
+                            id="cart-delivery-recipient"
                             type="text"
                             value={deliveryRecipient}
+                            aria-invalid={Boolean(deliveryFieldErrors.deliveryRecipient)}
+                            aria-describedby={
+                              deliveryFieldErrors.deliveryRecipient
+                                ? 'cart-delivery-recipient-error'
+                                : undefined
+                            }
                             onChange={(e) => {
                               onDeliveryRecipientChange(e.target.value)
                               clearDeliveryFieldError('deliveryRecipient')
@@ -834,19 +920,33 @@ export function CartDrawer({
                             }`}
                           />
                           {deliveryFieldErrors.deliveryRecipient && (
-                            <p className="mt-1 text-[10px] font-medium text-red-600">
+                            <p
+                              id="cart-delivery-recipient-error"
+                              role="alert"
+                              className="mt-1 text-[10px] font-medium text-red-600"
+                            >
                               {deliveryFieldErrors.deliveryRecipient}
                             </p>
                           )}
                         </div>
                         <div>
-                          <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
+                          <label
+                            htmlFor="cart-delivery-phone"
+                            className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}
+                          >
                             Teléfono *
                           </label>
                           <input
+                            id="cart-delivery-phone"
                             type="tel"
                             inputMode="tel"
                             value={deliveryPhone}
+                            aria-invalid={Boolean(deliveryFieldErrors.deliveryPhone)}
+                            aria-describedby={
+                              deliveryFieldErrors.deliveryPhone
+                                ? 'cart-delivery-phone-error'
+                                : undefined
+                            }
                             onChange={(e) => {
                               onDeliveryPhoneChange(e.target.value)
                               clearDeliveryFieldError('deliveryPhone')
@@ -859,7 +959,11 @@ export function CartDrawer({
                             }`}
                           />
                           {deliveryFieldErrors.deliveryPhone && (
-                            <p className="mt-1 text-[10px] font-medium text-red-600">
+                            <p
+                              id="cart-delivery-phone-error"
+                              role="alert"
+                              className="mt-1 text-[10px] font-medium text-red-600"
+                            >
                               {deliveryFieldErrors.deliveryPhone}
                             </p>
                           )}
@@ -869,12 +973,22 @@ export function CartDrawer({
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div className="grid grid-cols-3 gap-2">
                           <div className="col-span-2">
-                            <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
+                            <label
+                              htmlFor="cart-delivery-street"
+                              className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}
+                            >
                               Calle *
                             </label>
                             <input
+                              id="cart-delivery-street"
                               type="text"
                               value={streetName}
+                              aria-invalid={Boolean(deliveryFieldErrors.streetName)}
+                              aria-describedby={
+                                deliveryFieldErrors.streetName
+                                  ? 'cart-delivery-street-error'
+                                  : undefined
+                              }
                               onChange={(e) => {
                                 onStreetNameChange(e.target.value)
                                 clearDeliveryFieldError('streetName')
@@ -887,18 +1001,32 @@ export function CartDrawer({
                               }`}
                             />
                             {deliveryFieldErrors.streetName && (
-                              <p className="mt-1 text-[10px] font-medium text-red-600">
+                              <p
+                                id="cart-delivery-street-error"
+                                role="alert"
+                                className="mt-1 text-[10px] font-medium text-red-600"
+                              >
                                 {deliveryFieldErrors.streetName}
                               </p>
                             )}
                           </div>
                           <div>
-                            <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
+                            <label
+                              htmlFor="cart-delivery-exterior"
+                              className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}
+                            >
                               Núm. ext. *
                             </label>
                             <input
+                              id="cart-delivery-exterior"
                               type="text"
                               value={exteriorNumber}
+                              aria-invalid={Boolean(deliveryFieldErrors.exteriorNumber)}
+                              aria-describedby={
+                                deliveryFieldErrors.exteriorNumber
+                                  ? 'cart-delivery-exterior-error'
+                                  : undefined
+                              }
                               onChange={(e) => {
                                 onExteriorNumberChange(e.target.value)
                                 clearDeliveryFieldError('exteriorNumber')
@@ -911,19 +1039,33 @@ export function CartDrawer({
                               }`}
                             />
                             {deliveryFieldErrors.exteriorNumber && (
-                              <p className="mt-1 text-[10px] font-medium text-red-600">
+                              <p
+                                id="cart-delivery-exterior-error"
+                                role="alert"
+                                className="mt-1 text-[10px] font-medium text-red-600"
+                              >
                                 {deliveryFieldErrors.exteriorNumber}
                               </p>
                             )}
                           </div>
                         </div>
                         <div>
-                          <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
+                          <label
+                            htmlFor="cart-delivery-city"
+                            className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}
+                          >
                             Ciudad / Colonia *
                           </label>
                           <input
+                            id="cart-delivery-city"
                             type="text"
                             value={deliveryCity}
+                            aria-invalid={Boolean(deliveryFieldErrors.deliveryCity)}
+                            aria-describedby={
+                              deliveryFieldErrors.deliveryCity
+                                ? 'cart-delivery-city-error'
+                                : undefined
+                            }
                             onChange={(e) => {
                               onDeliveryCityChange(e.target.value)
                               clearDeliveryFieldError('deliveryCity')
@@ -936,7 +1078,11 @@ export function CartDrawer({
                             }`}
                           />
                           {deliveryFieldErrors.deliveryCity && (
-                            <p className="mt-1 text-[10px] font-medium text-red-600">
+                            <p
+                              id="cart-delivery-city-error"
+                              role="alert"
+                              className="mt-1 text-[10px] font-medium text-red-600"
+                            >
                               {deliveryFieldErrors.deliveryCity}
                             </p>
                           )}
@@ -944,12 +1090,22 @@ export function CartDrawer({
                       </div>
 
                       <div>
-                        <label className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}>
+                        <label
+                          htmlFor="cart-delivery-references"
+                          className={`mb-1 block text-[11px] font-semibold ${theme.muted}`}
+                        >
                           Referencias de entrega *
                         </label>
                         <input
+                          id="cart-delivery-references"
                           type="text"
                           value={deliveryReferences}
+                          aria-invalid={Boolean(deliveryFieldErrors.deliveryReferences)}
+                          aria-describedby={
+                            deliveryFieldErrors.deliveryReferences
+                              ? 'cart-delivery-references-error'
+                              : undefined
+                          }
                           onChange={(e) => {
                             onDeliveryReferencesChange(e.target.value)
                             clearDeliveryFieldError('deliveryReferences')
@@ -962,7 +1118,11 @@ export function CartDrawer({
                           }`}
                         />
                         {deliveryFieldErrors.deliveryReferences && (
-                          <p className="mt-1 text-[10px] font-medium text-red-600">
+                          <p
+                            id="cart-delivery-references-error"
+                            role="alert"
+                            className="mt-1 text-[10px] font-medium text-red-600"
+                          >
                             {deliveryFieldErrors.deliveryReferences}
                           </p>
                         )}
@@ -1017,6 +1177,8 @@ export function CartDrawer({
                       id="cart-coupon"
                       type="text"
                       value={couponInput}
+                      aria-invalid={Boolean(couponError)}
+                      aria-describedby={couponError ? 'cart-coupon-error' : undefined}
                       onChange={(e) =>
                         onCouponInputChange(e.target.value.toUpperCase())
                       }
@@ -1038,7 +1200,11 @@ export function CartDrawer({
                 )}
 
                 {couponError && (
-                  <p className="mt-1.5 text-[11px] font-medium text-red-600">
+                  <p
+                    id="cart-coupon-error"
+                    role="alert"
+                    className="mt-1.5 text-[11px] font-medium text-red-600"
+                  >
                     {couponError}
                   </p>
                 )}
@@ -1080,9 +1246,14 @@ export function CartDrawer({
                         type="text"
                         autoComplete="name"
                         value={customerName}
-                        onChange={(e) =>
-                          onCustomerNameChange(e.target.value)
+                        aria-invalid={isNameOrderError}
+                        aria-describedby={
+                          isNameOrderError ? 'cart-order-error' : undefined
                         }
+                        onChange={(e) => {
+                          if (isNameOrderError) setOrderError(null)
+                          onCustomerNameChange(e.target.value)
+                        }}
                         placeholder="Ej. Ana Pérez"
                         className={`h-10 w-full rounded-xl border px-3 text-xs font-medium focus:outline-none ${theme.input}`}
                       />
@@ -1102,6 +1273,10 @@ export function CartDrawer({
                         inputMode="tel"
                         autoComplete="tel"
                         required={requiresContactPhone}
+                        aria-invalid={Boolean(
+                          phoneError || (!isLookingUp && lookupError)
+                        )}
+                        aria-describedby={loyaltyPhoneDescribedBy}
                         value={customerPhone}
                         onChange={(e) => {
                           setPhoneError(null)
@@ -1117,12 +1292,19 @@ export function CartDrawer({
                         } ${theme.input}`}
                       />
                       {requiresContactPhone && (
-                        <p className={`mt-1 text-[10px] leading-snug ${theme.muted}`}>
+                        <p
+                          id="cart-loyalty-phone-helper"
+                          className={`mt-1 text-[10px] leading-snug ${theme.muted}`}
+                        >
                           {contactPhoneHelper}
                         </p>
                       )}
                       {phoneError && (
-                        <p className="mt-1 text-[10px] font-medium text-red-600">
+                        <p
+                          id="cart-loyalty-phone-error"
+                          role="alert"
+                          className="mt-1 text-[10px] font-medium text-red-600"
+                        >
                           {phoneError}
                         </p>
                       )}
@@ -1130,13 +1312,21 @@ export function CartDrawer({
                   </div>
 
                   {isLookingUp && (
-                    <p className={`mt-2 text-[11px] font-medium ${theme.muted}`}>
+                    <p
+                      role="status"
+                      aria-live="polite"
+                      className={`mt-2 text-[11px] font-medium ${theme.muted}`}
+                    >
                       Buscando tu tarjeta de lealtad...
                     </p>
                   )}
 
                   {!isLookingUp && lookupError && (
-                    <p className="mt-2 text-[11px] font-medium text-amber-600">
+                    <p
+                      id="cart-loyalty-lookup-error"
+                      role="alert"
+                      className="mt-2 text-[11px] font-medium text-amber-600"
+                    >
                       {lookupError}
                     </p>
                   )}
@@ -1234,7 +1424,11 @@ export function CartDrawer({
                   {!isLookingUp &&
                     !matchedCustomer &&
                     isNewLoyaltyPhone && (
-                      <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-medium text-sky-800">
+                      <p
+                        role="status"
+                        aria-live="polite"
+                        className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-medium text-sky-800"
+                      >
                         Número nuevo: registraremos tu tarjeta de lealtad
                         automáticamente con este pedido
                       </p>
@@ -1263,14 +1457,15 @@ export function CartDrawer({
                         className={`flex min-w-[220px] flex-1 items-center gap-2.5 rounded-xl border p-2 ${theme.cardSoft}`}
                       >
                         <div
-                          className={`h-10 w-10 shrink-0 overflow-hidden rounded-lg ${theme.imageBg}`}
+                          className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-lg ${theme.imageBg}`}
                         >
                           {suggestion.imageUrl ? (
-                            <img
+                            <Image
                               src={suggestion.imageUrl}
                               alt={suggestion.name}
-                              loading="lazy"
-                              className="h-full w-full object-cover"
+                              fill
+                              sizes="40px"
+                              className="object-cover"
                             />
                           ) : (
                             <div
@@ -1304,7 +1499,7 @@ export function CartDrawer({
                             backgroundColor: `var(--brand-primary, ${primaryColor})`,
                             color: 'var(--brand-primary-fg, #ffffff)',
                           }}
-                          className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-bold shadow-2xs transition-opacity hover:opacity-90 active:scale-[0.98]"
+                          className="min-h-10 shrink-0 cursor-pointer rounded-lg px-3 py-2 text-[11px] font-bold shadow-2xs transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 active:scale-[0.98]"
                         >
                           + Agregar
                         </button>
@@ -1376,7 +1571,11 @@ export function CartDrawer({
               </div>
 
               {!canOrder && (
-                <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900"
+                >
                   🔒 La tienda está cerrada en este momento y no está aceptando
                   pedidos.{scheduleStatusLabel ? ` ${scheduleStatusLabel}.` : ''}
                 </div>
@@ -1388,20 +1587,30 @@ export function CartDrawer({
                   <>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <input
+                        id="cart-order-name"
                         type="text"
                         placeholder="Tu nombre *"
-                        value={customerName}
-                        onChange={(e) =>
-                          onCustomerNameChange(e.target.value)
+                        aria-label="Tu nombre"
+                        aria-invalid={isNameOrderError}
+                        aria-describedby={
+                          isNameOrderError ? 'cart-order-error' : undefined
                         }
+                        value={customerName}
+                        onChange={(e) => {
+                          if (isNameOrderError) setOrderError(null)
+                          onCustomerNameChange(e.target.value)
+                        }}
                         className={`h-10 rounded-xl border px-3 text-xs font-medium ${theme.input}`}
                       />
                       <div>
                         <input
+                          id="cart-order-phone"
                           type="tel"
                           inputMode="tel"
                           autoComplete="tel"
                           required={requiresContactPhone}
+                          aria-invalid={Boolean(phoneError)}
+                          aria-describedby={orderPhoneDescribedBy}
                           placeholder={
                             requiresContactPhone
                               ? 'Tu teléfono de contacto *'
@@ -1425,13 +1634,18 @@ export function CartDrawer({
                         />
                         {requiresContactPhone && (
                           <p
+                            id="cart-order-phone-helper"
                             className={`mt-1 text-[10px] leading-snug ${theme.muted}`}
                           >
                             {contactPhoneHelper}
                           </p>
                         )}
                         {phoneError && (
-                          <p className="mt-1 text-[10px] font-medium text-red-600">
+                          <p
+                            id="cart-order-phone-error"
+                            role="alert"
+                            className="mt-1 text-[10px] font-medium text-red-600"
+                          >
                             {phoneError}
                           </p>
                         )}
@@ -1439,6 +1653,8 @@ export function CartDrawer({
                     </div>
                     {(isLookingUp || matchedCustomer) && (
                       <p
+                        role="status"
+                        aria-live="polite"
                         className={`text-[11px] font-semibold ${
                           theme.isDark ? 'text-emerald-400' : 'text-emerald-700'
                         }`}
@@ -1451,7 +1667,11 @@ export function CartDrawer({
                   </>
                 )}
                 {orderError && (
-                  <p className="text-[11px] font-medium text-red-600">
+                  <p
+                    id="cart-order-error"
+                    role="alert"
+                    className="text-[11px] font-medium text-red-600"
+                  >
                     {orderError}
                   </p>
                 )}
