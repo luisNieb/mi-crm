@@ -22,6 +22,8 @@ export type QuotaConsumeResult =
   | { ok: true }
   | { ok: false; reason: 'disabled' | 'limit_reached' }
 
+export type AssistantQuotaChannel = 'web' | 'whatsapp'
+
 export function getClientIpFromHeaders(headers: Headers): string {
   const forwarded = headers.get('x-forwarded-for')
   if (forwarded) {
@@ -128,7 +130,8 @@ export function checkPublicChatIpRateLimit(
  * consume atómicamente 1 mensaje del cupo mensual de la tienda.
  */
 export async function consumeStoreAssistantQuota(
-  storeId: string
+  storeId: string,
+  channel: AssistantQuotaChannel = 'web'
 ): Promise<QuotaConsumeResult> {
   const now = new Date()
   const monthStart = getMexicoMonthStart(now)
@@ -145,14 +148,24 @@ export async function consumeStoreAssistantQuota(
       },
     })
 
-    const updatedCount = await tx.$executeRaw`
-      UPDATE "StoreAssistantConfig"
-      SET "monthlyMessagesUsed" = "monthlyMessagesUsed" + 1,
-          "updatedAt" = NOW()
-      WHERE "storeId" = ${storeId}
-        AND "enabled" = true
-        AND "monthlyMessagesUsed" < "monthlyMessageLimit"
-    `
+    const updatedCount =
+      channel === 'whatsapp'
+        ? await tx.$executeRaw`
+            UPDATE "StoreAssistantConfig"
+            SET "monthlyMessagesUsed" = "monthlyMessagesUsed" + 1,
+                "updatedAt" = NOW()
+            WHERE "storeId" = ${storeId}
+              AND "whatsappBotEnabled" = true
+              AND "monthlyMessagesUsed" < "monthlyMessageLimit"
+          `
+        : await tx.$executeRaw`
+            UPDATE "StoreAssistantConfig"
+            SET "monthlyMessagesUsed" = "monthlyMessagesUsed" + 1,
+                "updatedAt" = NOW()
+            WHERE "storeId" = ${storeId}
+              AND "enabled" = true
+              AND "monthlyMessagesUsed" < "monthlyMessageLimit"
+          `
 
     if (updatedCount > 0) {
       return { ok: true }
@@ -160,10 +173,15 @@ export async function consumeStoreAssistantQuota(
 
     const current = await tx.storeAssistantConfig.findUnique({
       where: { storeId },
-      select: { enabled: true },
+      select: { enabled: true, whatsappBotEnabled: true },
     })
 
-    if (!current || !current.enabled) {
+    const isChannelEnabled =
+      channel === 'whatsapp'
+        ? Boolean(current?.whatsappBotEnabled)
+        : Boolean(current?.enabled)
+
+    if (!current || !isChannelEnabled) {
       return { ok: false, reason: 'disabled' }
     }
 

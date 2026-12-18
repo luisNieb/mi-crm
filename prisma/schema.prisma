@@ -228,9 +228,10 @@ model Store {
   staff              StoreStaff[]
   tables             StoreTable[]
   tableSessions      TableSession[]
-  inventoryRestocks  InventoryRestock[]
-  cashExpenses       CashExpense[]
-  assistantConfig    StoreAssistantConfig?
+  inventoryRestocks      InventoryRestock[]
+  cashExpenses           CashExpense[]
+  assistantConfig        StoreAssistantConfig?
+  whatsappConversations  WhatsappConversation[]
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -602,15 +603,33 @@ model TableSessionItem {
 }
 
 model StoreAssistantConfig {
-  id                  String   @id @default(cuid())
-  storeId             String   @unique
-  store               Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  enabled             Boolean  @default(false)
-  welcomeMessage      String?
-  customInstructions  String?
-  monthlyMessageLimit Int      @default(500)
-  monthlyMessagesUsed Int      @default(0)
-  usageResetAt        DateTime @default(now())
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                    String   @id @default(cuid())
+  storeId               String   @unique
+  store                 Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  enabled               Boolean  @default(false)
+  whatsappBotEnabled    Boolean  @default(false)
+  whatsappPhoneNumberId String?  @unique
+  whatsappAccessToken   String?
+  welcomeMessage        String?
+  customInstructions    String?
+  monthlyMessageLimit   Int      @default(500)
+  monthlyMessagesUsed   Int      @default(0)
+  usageResetAt          DateTime @default(now())
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model WhatsappConversation {
+  id            String   @id @default(cuid())
+  storeId       String
+  store         Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customerPhone String
+  botActive     Boolean  @default(true)
+  historyJson   String   @default("[]")
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([storeId, customerPhone])
+  @@index([storeId, lastMessageAt])
 }

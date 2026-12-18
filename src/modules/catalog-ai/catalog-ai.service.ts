@@ -54,13 +54,25 @@ function buildGeminiContents(
   return turns
 }
 
+export type CatalogAssistantChannel = 'web' | 'whatsapp'
+
 function buildSystemInstruction(
   context: ResolvedStoreAssistantContext,
-  hasWhatsapp: boolean
+  hasWhatsapp: boolean,
+  channel: CatalogAssistantChannel = 'web',
+  customerName?: string
 ): string {
-  const missingDataRule = hasWhatsapp
-    ? 'Solo si el dato solicitado NO aparece en el contexto o requiere intervención humana (pedidos personalizados, cotizaciones especiales fuera de catálogo, quejas, devoluciones o seguimiento de un pedido existente), dilo con honestidad, invita brevemente a usar el botón de WhatsApp y pon needsWhatsapp: true.'
-    : 'Si el dato solicitado no aparece en el contexto o requiere confirmación humana, dilo con honestidad sin inventar información. Siempre pon needsWhatsapp: false porque la tienda no tiene WhatsApp habilitado.'
+  const missingDataRule =
+    channel === 'whatsapp'
+      ? 'Solo si el dato solicitado NO aparece en el contexto o requiere intervención humana (pedidos personalizados, cotizaciones especiales fuera de catálogo, quejas, devoluciones, seguimiento de un pedido existente o hablar con una persona), dilo con honestidad, avisa amablemente que un asesor humano continuará atendiéndolo por este medio en breve y pon needsWhatsapp: true.'
+      : hasWhatsapp
+        ? 'Solo si el dato solicitado NO aparece en el contexto o requiere intervención humana (pedidos personalizados, cotizaciones especiales fuera de catálogo, quejas, devoluciones o seguimiento de un pedido existente), dilo con honestidad, invita brevemente a usar el botón de WhatsApp y pon needsWhatsapp: true.'
+        : 'Si el dato solicitado no aparece en el contexto o requiere confirmación humana, dilo con honestidad sin inventar información. Siempre pon needsWhatsapp: false porque la tienda no tiene WhatsApp habilitado.'
+
+  const channelGuidance =
+    channel === 'whatsapp'
+      ? `Canal: WhatsApp directo con el cliente${customerName ? ` (${customerName})` : ''}. Responde directo sin sugerir abrir otro chat ni usar botones externos.`
+      : '4. Cuando la pregunta se pueda responder con la información de <CATALOGO_Y_TIENDA> o <POLITICAS_DEL_DUENO>, responde directo al grano SIN mencionar WhatsApp ni sugerir contactar por WhatsApp, y pon needsWhatsapp: false.'
 
   return [
     `Eres el asistente de atención al cliente en línea de la tienda "${context.storeName}" en México.`,
@@ -70,7 +82,7 @@ function buildSystemInstruction(
     '1. Responde siempre en español natural de México, de forma directa, amable y breve (máximo 110 palabras salvo que el cliente pida listar varias opciones).',
     '2. Usa EXCLUSIVAMENTE la información verificada dentro de <CATALOGO_Y_TIENDA> y <POLITICAS_DEL_DUENO>.',
     '3. NUNCA inventes productos, precios, descuentos, tiempos de entrega, métodos de pago ni existencias.',
-    '4. Cuando la pregunta se pueda responder con la información de <CATALOGO_Y_TIENDA> o <POLITICAS_DEL_DUENO>, responde directo al grano SIN mencionar WhatsApp ni sugerir contactar por WhatsApp, y pon needsWhatsapp: false.',
+    channelGuidance,
     `5. ${missingDataRule}`,
     '6. Si una variante aparece marcada como [Agotado], informa claramente que está agotada y menciona alternativas disponibles del catálogo si existen (con needsWhatsapp: false si el producto sí está en el catálogo).',
     '7. Formatea precios en pesos mexicanos (ej. $250 MXN).',
@@ -145,17 +157,25 @@ export async function generateCatalogChatReply(params: {
   context: ResolvedStoreAssistantContext
   userMessage: string
   history: CatalogChatMessage[]
+  channel?: CatalogAssistantChannel
+  customerName?: string
 }): Promise<CatalogChatApiResponse> {
-  const whatsappUrl = buildStoreWhatsAppFallbackUrl({
-    whatsappEnabled: params.context.whatsappEnabled,
-    whatsappNumber: params.context.whatsappNumber,
-    storeName: params.context.storeName,
-    userMessage: params.userMessage,
-  })
+  const channel = params.channel ?? 'web'
+  const whatsappUrl =
+    channel === 'web'
+      ? buildStoreWhatsAppFallbackUrl({
+          whatsappEnabled: params.context.whatsappEnabled,
+          whatsappNumber: params.context.whatsappNumber,
+          storeName: params.context.storeName,
+          userMessage: params.userMessage,
+        })
+      : null
 
   const systemInstruction = buildSystemInstruction(
     params.context,
-    Boolean(whatsappUrl)
+    Boolean(whatsappUrl),
+    channel,
+    params.customerName
   )
   const contents = buildGeminiContents(params.history, params.userMessage)
 
@@ -181,11 +201,14 @@ export async function generateCatalogChatReply(params: {
   )
 
   const parsed = parseStructuredReply(response.text)
-  const suggestWhatsapp = Boolean(whatsappUrl) && parsed.needsWhatsapp
+  const suggestWhatsapp =
+    channel === 'whatsapp'
+      ? parsed.needsWhatsapp
+      : Boolean(whatsappUrl) && parsed.needsWhatsapp
 
   return {
     reply: parsed.reply,
-    whatsappUrl: suggestWhatsapp ? whatsappUrl : null,
+    whatsappUrl: channel === 'web' && suggestWhatsapp ? whatsappUrl : null,
     suggestWhatsapp,
   }
 }
