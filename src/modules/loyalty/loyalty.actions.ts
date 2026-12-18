@@ -9,6 +9,7 @@ import {
   assertAnyStorePermission,
   assertStorePermission,
 } from '@/src/modules/auth/store-permissions'
+import { invalidateCatalogAiContextCache } from '@/src/modules/catalog-ai/catalog-ai.context'
 import {
   AdjustCustomerLoyaltySchema,
   LookupOrRegisterCustomerSchema,
@@ -80,6 +81,7 @@ export async function updateLoyaltySettingsAction(
       select: { slug: true },
     })
 
+    invalidateCatalogAiContextCache(store.id)
     revalidatePath('/configuracion')
     revalidatePath(`/${updated.slug}`)
 

@@ -32,6 +32,7 @@ import {
   normalizeSurfaceTheme,
   type SurfaceTheme,
 } from '@/src/modules/catalog/brand-theme'
+import type { CartUpsellSuggestion } from '@/src/modules/catalog/cart-upsell'
 
 const DELIVERY_FIELD_KEYS = [
   'deliveryRecipient',
@@ -109,6 +110,8 @@ interface CartDrawerProps {
     addonsKey?: string
   ) => void
   onClear: () => void
+  upsellSuggestions?: CartUpsellSuggestion[]
+  onAddUpsellSuggestion?: (suggestion: CartUpsellSuggestion) => void
 }
 
 export function CartDrawer({
@@ -165,6 +168,8 @@ export function CartDrawer({
   onClose,
   onUpdateQuantity,
   onClear,
+  upsellSuggestions = [],
+  onAddUpsellSuggestion,
 }: CartDrawerProps) {
   const theme = getSurfaceThemeClasses(normalizeSurfaceTheme(surfaceTheme))
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
@@ -1229,6 +1234,78 @@ export function CartDrawer({
                 </div>
               )}
             </div>
+
+            {/* Sugerencias rápidas para completar el pedido */}
+            {upsellSuggestions.length > 0 && onAddUpsellSuggestion && (
+              <div
+                className={`border-t px-5 py-2.5 ${theme.border} ${theme.panel}`}
+              >
+                <p
+                  className={`mb-2 text-[11px] font-bold uppercase tracking-wide ${theme.muted}`}
+                >
+                  También te puede gustar
+                </p>
+                <div className="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+                  {upsellSuggestions.map((suggestion) => {
+                    const monogram =
+                      suggestion.name.trim().charAt(0).toUpperCase() || '?'
+                    return (
+                      <div
+                        key={suggestion.productId}
+                        className={`flex min-w-[220px] flex-1 items-center gap-2.5 rounded-xl border p-2 ${theme.cardSoft}`}
+                      >
+                        <div
+                          className={`h-10 w-10 shrink-0 overflow-hidden rounded-lg ${theme.imageBg}`}
+                        >
+                          {suggestion.imageUrl ? (
+                            <img
+                              src={suggestion.imageUrl}
+                              alt={suggestion.name}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div
+                              aria-hidden="true"
+                              className="flex h-full w-full items-center justify-center bg-gradient-to-br from-stone-100 via-stone-50 to-stone-200 text-xs font-black text-stone-400"
+                            >
+                              {monogram}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`truncate text-xs font-semibold ${theme.heading}`}
+                            title={suggestion.name}
+                          >
+                            {suggestion.name}
+                          </p>
+                          <p
+                            className={`text-[11px] font-extrabold ${theme.heading}`}
+                          >
+                            ${suggestion.displayPrice.toLocaleString('es-MX')}{' '}
+                            MXN
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => onAddUpsellSuggestion(suggestion)}
+                          style={{
+                            backgroundColor: `var(--brand-primary, ${primaryColor})`,
+                            color: 'var(--brand-primary-fg, #ffffff)',
+                          }}
+                          className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-bold shadow-2xs transition-opacity hover:opacity-90 active:scale-[0.98]"
+                        >
+                          + Agregar
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Resumen de totales y botón de WhatsApp */}
             <div className={`border-t px-5 py-4 ${theme.border} ${theme.panelSoft}`}>

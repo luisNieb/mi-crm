@@ -14,6 +14,10 @@ import {
 } from '@/src/modules/catalog/brand-theme'
 import { CartDrawer } from '@/src/components/shared/CartDrawer'
 import { ProductDetailModal } from '@/src/modules/catalog/components/ProductDetailModal'
+import {
+  selectCartUpsellSuggestions,
+  type CartUpsellSuggestion,
+} from '@/src/modules/catalog/cart-upsell'
 import { StoreWholesaleConfig, buildWhatsAppChatUrl } from '@/src/lib/watsapp'
 import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { useCart } from '@/src/hooks/useCart'
@@ -242,6 +246,47 @@ export function PublicCatalogClient({
     )
   }, [whatsappEnabled, resolvedConfig.whatsappNumber, resolvedConfig.storeName])
 
+  const upsellSuggestions = useMemo(
+    () =>
+      selectCartUpsellSuggestions({
+        products,
+        cartItems: cart.summary.items,
+        trackStock,
+      }),
+    [products, cart.summary.items, trackStock]
+  )
+
+  const handleAddUpsellSuggestion = useCallback(
+    (suggestion: CartUpsellSuggestion) => {
+      if (suggestion.requiresDetailSelection) {
+        const fullProduct = products.find((p) => p.id === suggestion.productId)
+        if (!fullProduct) return
+        cart.setIsOpen(false)
+        setDetail({
+          product: fullProduct,
+          color: suggestion.defaultColor,
+          size: suggestion.defaultSize,
+        })
+        return
+      }
+
+      cart.addItem(
+        {
+          productId: suggestion.productId,
+          productName: suggestion.name,
+          color: suggestion.defaultColor,
+          size: suggestion.defaultSize,
+          retailPrice: suggestion.retailPrice,
+          wholesalePrice: suggestion.wholesalePrice,
+          variantPriceOverride: suggestion.variantPriceOverride,
+          maxStock: suggestion.maxStock,
+        },
+        1
+      )
+    },
+    [products, cart]
+  )
+
   return (
     <div className="pb-28">
       {/* Barra sticky con buscador instantáneo y categorías */}
@@ -409,6 +454,8 @@ export function PublicCatalogClient({
         onClose={() => cart.setIsOpen(false)}
         onUpdateQuantity={cart.updateQuantity}
         onClear={handleClearOrder}
+        upsellSuggestions={upsellSuggestions}
+        onAddUpsellSuggestion={handleAddUpsellSuggestion}
       />
 
       {assistant?.enabled && (

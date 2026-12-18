@@ -48,3 +48,29 @@ export interface CatalogChatApiResponse {
   suggestWhatsapp: boolean
   recommendedProducts?: RecommendedCatalogProduct[]
 }
+
+export interface UnresolvedAssistantQueryItem {
+  id: string
+  channel: 'web' | 'whatsapp'
+  queryText: string
+  createdAt: string
+  count: number
+}
+
+export interface PausedWhatsappConversationMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface PausedWhatsappConversationItem {
+  id: string
+  customerPhone: string
+  botActive: boolean
+  updatedAt: string
+  lastMessageAt: string
+  messages: PausedWhatsappConversationMessage[]
+}
+
+export type ReactivateWhatsappBotResult =
+  | { success: true; conversationId: string }
+  | { error: string }

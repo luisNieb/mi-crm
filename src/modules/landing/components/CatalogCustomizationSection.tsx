@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import dynamic from 'next/dynamic'
 import {
   BookOpen,
   Camera,
@@ -10,7 +11,6 @@ import {
   Palette,
   type LucideIcon,
 } from 'lucide-react'
-import { ProductCard } from '@/src/modules/catalog/ProductCard'
 import type {
   PublicAddToCart,
   PublicProduct,
@@ -21,6 +21,10 @@ import {
   getCatalogBackgroundStyle,
   type CatalogPatternId,
 } from '@/src/modules/catalog/background-patterns'
+
+const PreviewProductCard = dynamic(() =>
+  import('@/src/modules/catalog/ProductCard').then((mod) => mod.ProductCard)
+)
 
 const CARD_STYLES: {
   id: CardVariant
@@ -392,7 +396,7 @@ export function CatalogCustomizationSection() {
                   </div>
 
                   <div className="flex-1">
-                    <ProductCard
+                    <PreviewProductCard
                       key={cardStyle}
                       product={DEMO_PRODUCT}
                       cardVariant={cardStyle}

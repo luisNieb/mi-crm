@@ -15,10 +15,17 @@ import {
   ASSISTANT_INSTRUCTIONS_MAX_LENGTH,
   ASSISTANT_WELCOME_MAX_LENGTH,
 } from './catalog-ai.schema'
-import type { StoreAssistantSettings } from './catalog-ai.types'
+import { WhatsappHandoffPanel } from './WhatsappHandoffPanel'
+import type {
+  PausedWhatsappConversationItem,
+  StoreAssistantSettings,
+  UnresolvedAssistantQueryItem,
+} from './catalog-ai.types'
 
 interface CatalogAssistantSettingsCardProps {
   initialSettings: StoreAssistantSettings
+  unresolvedQueries?: UnresolvedAssistantQueryItem[]
+  pausedWhatsappConversations?: PausedWhatsappConversationItem[]
 }
 
 function toQuickReplySlots(chips?: readonly string[] | null): string[] {
@@ -31,6 +38,8 @@ function toQuickReplySlots(chips?: readonly string[] | null): string[] {
 
 export function CatalogAssistantSettingsCard({
   initialSettings,
+  unresolvedQueries = [],
+  pausedWhatsappConversations = [],
 }: CatalogAssistantSettingsCardProps) {
   const [saved, setSaved] = useState<StoreAssistantSettings>(initialSettings)
   const [enabled, setEnabled] = useState(initialSettings.enabled)
@@ -345,6 +354,64 @@ export function CatalogAssistantSettingsCard({
           Guardar asistente
         </Button>
       </div>
+
+      {/* Analítica ligera de dudas derivadas a WhatsApp */}
+      <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[11px] font-bold text-gray-800">
+            Dudas frecuentes sin resolver (últimos 30 días)
+          </h3>
+          {unresolvedQueries.length > 0 && (
+            <span className="text-[10px] font-semibold text-gray-500">
+              Top {unresolvedQueries.length} recientes
+            </span>
+          )}
+        </div>
+        <p className="mt-0.5 text-[10px] text-gray-500">
+          Agrégalas a tus FAQs o políticas para que el asistente las responda
+          solo.
+        </p>
+
+        {unresolvedQueries.length === 0 ? (
+          <p className="mt-2 rounded-lg border border-dashed border-gray-200 bg-white px-3 py-2 text-[11px] text-gray-500">
+            Aún no hay preguntas derivadas a WhatsApp en los últimos 30 días.
+          </p>
+        ) : (
+          <ul className="mt-2.5 flex flex-col gap-1.5">
+            {unresolvedQueries.slice(0, 5).map((item) => (
+              <li
+                key={item.id}
+                className="flex items-start justify-between gap-2 rounded-lg border border-gray-200/80 bg-white px-2.5 py-2"
+              >
+                <p className="min-w-0 flex-1 text-[11px] leading-snug text-gray-800">
+                  “{item.queryText}”
+                </p>
+                <div className="flex shrink-0 items-center gap-1">
+                  {item.count > 1 && (
+                    <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-700">
+                      ×{item.count}
+                    </span>
+                  )}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      item.channel === 'whatsapp'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-indigo-50 text-indigo-700'
+                    }`}
+                  >
+                    {item.channel === 'whatsapp' ? 'WhatsApp' : 'Web'}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Panel de conversaciones de WhatsApp en espera */}
+      <WhatsappHandoffPanel
+        initialConversations={pausedWhatsappConversations}
+      />
     </section>
   )
 }

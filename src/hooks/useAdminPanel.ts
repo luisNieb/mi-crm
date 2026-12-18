@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { uploadProductPhoto } from '../lib/cloudinary-upload'
 import {
+  addStoreAssistantMessagesAction,
   createBannerTemplateAction,
   deleteBannerTemplateAction,
   toggleBannerStatusAction,
@@ -11,6 +12,7 @@ import {
   toggleStoreStatusAction,
   updateStoreAssistantLimitAction,
 } from '../app/actions/admin.actions'
+import type { AssistantMessageAddonPack } from '@/src/modules/catalog-ai/catalog-ai.addon-packs'
 import { StorePlan, SubscriptionStatus } from '../generated/prisma'
 
 
@@ -144,6 +146,34 @@ export function useAdminPanel() {
     return true
   }
 
+  const handleAddAssistantMessages = async (
+    storeId: string,
+    messagesToAdd: AssistantMessageAddonPack
+  ): Promise<
+    { success: true; monthlyMessageLimit: number } | { error: string }
+  > => {
+    setError(null)
+    setSuccessMsg(null)
+    try {
+      const res = await addStoreAssistantMessagesAction({
+        storeId,
+        messagesToAdd,
+      })
+      if ('error' in res && res.error) {
+        return { error: res.error }
+      }
+      if (!('monthlyMessageLimit' in res) || typeof res.monthlyMessageLimit !== 'number') {
+        return { error: 'No se pudo agregar el paquete de mensajes IA.' }
+      }
+      router.refresh()
+      return { success: true, monthlyMessageLimit: res.monthlyMessageLimit }
+    } catch {
+      return {
+        error: 'No se pudo conectar con el servidor para recargar mensajes.',
+      }
+    }
+  }
+
   return {
     bannerName,
     setBannerName,
@@ -161,5 +191,6 @@ export function useAdminPanel() {
     handleToggleStoreStatus,
     handleToggleStorePlan,
     handleUpdateAssistantLimit,
+    handleAddAssistantMessages,
   }
 }

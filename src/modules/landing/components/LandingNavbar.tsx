@@ -1,13 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Menu, Sparkles, X } from 'lucide-react'
-import { TRIAL_DAYS } from '@/src/modules/subsbriptions/plans'
+import { Menu, Sparkles, X } from 'lucide-react'
 
 interface LandingNavbarProps {
-  isAuthenticated: boolean
-  panelHref?: string
+  desktopAuth: ReactNode
+  mobileAuth: ReactNode
 }
 
 const NAV_LINKS = [
@@ -19,8 +18,8 @@ const NAV_LINKS = [
 ]
 
 export function LandingNavbar({
-  isAuthenticated,
-  panelHref = '/vender',
+  desktopAuth,
+  mobileAuth,
 }: LandingNavbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const closeMenu = () => setIsMenuOpen(false)
@@ -67,33 +66,7 @@ export function LandingNavbar({
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
-          {isAuthenticated ? (
-            <Link
-              href={panelHref}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C24D2B] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#A93E20]"
-            >
-              Ir a mi panel
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className="rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#1B2A28] transition-colors hover:bg-[#F3EDE4]"
-              >
-                Iniciar sesión
-              </Link>
-              <Link
-                href="/register"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C24D2B] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#A93E20]"
-              >
-                Probar {TRIAL_DAYS} días gratis
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </>
-          )}
-        </div>
+        <div className="hidden items-center gap-2 lg:flex">{desktopAuth}</div>
 
         <button
           type="button"
@@ -129,35 +102,11 @@ export function LandingNavbar({
             ))}
           </nav>
 
-          <div className="mt-4 flex flex-col gap-2 border-t border-[#E5DDD0] pt-4">
-            {isAuthenticated ? (
-              <Link
-                href={panelHref}
-                onClick={closeMenu}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C24D2B] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-[#A93E20]"
-              >
-                Ir a mi panel
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  onClick={closeMenu}
-                  className="rounded-xl border border-[#E5DDD0] bg-white px-4 py-3 text-center text-sm font-semibold text-[#1B2A28]"
-                >
-                  Iniciar sesión
-                </Link>
-                <Link
-                  href="/register"
-                  onClick={closeMenu}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C24D2B] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-[#A93E20]"
-                >
-                  Probar {TRIAL_DAYS} días gratis
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </Link>
-              </>
-            )}
+          <div
+            onClick={closeMenu}
+            className="mt-4 flex flex-col gap-2 border-t border-[#E5DDD0] pt-4"
+          >
+            {mobileAuth}
           </div>
         </div>
       )}

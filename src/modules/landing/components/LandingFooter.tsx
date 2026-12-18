@@ -1,3 +1,4 @@
+import { cacheLife } from 'next/cache'
 import Link from 'next/link'
 import { Sparkles } from 'lucide-react'
 
@@ -9,7 +10,10 @@ const FOOTER_LINKS = [
   { href: '#faq', label: 'Preguntas frecuentes' },
 ]
 
-export function LandingFooter() {
+export async function LandingFooter() {
+  'use cache'
+  cacheLife('days')
+
   const supportPhone =
     process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '5214451057644'
   const whatsappHref = `https://wa.me/${supportPhone}?text=${encodeURIComponent(

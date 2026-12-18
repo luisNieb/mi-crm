@@ -7,6 +7,14 @@ import { z } from 'zod'
 
 import { StorePlan, SubscriptionStatus } from '@/src/generated/prisma'
 import { invalidateCatalogAiContextCache } from '@/src/modules/catalog-ai/catalog-ai.context'
+import {
+  AddAssistantMessagesSchema,
+  type AddAssistantMessagesInput,
+} from '@/src/modules/catalog-ai/catalog-ai.schema'
+import {
+  PRO_ASSISTANT_MONTHLY_LIMIT,
+  isStorePro,
+} from '@/src/modules/subsbriptions/plans'
 
 
 
@@ -213,6 +221,66 @@ export async function updateStoreAssistantLimitAction(
         err instanceof Error
           ? err.message
           : 'No se pudo actualizar el límite mensual del asistente IA.',
+    }
+  }
+}
+
+export async function addStoreAssistantMessagesAction(
+  input: AddAssistantMessagesInput
+) {
+  try {
+    await requireSuperAdmin()
+    const parsed = AddAssistantMessagesSchema.safeParse(input)
+    if (!parsed.success) {
+      return {
+        error:
+          parsed.error.issues[0]?.message ?? 'Paquete de mensajes inválido.',
+      }
+    }
+
+    const store = await prisma.store.findUnique({
+      where: { id: parsed.data.storeId },
+      select: { id: true, plan: true },
+    })
+    if (!store) {
+      return { error: 'Tienda no encontrada.' }
+    }
+    if (!isStorePro(store.plan)) {
+      return {
+        error:
+          'Solo las tiendas con Plan Pro pueden recibir paquetes adicionales de mensajes IA.',
+      }
+    }
+
+    const updated = await prisma.storeAssistantConfig.upsert({
+      where: { storeId: store.id },
+      create: {
+        storeId: store.id,
+        enabled: false,
+        monthlyMessageLimit:
+          PRO_ASSISTANT_MONTHLY_LIMIT + parsed.data.messagesToAdd,
+      },
+      update: {
+        monthlyMessageLimit: { increment: parsed.data.messagesToAdd },
+      },
+      select: {
+        monthlyMessageLimit: true,
+      },
+    })
+
+    invalidateCatalogAiContextCache(store.id)
+    revalidatePath('/admin')
+    revalidatePath('/configuracion')
+    return {
+      success: true as const,
+      monthlyMessageLimit: updated.monthlyMessageLimit,
+    }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo agregar el paquete de mensajes IA.',
     }
   }
 }

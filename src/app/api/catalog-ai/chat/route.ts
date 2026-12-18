@@ -16,6 +16,7 @@ import {
   buildStoreWhatsAppFallbackUrl,
   generateCatalogChatReply,
 } from '@/src/modules/catalog-ai/catalog-ai.service'
+import { recordUnresolvedAssistantQuery } from '@/src/modules/catalog-ai/catalog-ai.analytics'
 
 export async function POST(req: NextRequest) {
   let consumedStoreId: string | null = null
@@ -121,6 +122,14 @@ export async function POST(req: NextRequest) {
       userMessage: message,
       history,
     })
+
+    if (result.suggestWhatsapp) {
+      void recordUnresolvedAssistantQuery({
+        storeId: context.storeId,
+        channel: 'web',
+        queryText: message,
+      })
+    }
 
     const recommendedProducts = await hydrateRecommendedProducts({
       storeId: context.storeId,

@@ -32,7 +32,11 @@ import { CatalogIdentityCard } from '@/src/modules/catalog/components/CatalogIde
 import { HeaderStyleSelector } from '@/src/modules/settings/components/HeaderStyleSelector'
 import { TicketSettingsCard } from '@/src/modules/tickets/TicketSettingsCard'
 import { CatalogAssistantSettingsCard } from '@/src/modules/catalog-ai/CatalogAssistantSettingsCard'
-import type { StoreAssistantSettings } from '@/src/modules/catalog-ai/catalog-ai.types'
+import type {
+  PausedWhatsappConversationItem,
+  StoreAssistantSettings,
+  UnresolvedAssistantQueryItem,
+} from '@/src/modules/catalog-ai/catalog-ai.types'
 import { PRO_ASSISTANT_MONTHLY_LIMIT } from '@/src/modules/subsbriptions/plans'
 
 interface StoreSettingsFormProps {
@@ -42,6 +46,8 @@ interface StoreSettingsFormProps {
   initialTables?: StoreTableSetupItem[]
   initialLoyalty?: LoyaltySettings
   initialAssistant?: StoreAssistantSettings
+  initialUnresolvedQueries?: UnresolvedAssistantQueryItem[]
+  initialPausedWhatsappConversations?: PausedWhatsappConversationItem[]
 }
 
 const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
@@ -79,6 +85,8 @@ export function StoreSettingsForm({
   initialTables = [],
   initialLoyalty = DEFAULT_LOYALTY_SETTINGS,
   initialAssistant = DEFAULT_ASSISTANT_SETTINGS,
+  initialUnresolvedQueries = [],
+  initialPausedWhatsappConversations = [],
 }: StoreSettingsFormProps) {
   const s = useStoreSettings(initialData)
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general')
@@ -536,7 +544,11 @@ export function StoreSettingsForm({
 
         <LoyaltySettingsCard initialSettings={initialLoyalty} />
 
-        <CatalogAssistantSettingsCard initialSettings={initialAssistant} />
+        <CatalogAssistantSettingsCard
+          initialSettings={initialAssistant}
+          unresolvedQueries={initialUnresolvedQueries}
+          pausedWhatsappConversations={initialPausedWhatsappConversations}
+        />
 
         <BusinessHoursCard
           enabled={s.businessHoursEnabled}

@@ -5,7 +5,11 @@
  * su identificador a esta unión y enviar el payload desde el caso de uso
  * correspondiente con `sendPushToStore`.
  */
-export type NotificationEventType = 'NEW_ORDER' | 'ORDER_READY' | 'LOW_STOCK'
+export type NotificationEventType =
+  | 'NEW_ORDER'
+  | 'ORDER_READY'
+  | 'LOW_STOCK'
+  | 'WHATSAPP_HANDOFF'
 
 /** Botón de acción que el service worker muestra en la notificación. */
 export interface StoreNotificationAction {

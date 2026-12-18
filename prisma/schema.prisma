@@ -232,6 +232,7 @@ model Store {
   cashExpenses           CashExpense[]
   assistantConfig        StoreAssistantConfig?
   whatsappConversations  WhatsappConversation[]
+  assistantUnresolvedQueries AssistantUnresolvedQuery[]
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -633,4 +634,15 @@ model WhatsappConversation {
 
   @@unique([storeId, customerPhone])
   @@index([storeId, lastMessageAt])
+}
+
+model AssistantUnresolvedQuery {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  channel   String
+  queryText String
+  createdAt DateTime @default(now())
+
+  @@index([storeId, createdAt])
 }

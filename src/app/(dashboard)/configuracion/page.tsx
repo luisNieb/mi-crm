@@ -18,6 +18,9 @@ import {
   normalizeSurfaceTheme,
 } from '@/src/modules/catalog/brand-theme'
 import { serializeStoreAssistantSettings } from '@/src/modules/catalog-ai/catalog-ai.context'
+import { getRecentUnresolvedAssistantQueries } from '@/src/modules/catalog-ai/catalog-ai.analytics'
+import { getPausedWhatsappConversations } from '@/src/modules/catalog-ai/catalog-ai.handoff'
+import { isStorePro } from '@/src/modules/subsbriptions/subscription'
 
 // Depende de la sesión y de la configuración de la tienda: render por request
 export const instant = false
@@ -29,52 +32,55 @@ export default async function ConfiguracionPage() {
   }
   guardStorePage(user, 'settings')
 
-  const [store, coupons, tables] = await Promise.all([
-    prisma.store.findUnique({
-      where: { id: user.store.id },
-      include: {
-        staff: {
-          orderBy: { createdAt: 'asc' },
+  const [store, coupons, tables, unresolvedQueries, pausedWhatsappConversations] =
+    await Promise.all([
+      prisma.store.findUnique({
+        where: { id: user.store.id },
+        include: {
+          staff: {
+            orderBy: { createdAt: 'asc' },
+              select: {
+              id: true,
+              name: true,
+              username: true,
+              active: true,
+              permissions: true,
+              createdAt: true,
+            },
+          },
+          assistantConfig: {
             select: {
-            id: true,
-            name: true,
-            username: true,
-            active: true,
-            permissions: true,
-            createdAt: true,
+              enabled: true,
+              welcomeMessage: true,
+              customInstructions: true,
+              quickReplyChips: true,
+              monthlyMessageLimit: true,
+              monthlyMessagesUsed: true,
+              usageResetAt: true,
+            },
           },
         },
-        assistantConfig: {
-          select: {
-            enabled: true,
-            welcomeMessage: true,
-            customInstructions: true,
-            quickReplyChips: true,
-            monthlyMessageLimit: true,
-            monthlyMessagesUsed: true,
-            usageResetAt: true,
-          },
+      }),
+      prisma.coupon.findMany({
+        where: { storeId: user.store.id },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          code: true,
+          discountType: true,
+          value: true,
+          minOrderAmount: true,
+          expiresAt: true,
+          maxUses: true,
+          usedCount: true,
+          active: true,
+          createdAt: true,
         },
-      },
-    }),
-    prisma.coupon.findMany({
-      where: { storeId: user.store.id },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        code: true,
-        discountType: true,
-        value: true,
-        minOrderAmount: true,
-        expiresAt: true,
-        maxUses: true,
-        usedCount: true,
-        active: true,
-        createdAt: true,
-      },
-    }),
-    listStoreTablesForSetup(user.store.id),
-  ])
+      }),
+      listStoreTablesForSetup(user.store.id),
+      getRecentUnresolvedAssistantQueries(user.store.id),
+      getPausedWhatsappConversations(user.store.id),
+    ])
 
   if (!store) {
     redirect('/login')
@@ -161,6 +167,12 @@ export default async function ConfiguracionPage() {
           plan: store.plan,
           config: store.assistantConfig,
         })}
+        initialUnresolvedQueries={
+          isStorePro(store.plan) ? unresolvedQueries : []
+        }
+        initialPausedWhatsappConversations={
+          isStorePro(store.plan) ? pausedWhatsappConversations : []
+        }
         initialCoupons={coupons.map((coupon) => ({
           id: coupon.id,
           code: coupon.code,

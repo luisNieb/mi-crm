@@ -5,6 +5,10 @@ import Link from 'next/link'
 import { Sparkles } from 'lucide-react'
 import { StorePlan, SubscriptionStatus } from '@/src/generated/prisma'
 import { useAdminPanel } from '@/src/hooks/useAdminPanel'
+import {
+  ASSISTANT_MESSAGE_ADDON_PACKS,
+  type AssistantMessageAddonPack,
+} from '@/src/modules/catalog-ai/catalog-ai.addon-packs'
 import { Input } from '@/src/components/ui/Input'
 import { Button } from '@/src/components/ui/Button'
 
@@ -89,28 +93,92 @@ export function AdminDashboardClient({
   )
   const [limitDraft, setLimitDraft] = useState('')
   const [isSavingLimit, setIsSavingLimit] = useState(false)
+  const [toppingUpTarget, setToppingUpTarget] = useState<{
+    storeId: string
+    pack: AssistantMessageAddonPack
+  } | null>(null)
+  const [limitOverrides, setLimitOverrides] = useState<
+    Record<string, { limit: number; baseLimit: number }>
+  >({})
+  const [addonFeedbackByStore, setAddonFeedbackByStore] = useState<
+    Record<string, { kind: 'success' | 'error'; message: string }>
+  >({})
 
   const activeStoresCount = stores.filter((s) => s.status === 'ACTIVE').length
   const proStoresCount = stores.filter((s) => s.plan === 'PRO').length
   const totalViews = stores.reduce((acc, s) => acc + s.viewsCount, 0)
   const totalLeads = stores.reduce((acc, s) => acc + s.whatsappClicks, 0)
 
-  const startEditingLimit = (store: AdminStoreItem) => {
-    setEditingLimitStoreId(store.id)
-    setLimitDraft(String(store.assistantMessageLimit))
+  const getDisplayedAssistantLimit = (store: AdminStoreItem): number => {
+    const override = limitOverrides[store.id]
+    return override && override.baseLimit === store.assistantMessageLimit
+      ? override.limit
+      : store.assistantMessageLimit
   }
 
-  const submitLimitUpdate = async (storeId: string) => {
+  const startEditingLimit = (store: AdminStoreItem) => {
+    setEditingLimitStoreId(store.id)
+    setLimitDraft(String(getDisplayedAssistantLimit(store)))
+  }
+
+  const submitLimitUpdate = async (store: AdminStoreItem) => {
     const parsed = Number(limitDraft.trim())
     if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100000) {
       return
     }
     setIsSavingLimit(true)
-    const ok = await admin.handleUpdateAssistantLimit(storeId, parsed)
+    const ok = await admin.handleUpdateAssistantLimit(store.id, parsed)
     setIsSavingLimit(false)
     if (ok) {
+      setLimitOverrides((prev) => ({
+        ...prev,
+        [store.id]: {
+          limit: parsed,
+          baseLimit: store.assistantMessageLimit,
+        },
+      }))
       setEditingLimitStoreId(null)
     }
+  }
+
+  const handleTopUpMessages = async (
+    store: AdminStoreItem,
+    pack: AssistantMessageAddonPack
+  ) => {
+    if (toppingUpTarget) return
+    setToppingUpTarget({ storeId: store.id, pack })
+    setAddonFeedbackByStore((prev) => {
+      if (!prev[store.id]) return prev
+      const next = { ...prev }
+      delete next[store.id]
+      return next
+    })
+
+    const result = await admin.handleAddAssistantMessages(store.id, pack)
+    setToppingUpTarget(null)
+
+    if ('error' in result) {
+      setAddonFeedbackByStore((prev) => ({
+        ...prev,
+        [store.id]: { kind: 'error', message: result.error },
+      }))
+      return
+    }
+
+    setLimitOverrides((prev) => ({
+      ...prev,
+      [store.id]: {
+        limit: result.monthlyMessageLimit,
+        baseLimit: store.assistantMessageLimit,
+      },
+    }))
+    setAddonFeedbackByStore((prev) => ({
+      ...prev,
+      [store.id]: {
+        kind: 'success',
+        message: `+${pack.toLocaleString('es-MX')} msgs aplicados · Nuevo límite: ${result.monthlyMessageLimit.toLocaleString('es-MX')}`,
+      },
+    }))
   }
 
   return (
@@ -307,6 +375,9 @@ export function AdminDashboardClient({
             const badge = getStoreStatusBadge(store)
             const trialEnd = formatTrialEnd(store.trialEndsAt)
             const isEditingLimit = editingLimitStoreId === store.id
+            const displayedLimit = getDisplayedAssistantLimit(store)
+            const addonFeedback = addonFeedbackByStore[store.id]
+            const isRowToppingUp = toppingUpTarget?.storeId === store.id
             const parsedDraft = Number(limitDraft.trim())
             const isDraftValid =
               limitDraft.trim() !== '' &&
@@ -353,7 +424,7 @@ export function AdminDashboardClient({
                         <Sparkles className="h-2.5 w-2.5" aria-hidden />
                         {store.assistantEnabled ? 'IA Activa' : 'IA Pausada'} ·{' '}
                         {store.assistantMessagesUsed.toLocaleString('es-MX')} /{' '}
-                        {store.assistantMessageLimit.toLocaleString('es-MX')} msgs
+                        {displayedLimit.toLocaleString('es-MX')} msgs
                       </span>
                     ) : (
                       <span className="rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-400">
@@ -371,6 +442,20 @@ export function AdminDashboardClient({
                       <> · Prueba termina: {trialEnd}</>
                     )}
                   </p>
+
+                  {addonFeedback && (
+                    <p
+                      role={addonFeedback.kind === 'error' ? 'alert' : 'status'}
+                      className={`mt-1.5 text-[11px] font-semibold ${
+                        addonFeedback.kind === 'error'
+                          ? 'text-red-600'
+                          : 'text-emerald-700'
+                      }`}
+                    >
+                      {addonFeedback.kind === 'success' ? '✓ ' : ''}
+                      {addonFeedback.message}
+                    </p>
+                  )}
 
                   {isEditingLimit && (
                     <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-2">
@@ -394,8 +479,8 @@ export function AdminDashboardClient({
                         type="button"
                         size="sm"
                         isLoading={isSavingLimit}
-                        disabled={!isDraftValid || isSavingLimit}
-                        onClick={() => void submitLimitUpdate(store.id)}
+                        disabled={!isDraftValid || isSavingLimit || isRowToppingUp}
+                        onClick={() => void submitLimitUpdate(store)}
                       >
                         Guardar
                       </Button>
@@ -412,12 +497,33 @@ export function AdminDashboardClient({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {store.plan === 'PRO' &&
+                    ASSISTANT_MESSAGE_ADDON_PACKS.map((pack) => {
+                      const isPackLoading =
+                        isRowToppingUp && toppingUpTarget?.pack === pack
+                      return (
+                        <Button
+                          key={pack}
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          isLoading={isPackLoading}
+                          disabled={
+                            admin.isPending || isSavingLimit || isRowToppingUp
+                          }
+                          onClick={() => void handleTopUpMessages(store, pack)}
+                          title={`Sumar +${pack.toLocaleString('es-MX')} mensajes IA este mes`}
+                        >
+                          +{pack.toLocaleString('es-MX')}
+                        </Button>
+                      )
+                    })}
                   {store.plan === 'PRO' && !isEditingLimit && (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      disabled={admin.isPending || isSavingLimit}
+                      disabled={admin.isPending || isSavingLimit || isRowToppingUp}
                       onClick={() => startEditingLimit(store)}
                     >
                       Cupo IA
@@ -427,7 +533,7 @@ export function AdminDashboardClient({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={admin.isPending || isSavingLimit}
+                    disabled={admin.isPending || isSavingLimit || isRowToppingUp}
                     onClick={() =>
                       admin.handleToggleStorePlan(
                         store.id,
@@ -440,7 +546,7 @@ export function AdminDashboardClient({
                   <select
                     aria-label={`Estado de suscripción para ${store.name}`}
                     value={store.status}
-                    disabled={admin.isPending || isSavingLimit}
+                    disabled={admin.isPending || isSavingLimit || isRowToppingUp}
                     onChange={(e) =>
                       admin.handleToggleStoreStatus(
                         store.id,

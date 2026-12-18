@@ -5,46 +5,25 @@ import {
 } from '@/src/modules/subsbriptions/subscription'
 import type {
   WhatsAppAgentAdapter,
-  WhatsAppChatMessage,
   WhatsAppConversationState,
   WhatsAppTenantBase,
 } from '@/src/modules/whatsapp-ai'
+import { recordUnresolvedAssistantQuery } from './catalog-ai.analytics'
 import { resolveStoreAssistantContext } from './catalog-ai.context'
+import { notifyWhatsappHandoff } from './catalog-ai.handoff'
 import {
   consumeStoreAssistantQuota,
   refundStoreAssistantQuota,
 } from './catalog-ai.rate-limit'
 import { generateCatalogChatReply } from './catalog-ai.service'
+import {
+  MAX_WHATSAPP_HISTORY_MESSAGES,
+  parseWhatsappHistoryJson,
+} from './whatsapp-history'
 
 export interface VitriniaWhatsAppTenant extends WhatsAppTenantBase {
   storeSlug: string
   storeName: string
-}
-
-const MAX_WHATSAPP_HISTORY_MESSAGES = 6
-
-function parseStoredHistory(rawJson: string): WhatsAppChatMessage[] {
-  try {
-    const parsed = JSON.parse(rawJson) as unknown
-    if (!Array.isArray(parsed)) return []
-
-    return parsed
-      .filter(
-        (entry): entry is { role: unknown; content: unknown } =>
-          Boolean(entry) && typeof entry === 'object'
-      )
-      .map((entry) => ({
-        role:
-          entry.role === 'assistant'
-            ? ('assistant' as const)
-            : ('user' as const),
-        content: typeof entry.content === 'string' ? entry.content.trim() : '',
-      }))
-      .filter((entry) => entry.content.length > 0)
-      .slice(-MAX_WHATSAPP_HISTORY_MESSAGES)
-  } catch {
-    return []
-  }
 }
 
 export const vitriniaWhatsAppAdapter: WhatsAppAgentAdapter<VitriniaWhatsAppTenant> =
@@ -125,7 +104,7 @@ export const vitriniaWhatsAppAdapter: WhatsAppAgentAdapter<VitriniaWhatsAppTenan
 
       return {
         botActive: existing.botActive,
-        history: parseStoredHistory(existing.historyJson),
+        history: parseWhatsappHistoryJson(existing.historyJson),
       }
     },
 
@@ -159,6 +138,18 @@ export const vitriniaWhatsAppAdapter: WhatsAppAgentAdapter<VitriniaWhatsAppTenan
           lastMessageAt: now,
         },
       })
+
+      if (!data.botActive) {
+        const lastUserMessage = [...data.history]
+          .reverse()
+          .find((entry) => entry.role === 'user')?.content
+
+        void notifyWhatsappHandoff({
+          storeId: tenantId,
+          customerPhone,
+          lastMessage: lastUserMessage,
+        })
+      }
     },
 
     async consumeQuota(tenantId: string): Promise<boolean> {
@@ -188,6 +179,14 @@ export const vitriniaWhatsAppAdapter: WhatsAppAgentAdapter<VitriniaWhatsAppTenan
         channel: 'whatsapp',
         customerName: message.contactName,
       })
+
+      if (result.suggestWhatsapp) {
+        void recordUnresolvedAssistantQuery({
+          storeId: context.storeId,
+          channel: 'whatsapp',
+          queryText: message.text,
+        })
+      }
 
       return {
         reply: result.reply,

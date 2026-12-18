@@ -8,6 +8,7 @@ import { prisma } from '@/src/lib/prisma'
 import { parseMexicoDateKey } from '@/src/lib/date-mx'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
+import { invalidateCatalogAiContextCache } from '@/src/modules/catalog-ai/catalog-ai.context'
 import { validateAndCalculateCoupon } from './coupon.calculations'
 import type { CouponCartValidationResult } from './coupon.types'
 
@@ -113,6 +114,7 @@ export async function createCouponAction(
       select: { id: true },
     })
 
+    invalidateCatalogAiContextCache(store.id)
     revalidatePath('/configuracion')
     return { success: true, couponId: coupon.id }
   } catch (err) {
@@ -148,6 +150,7 @@ export async function toggleCouponAction(
       data: { active: !coupon.active },
     })
 
+    invalidateCatalogAiContextCache(store.id)
     revalidatePath('/configuracion')
     return { success: true }
   } catch (err) {
@@ -177,6 +180,7 @@ export async function deleteCouponAction(
       return { error: 'Cupón no encontrado.' }
     }
 
+    invalidateCatalogAiContextCache(store.id)
     revalidatePath('/configuracion')
     return { success: true }
   } catch (err) {

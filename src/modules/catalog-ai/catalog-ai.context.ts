@@ -17,6 +17,11 @@ import {
 } from '@/src/modules/subsbriptions/subscription'
 import type { ColorVariant, SizeVariant } from '@/src/types/catalog'
 import { normalizeQuickReplyChips } from './catalog-ai.quick-replies'
+import {
+  formatActiveCouponsSummary,
+  formatLoyaltyProgramSummary,
+  type AssistantCouponCandidate,
+} from './catalog-ai.promotions'
 import type {
   CatalogChatMessage,
   RecommendedCatalogProduct,
@@ -64,6 +69,7 @@ interface CachedStoreCatalogContext {
   acceptOrdersWhenClosed: boolean
   storeMetaHeader: string
   categories: string[]
+  coupons: AssistantCouponCandidate[]
   products: SerializedCatalogProduct[]
 }
 
@@ -248,18 +254,13 @@ function buildStoreMetaHeader(store: {
       : 'Envío a domicilio disponible sin costo base indicado (y recolección en tienda).'
     : 'Solo recolección en tienda (envío a domicilio no habilitado en checkout).'
 
-  const loyaltyUnit = store.loyaltyType === 'POINTS' ? 'puntos' : 'sellos'
-  const loyaltyText = store.loyaltyEnabled
-    ? `Programa de lealtad activo: junta ${store.loyaltyTarget} ${loyaltyUnit}${
-        store.loyaltyRewardDescription
-          ? ` para obtener: ${store.loyaltyRewardDescription}`
-          : ''
-      }${
-        store.loyaltyRewardDiscount > 0
-          ? ` (descuento ${formatMoney(store.loyaltyRewardDiscount)} MXN)`
-          : ''
-      }.`
-    : null
+  const loyaltyText = formatLoyaltyProgramSummary({
+    loyaltyEnabled: store.loyaltyEnabled,
+    loyaltyType: store.loyaltyType,
+    loyaltyTarget: store.loyaltyTarget,
+    loyaltyRewardDescription: store.loyaltyRewardDescription,
+    loyaltyRewardDiscount: store.loyaltyRewardDiscount,
+  })
 
   const socialLinks = [
     store.instagramUrl ? `Instagram: ${store.instagramUrl}` : null,
@@ -426,6 +427,20 @@ async function fetchStoreCatalogContext(
         orderBy: { sortOrder: 'asc' },
         select: { name: true },
       },
+      coupons: {
+        where: { active: true },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          code: true,
+          discountType: true,
+          value: true,
+          minOrderAmount: true,
+          expiresAt: true,
+          maxUses: true,
+          usedCount: true,
+          active: true,
+        },
+      },
       products: {
         where: { isActive: true, isInternalSupply: false },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
@@ -566,6 +581,7 @@ async function fetchStoreCatalogContext(
       loyaltyRewardDiscount: store.loyaltyRewardDiscount,
     }),
     categories: categoryNames,
+    coupons: store.coupons,
     products: serializedProducts,
   }
 
@@ -617,6 +633,8 @@ export async function resolveStoreAssistantContext(params: {
     data.acceptOrdersWhenClosed
   )
 
+  const couponsSummary = formatActiveCouponsSummary(data.coupons, new Date())
+
   const categoriesLine =
     data.categories.length > 0
       ? `Categorías del catálogo (${data.categories.length}): ${data.categories.join(', ')}.`
@@ -637,6 +655,7 @@ export async function resolveStoreAssistantContext(params: {
   const catalogText = [
     data.storeMetaHeader,
     hoursSummary,
+    couponsSummary,
     categoriesLine,
     '',
     productsBlock,

@@ -1,5 +1,9 @@
 import { z } from 'zod'
 import {
+  ASSISTANT_MESSAGE_ADDON_PACKS,
+  isAllowedAssistantAddonPack,
+} from './catalog-ai.addon-packs'
+import {
   MAX_QUICK_REPLY_CHIP_LENGTH,
   MAX_QUICK_REPLY_CHIPS,
   normalizeQuickReplyChips,
@@ -87,4 +91,27 @@ export const UpdateCatalogAssistantSettingsSchema = z.object({
 
 export type UpdateCatalogAssistantSettingsInput = z.input<
   typeof UpdateCatalogAssistantSettingsSchema
+>
+
+export const AddAssistantMessagesSchema = z.object({
+  storeId: z.string().trim().min(1, 'Tienda inválida.'),
+  messagesToAdd: z
+    .number({ error: 'Paquete de mensajes inválido.' })
+    .int('El paquete debe ser un número entero.')
+    .positive('El paquete debe ser mayor a 0.')
+    .refine(isAllowedAssistantAddonPack, {
+      message: `Paquete no permitido. Opciones válidas: ${ASSISTANT_MESSAGE_ADDON_PACKS.join(', ')}.`,
+    }),
+})
+
+export type AddAssistantMessagesInput = z.input<
+  typeof AddAssistantMessagesSchema
+>
+
+export const ReactivateWhatsappBotSchema = z.object({
+  conversationId: z.string().trim().min(1, 'Conversación inválida.'),
+})
+
+export type ReactivateWhatsappBotInput = z.input<
+  typeof ReactivateWhatsappBotSchema
 >
