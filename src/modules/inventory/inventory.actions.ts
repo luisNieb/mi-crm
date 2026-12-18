@@ -11,6 +11,10 @@ import { ProductAddonDraftSchema, type ColorVariant } from '@/src/types/catalog'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 
+import {
+  ProductDescriptionSchema,
+  ProductNameSchema,
+} from './inventory.schema'
 import { getRawTotalProductStock } from './stock.service'
 import type {
   CreateInventoryItemActionResult,
@@ -50,17 +54,8 @@ const nullableImageUrl = z.preprocess(
 )
 
 const CreateInventoryItemBaseSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Escribe el nombre del producto o insumo.')
-    .max(120, 'El nombre es demasiado largo.'),
-  description: z
-    .string()
-    .trim()
-    .max(500, 'La descripción es demasiado larga.')
-    .optional()
-    .nullable(),
+  name: ProductNameSchema,
+  description: ProductDescriptionSchema,
   category: z
     .string()
     .trim()

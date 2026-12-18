@@ -8,6 +8,7 @@ export interface CatalogChatMessage {
 export interface PublicCatalogAssistantConfig {
   enabled: boolean
   welcomeMessage: string | null
+  quickReplyChips: string[]
 }
 
 export interface StoreAssistantSettings {
@@ -15,6 +16,7 @@ export interface StoreAssistantSettings {
   enabled: boolean
   welcomeMessage: string
   customInstructions: string
+  quickReplyChips: string[]
   monthlyMessageLimit: number
   monthlyMessagesUsed: number
   usageResetAt: string

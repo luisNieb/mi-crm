@@ -418,6 +418,7 @@ export function PublicCatalogClient({
           storeName={resolvedConfig.storeName}
           businessType={resolvedConfig.businessType}
           welcomeMessage={assistant.welcomeMessage}
+          quickReplyChips={assistant.quickReplyChips}
           primaryColor={primaryColor}
           surfaceTheme={normalizedTheme}
           whatsappFallbackUrl={whatsappFallbackUrl}

@@ -396,9 +396,11 @@ export function InventoryClientView({
           onSaved={(details) => {
             handleProductDetailsUpdated(detailsTarget.id, details)
             setNotice(
-              details.trackStock
-                ? 'Producto actualizado: ahora controla stock.'
-                : 'Producto actualizado: preparado / sin control de stock.'
+              details.trackStock !== detailsTarget.trackStock
+                ? details.trackStock
+                  ? 'Producto actualizado: ahora controla stock.'
+                  : 'Producto actualizado: preparado / sin control de stock.'
+                : 'Producto actualizado correctamente.'
             )
           }}
         />

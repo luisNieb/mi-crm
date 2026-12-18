@@ -312,7 +312,7 @@ export function InventoryProductCard({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onOpenDetailsModal(product)}
-                title="Editar descripción y tipo de inventario"
+                title="Editar nombre, descripción y tipo de inventario"
                 className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 cursor-pointer"
               >
                 <Pencil className="h-3 w-3" aria-hidden="true" />

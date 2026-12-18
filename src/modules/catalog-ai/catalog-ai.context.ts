@@ -16,6 +16,7 @@ import {
   isStorePro,
 } from '@/src/modules/subsbriptions/subscription'
 import type { ColorVariant, SizeVariant } from '@/src/types/catalog'
+import { normalizeQuickReplyChips } from './catalog-ai.quick-replies'
 import type {
   CatalogChatMessage,
   RecommendedCatalogProduct,
@@ -665,6 +666,7 @@ export function serializeStoreAssistantSettings(params: {
     enabled: boolean
     welcomeMessage: string | null
     customInstructions: string | null
+    quickReplyChips?: string[] | null
     monthlyMessageLimit: number
     monthlyMessagesUsed: number
     usageResetAt: Date
@@ -680,6 +682,7 @@ export function serializeStoreAssistantSettings(params: {
     enabled: config?.enabled ?? false,
     welcomeMessage: config?.welcomeMessage ?? '',
     customInstructions: config?.customInstructions ?? '',
+    quickReplyChips: normalizeQuickReplyChips(config?.quickReplyChips),
     monthlyMessageLimit:
       config?.monthlyMessageLimit ?? PRO_ASSISTANT_MONTHLY_LIMIT,
     monthlyMessagesUsed: effectiveUsed,

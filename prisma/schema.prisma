@@ -612,6 +612,7 @@ model StoreAssistantConfig {
   whatsappAccessToken   String?
   welcomeMessage        String?
   customInstructions    String?
+  quickReplyChips       String[] @default([])
   monthlyMessageLimit   Int      @default(500)
   monthlyMessagesUsed   Int      @default(0)
   usageResetAt          DateTime @default(now())

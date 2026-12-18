@@ -10,6 +10,7 @@ import {
   type SurfaceTheme,
 } from '@/src/modules/catalog/brand-theme'
 import type { PublicAddToCart } from '@/src/modules/catalog/product.types'
+import { resolveQuickReplyChips } from './catalog-ai.quick-replies'
 import {
   CATALOG_CHAT_MAX_HISTORY,
   CATALOG_CHAT_MAX_MESSAGE_LENGTH,
@@ -34,6 +35,7 @@ interface CatalogChatWidgetProps {
   storeName: string
   businessType: BusinessType
   welcomeMessage: string | null
+  quickReplyChips?: string[]
   primaryColor: string
   surfaceTheme: SurfaceTheme
   whatsappFallbackUrl: string | null
@@ -43,19 +45,13 @@ interface CatalogChatWidgetProps {
   onOpenProductDetail?: (product: RecommendedCatalogProduct) => void
 }
 
-const QUICK_REPLY_CHIPS = [
-  '¿Qué horarios tienen?',
-  '¿Hacen envíos?',
-  '¿Qué está en promo?',
-  'Recomiéndame algo popular',
-] as const
-
 export function CatalogChatWidget({
   storeId,
   storeSlug,
   storeName,
   businessType: _businessType,
   welcomeMessage,
+  quickReplyChips,
   primaryColor,
   surfaceTheme,
   whatsappFallbackUrl,
@@ -80,6 +76,11 @@ export function CatalogChatWidget({
       welcomeMessage?.trim() ||
       `¡Hola! Soy el asistente de ${storeName}. Pregúntame por precios, disponibilidad, envíos u horarios.`,
     [welcomeMessage, storeName]
+  )
+
+  const resolvedQuickReplyChips = useMemo(
+    () => resolveQuickReplyChips(quickReplyChips),
+    [quickReplyChips]
   )
 
   useEffect(() => {
@@ -327,7 +328,7 @@ export function CatalogChatWidget({
               {/* Sugerencias rápidas iniciales */}
               {!hasUserMessages && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {QUICK_REPLY_CHIPS.map((prompt) => (
+                  {resolvedQuickReplyChips.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"

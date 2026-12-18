@@ -57,6 +57,7 @@ const DEFAULT_ASSISTANT_SETTINGS: StoreAssistantSettings = {
   enabled: false,
   welcomeMessage: '',
   customInstructions: '',
+  quickReplyChips: [],
   monthlyMessageLimit: PRO_ASSISTANT_MONTHLY_LIMIT,
   monthlyMessagesUsed: 0,
   usageResetAt: '',

@@ -12,6 +12,7 @@ import {
   isStorePro,
 } from '@/src/modules/subsbriptions/subscription'
 import { invalidateCatalogAiContextCache } from './catalog-ai.context'
+import { normalizeQuickReplyChips } from './catalog-ai.quick-replies'
 import {
   UpdateCatalogAssistantSettingsSchema,
   type UpdateCatalogAssistantSettingsInput,
@@ -64,17 +65,20 @@ export async function updateCatalogAssistantSettingsAction(
         enabled: data.enabled,
         welcomeMessage: data.welcomeMessage,
         customInstructions: data.customInstructions,
+        quickReplyChips: data.quickReplyChips,
         monthlyMessageLimit: PRO_ASSISTANT_MONTHLY_LIMIT,
       },
       update: {
         enabled: data.enabled,
         welcomeMessage: data.welcomeMessage,
         customInstructions: data.customInstructions,
+        quickReplyChips: data.quickReplyChips,
       },
       select: {
         enabled: true,
         welcomeMessage: true,
         customInstructions: true,
+        quickReplyChips: true,
         monthlyMessageLimit: true,
         monthlyMessagesUsed: true,
         usageResetAt: true,
@@ -95,6 +99,7 @@ export async function updateCatalogAssistantSettingsAction(
         enabled: saved.enabled,
         welcomeMessage: saved.welcomeMessage ?? '',
         customInstructions: saved.customInstructions ?? '',
+        quickReplyChips: normalizeQuickReplyChips(saved.quickReplyChips),
         monthlyMessageLimit: saved.monthlyMessageLimit,
         monthlyMessagesUsed: effectiveUsed,
         usageResetAt: saved.usageResetAt.toISOString(),

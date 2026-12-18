@@ -49,6 +49,7 @@ export default async function ConfiguracionPage() {
             enabled: true,
             welcomeMessage: true,
             customInstructions: true,
+            quickReplyChips: true,
             monthlyMessageLimit: true,
             monthlyMessagesUsed: true,
             usageResetAt: true,

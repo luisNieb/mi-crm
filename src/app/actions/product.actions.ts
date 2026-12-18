@@ -15,6 +15,11 @@ import {
 import { getCurrentUser } from '@/src/lib/auth'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
+import { invalidateCatalogAiContextCache } from '@/src/modules/catalog-ai/catalog-ai.context'
+import {
+  UpdateProductDetailsSchema,
+  type UpdateProductDetailsInput,
+} from '@/src/modules/inventory/inventory.schema'
 
 
 const DEFAULT_ACTION_ERROR =
@@ -484,33 +489,21 @@ export async function toggleProductTrackStockAction(
   }
 }
 
-// 3.6. Editar descripción y tipo de inventario (con stock / preparado)
-const UpdateProductDetailsSchema = z.object({
-  productId: z.string().min(1, 'Producto inválido.'),
-  description: z
-    .string()
-    .trim()
-    .max(500, 'La descripción no puede superar los 500 caracteres.')
-    .optional()
-    .nullable(),
-  trackStock: z.boolean({ error: 'El tipo de inventario no es válido.' }),
-})
-
+// 3.6. Editar nombre, descripción y tipo de inventario (con stock / preparado)
 export type UpdateProductDetailsResult = ActionResult<{
+  name: string
   description: string | null
   trackStock: boolean
 }>
 
-export async function updateProductDetailsAction(input: {
-  productId: string
-  description: string | null
-  trackStock: boolean
-}): Promise<UpdateProductDetailsResult> {
+export async function updateProductDetailsAction(
+  input: UpdateProductDetailsInput
+): Promise<UpdateProductDetailsResult> {
   const parsed = UpdateProductDetailsSchema.safeParse(input)
   if (!parsed.success) return validationFailure(parsed.error)
 
-  const { productId, description, trackStock } = parsed.data
-  const nextDescription = description?.trim() || null
+  const { productId, name, description, trackStock } = parsed.data
+  const nextDescription = description ?? null
 
   try {
     const store = await getAuthorizedStore()
@@ -540,21 +533,23 @@ export async function updateProductDetailsAction(input: {
     }
 
     await prisma.product.update({
-      where: { id: product.id },
+      where: { id: product.id, storeId: store.id },
       data: {
+        name,
         description: nextDescription,
         trackStock,
         ...(nextVariants ? { variants: nextVariants } : {}),
       },
     })
 
+    invalidateCatalogAiContextCache(store.id)
     revalidatePath('/inventario')
     revalidatePath('/vender')
     revalidatePath('/mesas')
     revalidatePath('/pedidos')
     revalidatePath('/dashboard')
     revalidatePath(`/${store.slug}`)
-    return { success: true, description: nextDescription, trackStock }
+    return { success: true, name, description: nextDescription, trackStock }
   } catch (error) {
     return failure(error)
   }

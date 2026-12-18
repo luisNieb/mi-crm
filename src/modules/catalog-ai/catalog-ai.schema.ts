@@ -1,4 +1,9 @@
 import { z } from 'zod'
+import {
+  MAX_QUICK_REPLY_CHIP_LENGTH,
+  MAX_QUICK_REPLY_CHIPS,
+  normalizeQuickReplyChips,
+} from './catalog-ai.quick-replies'
 
 export const CATALOG_CHAT_MAX_MESSAGE_LENGTH = 400
 export const CATALOG_CHAT_MAX_HISTORY = 6
@@ -49,6 +54,24 @@ const optionalNormalizedText = (max: number, label: string) =>
       return trimmed ? trimmed : null
     })
 
+export const QuickReplyChipSchema = z
+  .string()
+  .trim()
+  .max(
+    MAX_QUICK_REPLY_CHIP_LENGTH,
+    `Cada pregunta rápida puede tener máximo ${MAX_QUICK_REPLY_CHIP_LENGTH} caracteres.`
+  )
+
+export const QuickReplyChipsSchema = z
+  .array(QuickReplyChipSchema)
+  .max(
+    MAX_QUICK_REPLY_CHIPS,
+    `Puedes configurar máximo ${MAX_QUICK_REPLY_CHIPS} preguntas rápidas.`
+  )
+  .optional()
+  .nullable()
+  .transform((chips) => normalizeQuickReplyChips(chips))
+
 export const UpdateCatalogAssistantSettingsSchema = z.object({
   enabled: z.boolean(),
   welcomeMessage: optionalNormalizedText(
@@ -59,6 +82,7 @@ export const UpdateCatalogAssistantSettingsSchema = z.object({
     ASSISTANT_INSTRUCTIONS_MAX_LENGTH,
     'Las instrucciones y políticas'
   ),
+  quickReplyChips: QuickReplyChipsSchema,
 })
 
 export type UpdateCatalogAssistantSettingsInput = z.input<

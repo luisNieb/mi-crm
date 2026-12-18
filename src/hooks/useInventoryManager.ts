@@ -118,10 +118,10 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
     }
   }
 
-  // 1.8. Actualización instantánea tras editar descripción / tipo de inventario
+  // 1.8. Actualización instantánea tras editar nombre, descripción / tipo de inventario
   const handleProductDetailsUpdated = (
     productId: string,
-    details: { description: string | null; trackStock: boolean }
+    details: { name: string; description: string | null; trackStock: boolean }
   ) => {
     setError(null)
     setProducts((prev) =>
@@ -129,6 +129,7 @@ export function useInventoryManager(initialProducts: InventoryProduct[]) {
         if (product.id !== productId) return product
         return {
           ...product,
+          name: details.name,
           description: details.description,
           trackStock: details.trackStock,
           variants: details.trackStock

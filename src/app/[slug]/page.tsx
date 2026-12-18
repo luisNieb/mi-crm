@@ -17,6 +17,7 @@ import { normalizeCatalogHeaderStyle } from '@/src/modules/catalog/header-styles
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { evaluateTrialState, isStorePro } from '@/src/modules/subsbriptions/subscription'
+import { resolveQuickReplyChips } from '@/src/modules/catalog-ai/catalog-ai.quick-replies'
 import {
   evaluateStoreSchedule,
   parseWeeklyBusinessHours,
@@ -79,6 +80,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
         select: {
           enabled: true,
           welcomeMessage: true,
+          quickReplyChips: true,
         },
       },
       products: {
@@ -263,6 +265,9 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
               isStorePro(store.plan) &&
               Boolean(store.assistantConfig?.enabled),
             welcomeMessage: store.assistantConfig?.welcomeMessage ?? null,
+            quickReplyChips: resolveQuickReplyChips(
+              store.assistantConfig?.quickReplyChips
+            ),
           }}
         />
       </main>

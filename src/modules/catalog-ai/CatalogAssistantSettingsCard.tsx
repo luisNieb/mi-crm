@@ -6,6 +6,12 @@ import { Lock, Sparkles } from 'lucide-react'
 import { Button } from '@/src/components/ui/Button'
 import { updateCatalogAssistantSettingsAction } from './catalog-ai.actions'
 import {
+  DEFAULT_QUICK_REPLY_CHIPS,
+  MAX_QUICK_REPLY_CHIP_LENGTH,
+  MAX_QUICK_REPLY_CHIPS,
+  normalizeQuickReplyChips,
+} from './catalog-ai.quick-replies'
+import {
   ASSISTANT_INSTRUCTIONS_MAX_LENGTH,
   ASSISTANT_WELCOME_MAX_LENGTH,
 } from './catalog-ai.schema'
@@ -13,6 +19,14 @@ import type { StoreAssistantSettings } from './catalog-ai.types'
 
 interface CatalogAssistantSettingsCardProps {
   initialSettings: StoreAssistantSettings
+}
+
+function toQuickReplySlots(chips?: readonly string[] | null): string[] {
+  const normalized = normalizeQuickReplyChips(chips)
+  return Array.from(
+    { length: MAX_QUICK_REPLY_CHIPS },
+    (_, index) => normalized[index] ?? ''
+  )
 }
 
 export function CatalogAssistantSettingsCard({
@@ -26,22 +40,54 @@ export function CatalogAssistantSettingsCard({
   const [customInstructions, setCustomInstructions] = useState(
     initialSettings.customInstructions
   )
+  const [quickReplyChips, setQuickReplyChips] = useState<string[]>(() =>
+    toQuickReplySlots(initialSettings.quickReplyChips)
+  )
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
-  const isDirty = useMemo(
-    () =>
+  const normalizedChips = useMemo(
+    () => normalizeQuickReplyChips(quickReplyChips),
+    [quickReplyChips]
+  )
+  const savedNormalizedChips = useMemo(
+    () => normalizeQuickReplyChips(saved.quickReplyChips),
+    [saved.quickReplyChips]
+  )
+
+  const isDirty = useMemo(() => {
+    const chipsChanged =
+      normalizedChips.length !== savedNormalizedChips.length ||
+      normalizedChips.some((chip, idx) => chip !== savedNormalizedChips[idx])
+
+    return (
       enabled !== saved.enabled ||
       welcomeMessage.trim() !== saved.welcomeMessage.trim() ||
-      customInstructions.trim() !== saved.customInstructions.trim(),
-    [enabled, welcomeMessage, customInstructions, saved]
-  )
+      customInstructions.trim() !== saved.customInstructions.trim() ||
+      chipsChanged
+    )
+  }, [
+    enabled,
+    welcomeMessage,
+    customInstructions,
+    normalizedChips,
+    savedNormalizedChips,
+    saved,
+  ])
 
   const limit = Math.max(1, saved.monthlyMessageLimit)
   const used = Math.max(0, saved.monthlyMessagesUsed)
   const usageRatio = Math.min(1, used / limit)
   const usagePercent = Math.round(usageRatio * 100)
+
+  const handleChipChange = (index: number, value: string) => {
+    setQuickReplyChips((prev) =>
+      prev.map((item, idx) => (idx === index ? value : item))
+    )
+    setError(null)
+    setSuccess(null)
+  }
 
   const handleSave = () => {
     if (isPending || !saved.isPro) return
@@ -53,6 +99,7 @@ export function CatalogAssistantSettingsCard({
         enabled,
         welcomeMessage: welcomeMessage.trim() || null,
         customInstructions: customInstructions.trim() || null,
+        quickReplyChips: normalizedChips,
       })
 
       if ('error' in result) {
@@ -64,6 +111,7 @@ export function CatalogAssistantSettingsCard({
       setEnabled(result.settings.enabled)
       setWelcomeMessage(result.settings.welcomeMessage)
       setCustomInstructions(result.settings.customInstructions)
+      setQuickReplyChips(toQuickReplySlots(result.settings.quickReplyChips))
       setSuccess('Asistente IA guardado.')
       setTimeout(() => setSuccess(null), 3000)
     })
@@ -227,6 +275,40 @@ export function CatalogAssistantSettingsCard({
               {customInstructions.length}/{ASSISTANT_INSTRUCTIONS_MAX_LENGTH}{' '}
               caracteres. El asistente usará estos datos junto con tu catálogo
               en vivo.
+            </p>
+          </div>
+
+          <div>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="block text-[11px] font-semibold text-gray-600">
+                Preguntas rápidas del chat
+              </span>
+              <span className="text-[10px] text-gray-400">
+                Máx. {MAX_QUICK_REPLY_CHIP_LENGTH} caracteres c/u
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {DEFAULT_QUICK_REPLY_CHIPS.map((placeholder, index) => (
+                <input
+                  key={placeholder}
+                  id={`assistant-quick-chip-${index + 1}`}
+                  type="text"
+                  maxLength={MAX_QUICK_REPLY_CHIP_LENGTH}
+                  value={quickReplyChips[index] ?? ''}
+                  onChange={(event) =>
+                    handleChipChange(index, event.target.value)
+                  }
+                  placeholder={placeholder}
+                  aria-label={`Pregunta rápida ${index + 1}`}
+                  className="h-9 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                />
+              ))}
+            </div>
+
+            <p className="mt-1.5 text-[10px] text-gray-500">
+              Si dejas estos campos vacíos, se mostrarán las preguntas sugeridas
+              por defecto.
             </p>
           </div>
         </div>
