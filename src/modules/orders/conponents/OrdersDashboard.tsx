@@ -1,6 +1,5 @@
 'use client'
 
-import { SalesAssistantModal } from '@/src/modules/analytics-ai/SalesAssistantModal'
 import { useCallback, useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -32,7 +31,6 @@ import {
   type PaymentMethod,
 } from '../payment-method'
 import { PaymentMethodSelector } from '../PaymentMethodSelector'
-import { buildSalesCsv } from '../sales-export'
 import { formatSelectedAddonsInline } from '@/src/lib/addons'
 
 export type { SerializedOrder } from '../order.types'
@@ -44,19 +42,15 @@ interface OrdersDashboardProps {
   orders: SerializedOrder[]
   catalogProducts: CatalogProductOption[]
   ticketSettings: StoreTicketSettings
-  storeSlug: string
-  canExportSales: boolean
+  canViewReports: boolean
   dateFilter: {
     selectedDateKey: string
     todayDateKey: string
     yesterdayDateKey: string
   }
-  kpis: {
-    todayTotal: number
-    last7DaysTotal: number
-    monthTotal: number
-    preparingCount: number
-    preparingAmount: number
+  preparing: {
+    count: number
+    amount: number
   }
   pagination: {
     page: number
@@ -69,7 +63,6 @@ interface OrdersDashboardProps {
     paymentMethod: string
   }
   selectedDayTotal: number
-  onOpenAiAssistant?: () => void
 }
 
 function formatDateKey(dateKey: string) {
@@ -82,14 +75,12 @@ export function OrdersDashboard({
   ticketSettings,
   orders,
   catalogProducts,
-  storeSlug,
-  canExportSales,
+  canViewReports,
   dateFilter,
-  kpis,
+  preparing,
   pagination,
   filters,
   selectedDayTotal,
-  onOpenAiAssistant,
 }: OrdersDashboardProps) {
   const router = useRouter()
   const pathname = usePathname()
@@ -119,8 +110,6 @@ export function OrdersDashboard({
     isOrderAlreadyPaid(order)
       ? order.paymentMethod ?? 'CASH'
       : paymentMethods[order.id] ?? order.paymentMethod ?? 'CASH'
-  //analitics
-  const [isAiModalOpen, setIsAiModalOpen] = useState(false)
 
   //receipt
   const [receiptOrder, setReceiptOrder] = useState<SerializedOrder | null>(null)
@@ -286,19 +275,6 @@ export function OrdersDashboard({
     })
   }
 
-  const handleExportCsv = () => {
-    const csv = buildSalesCsv(completedOrders)
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `ventas-${storeSlug}-${dateFilter.selectedDateKey}.csv`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-
   return (
     <div className="flex flex-col gap-4 pb-10">
       {/* Header horizontal */}
@@ -331,14 +307,13 @@ export function OrdersDashboard({
             {isRefreshing ? 'Actualizando…' : '↻ Actualizar'}
           </Button>
 
-          {canExportSales && (
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 cursor-pointer"
+          {canViewReports && (
+            <Link
+              href="/reportes"
+              className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50"
             >
-              Exportar CSV
-            </button>
+              Ver reportes →
+            </Link>
           )}
         </div>
       </div>
@@ -361,67 +336,19 @@ export function OrdersDashboard({
         </div>
       )}
 
-      {/* Fila superior de resumen: KPIs + Asistente IA */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
-              <span className="text-[11px] text-gray-500">Hoy</span>
-              <p className="mt-0.5 text-base font-extrabold text-gray-900">
-                ${kpis.todayTotal.toLocaleString('es-MX')}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
-              <span className="text-[11px] text-gray-500">7 días</span>
-              <p className="mt-0.5 text-base font-extrabold text-gray-900">
-                ${kpis.last7DaysTotal.toLocaleString('es-MX')}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-2xs">
-              <span className="text-[11px] text-gray-500">Este mes</span>
-              <p className="mt-0.5 text-base font-extrabold text-emerald-600">
-                ${kpis.monthTotal.toLocaleString('es-MX')}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {!onOpenAiAssistant && (
-          <div className="lg:col-span-5">
-            <button
-              type="button"
-              onClick={() => setIsAiModalOpen(true)}
-              className="flex h-full w-full items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-left transition-colors hover:bg-indigo-100/70 cursor-pointer"
-            >
-              <div>
-                <p className="text-xs font-extrabold text-indigo-950">
-                  ✨ Preguntar a mis ventas (Voz o Texto)
-                </p>
-                <p className="text-[11px] text-indigo-700">
-                  Ej. &ldquo;Dame el resumen de ventas de los últimos 5 días&rdquo;
-                </p>
-              </div>
-              <span className="shrink-0 rounded-xl bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white">
-                Consultar
-              </span>
-            </button>
-          </div>
-        )}
-      </div>
-
       {/* Indicador separado: comandas que aún no son ingresos */}
-      {kpis.preparingCount > 0 && (
+      {preparing.count > 0 && (
         <Link
           href="/pedidos"
           className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 transition-colors hover:bg-amber-100/80"
         >
           <div className="min-w-0">
             <p className="text-xs font-extrabold text-amber-950">
-              🍳 {kpis.preparingCount}{' '}
-              {kpis.preparingCount === 1 ? 'pedido' : 'pedidos'} por preparar
+              🍳 {preparing.count}{' '}
+              {preparing.count === 1 ? 'pedido' : 'pedidos'} por preparar
             </p>
             <p className="mt-0.5 text-[11px] text-amber-700">
-              ${kpis.preparingAmount.toLocaleString('es-MX')} en comandas · no se
+              ${preparing.amount.toLocaleString('es-MX')} en comandas · no se
               contabiliza como ingreso hasta marcarlas terminadas.
             </p>
           </div>
@@ -849,10 +776,6 @@ export function OrdersDashboard({
           pageSize={pagination.pageSize}
           totalItems={pagination.totalItems}
         />
-      )}
-
-      {isAiModalOpen && (
-        <SalesAssistantModal onClose={() => setIsAiModalOpen(false)} />
       )}
 
        {/* receiptOrder */}

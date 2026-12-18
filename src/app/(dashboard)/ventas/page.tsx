@@ -1,9 +1,7 @@
 import { getCurrentUser } from '@/src/lib/auth'
 import {
   getMexicoDateKey,
-  getMexicoDayBounds,
   getMexicoDayStart,
-  getMexicoMonthStart,
   parseMexicoDateKey,
 } from '@/src/lib/date-mx'
 import {
@@ -12,12 +10,10 @@ import {
   parsePageParam,
   type SearchParamValue,
 } from '@/src/lib/pagination'
+import { hasPermission } from '@/src/lib/permissions'
 import { prisma } from '@/src/lib/prisma'
 import { OrdersDashboard } from '@/src/modules/orders/conponents/OrdersDashboard'
-import {
-  canExportSales,
-  guardStorePage,
-} from '@/src/modules/auth/store-permissions'
+import { guardStorePage } from '@/src/modules/auth/store-permissions'
 import { parseSelectedAddonsSnapshot } from '@/src/lib/addons'
 import { ColorVariant } from '@/src/types/catalog'
 import type { PaymentMethod } from '@/src/modules/orders/payment-method'
@@ -69,11 +65,8 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
   const paymentFilter = parsePaymentMethod(params.metodo)
 
   const now = new Date()
-  const today = getMexicoDayBounds(now)
   const todayDateKey = getMexicoDateKey(now)
   const yesterdayDateKey = getMexicoDateKey(getMexicoDayStart(now, -1))
-  const sevenDaysStart = getMexicoDayStart(now, -6)
-  const monthStart = getMexicoMonthStart(now)
 
   const orderInclude = {
     items: true,
@@ -128,36 +121,6 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
     AND: filterConditions,
   }
 
-  const todayWhere: Prisma.OrderWhereInput = {
-    storeId,
-    status: 'COMPLETED',
-    OR: [
-      { confirmedAt: { gte: today.start, lte: today.end } },
-      {
-        confirmedAt: null,
-        createdAt: { gte: today.start, lte: today.end },
-      },
-    ],
-  }
-
-  const last7DaysWhere: Prisma.OrderWhereInput = {
-    storeId,
-    status: 'COMPLETED',
-    OR: [
-      { confirmedAt: { gte: sevenDaysStart } },
-      { confirmedAt: null, createdAt: { gte: sevenDaysStart } },
-    ],
-  }
-
-  const monthWhere: Prisma.OrderWhereInput = {
-    storeId,
-    status: 'COMPLETED',
-    OR: [
-      { confirmedAt: { gte: monthStart } },
-      { confirmedAt: null, createdAt: { gte: monthStart } },
-    ],
-  }
-
   const skip = (page - 1) * limit
 
   const [
@@ -166,9 +129,6 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
     historyOrders,
     historyCount,
     historySummary,
-    todaySummary,
-    last7DaysSummary,
-    monthSummary,
     products,
     preparingSummary,
   ] = await Promise.all([
@@ -176,7 +136,6 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
       where: { id: storeId },
       select: {
         name: true,
-        slug: true,
         businessType: true,
         whatsappNumber: true,
         primaryColor: true,
@@ -211,19 +170,6 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
     prisma.order.count({ where: historyWhere }),
     prisma.order.aggregate({
       where: historyWhere,
-      _sum: { totalAmount: true },
-    }),
-    // KPIs exactos con aggregate, independientes de la página visible.
-    prisma.order.aggregate({
-      where: todayWhere,
-      _sum: { totalAmount: true },
-    }),
-    prisma.order.aggregate({
-      where: last7DaysWhere,
-      _sum: { totalAmount: true },
-    }),
-    prisma.order.aggregate({
-      where: monthWhere,
       _sum: { totalAmount: true },
     }),
     prisma.product.findMany({
@@ -262,9 +208,6 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
     })
   }
 
-  const todayTotal = Number(todaySummary._sum.totalAmount ?? 0)
-  const last7DaysTotal = Number(last7DaysSummary._sum.totalAmount ?? 0)
-  const monthTotal = Number(monthSummary._sum.totalAmount ?? 0)
   const selectedDayTotal = Number(historySummary._sum.totalAmount ?? 0)
   const preparingCount = preparingSummary._count._all
   const preparingAmount = Number(preparingSummary._sum.totalAmount ?? 0)
@@ -329,8 +272,7 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
     <div className="w-full">
       <OrdersDashboard
         ticketSettings={mapStoreToTicketSettings(store)}
-        storeSlug={store.slug}
-        canExportSales={canExportSales(user)}
+        canViewReports={hasPermission(user, 'sales')}
         orders={serializedOrders}
         catalogProducts={catalogProducts}
         dateFilter={{
@@ -338,12 +280,9 @@ export default async function VentasPage({ searchParams }: VentasPageProps) {
           todayDateKey,
           yesterdayDateKey,
         }}
-        kpis={{
-          todayTotal,
-          last7DaysTotal,
-          monthTotal,
-          preparingCount,
-          preparingAmount,
+        preparing={{
+          count: preparingCount,
+          amount: preparingAmount,
         }}
         pagination={{
           page: resolvedPage,
