@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 
 import { Button } from '@/src/components/ui/Button'
@@ -7,7 +8,6 @@ import { useCashRegister } from '@/src/hooks/useCashRegister'
 import { FinancialSummaryCards } from '@/src/modules/finance/FinancialSummaryCards'
 import type { FinancialSummary } from '@/src/modules/finance/finance.types'
 import { CashExpenseModal } from './CashExpenseModal'
-import { ClosedShiftsHistory } from './ClosedShiftsHistory'
 import { formatMexicoDateTime, formatMoney } from './cash.format'
 import { TicketPreviewModal } from '@/src/components/shared/TicketPreviewModal'
 import { mapCashShiftToShiftReport } from '@/src/modules/tickets/ticket.mappers'
@@ -19,11 +19,7 @@ import type { SerializedCashShift, ShiftSummary } from './cash.types'
 
 interface CashRegisterViewProps {
   activeShift: SerializedCashShift | null
-  closedShifts: SerializedCashShift[]
-  closedShiftsTotal: number
-  /** Día filtrado (`YYYY-MM-DD`) o `null` para los últimos 3 cortes. */
-  selectedDate: string | null
-  todayDateKey: string
+  canViewReports: boolean
   financialSummary: FinancialSummary
   ticketSettings: StoreTicketSettings
 }
@@ -206,16 +202,15 @@ function ShiftMovementsCard({ shift }: { shift: SerializedCashShift }) {
 
 export function CashRegisterView({
   activeShift,
-  closedShifts,
-  closedShiftsTotal,
-  selectedDate,
-  todayDateKey,
+  canViewReports,
   financialSummary,
   ticketSettings,
 }: CashRegisterViewProps) {
   const expectedCash = activeShift?.summary.expectedCash ?? 0
   const [activeTab, setActiveTab] = useState<'SHIFT' | 'MONTH'>('SHIFT')
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false)
+  const [lastClosedShift, setLastClosedShift] =
+    useState<SerializedCashShift | null>(null)
   const [shiftReportTarget, setShiftReportTarget] =
     useState<ShiftReportTicketData | null>(null)
   const {
@@ -261,22 +256,32 @@ export function CashRegisterView({
               de caja.
             </p>
           </div>
-          {activeShift ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Turno abierto · {formatMexicoDateTime(activeShift.openedAt)}
-            </span>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-              onClick={() => setIsExpenseModalOpen(true)}
-            >
-              Gasto operativo
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {canViewReports && (
+              <Link
+                href="/reportes"
+                className="inline-flex h-8 items-center rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700 transition-colors hover:bg-gray-50"
+              >
+                Ver historial de cortes en Reportes →
+              </Link>
+            )}
+            {activeShift ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Turno abierto · {formatMexicoDateTime(activeShift.openedAt)}
+              </span>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                onClick={() => setIsExpenseModalOpen(true)}
+              >
+                Gasto operativo
+              </Button>
+            )}
+          </div>
         </div>
 
         {activeShift && (
@@ -316,17 +321,34 @@ export function CashRegisterView({
           <div
             role="status"
             aria-live="polite"
-            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800"
           >
             <span>✅ {notice}</span>
-            <button
-              type="button"
-              onClick={dismissNotice}
-              aria-label="Cerrar aviso"
-              className="shrink-0 cursor-pointer text-emerald-600 hover:text-emerald-800"
-            >
-              ✕
-            </button>
+            <div className="flex items-center gap-2">
+              {lastClosedShift && !activeShift && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 border-emerald-300 bg-white px-2.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                  onClick={() =>
+                    setShiftReportTarget(
+                      mapCashShiftToShiftReport(lastClosedShift)
+                    )
+                  }
+                >
+                  Imprimir Corte Z
+                </Button>
+              )}
+              <button
+                type="button"
+                onClick={dismissNotice}
+                aria-label="Cerrar aviso"
+                className="shrink-0 cursor-pointer text-emerald-600 hover:text-emerald-800"
+              >
+                ✕
+              </button>
+            </div>
           </div>
         )}
 
@@ -363,90 +385,80 @@ export function CashRegisterView({
 
         {activeTab === 'SHIFT' ? (
           !activeShift ? (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,480px)_1fr] lg:items-start">
-            <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
-              <h2 className="text-base font-extrabold text-gray-900">
-                Abrir turno
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Ingresa el fondo inicial con el que empiezas a operar la caja.
-                Todas las ventas en efectivo de este turno se sumarán al arqueo.
-              </p>
-
-              <form
-                className="mt-4 flex flex-col gap-3"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  void submitOpenShift()
-                }}
-              >
-                <div>
-                  <label
-                    htmlFor="opening-amount"
-                    className="mb-1 block text-[11px] font-semibold text-gray-600"
-                  >
-                    Fondo inicial en caja ($ MXN)
-                  </label>
-                  <input
-                    id="opening-amount"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="0.01"
-                    value={openingAmount}
-                    onChange={(event) => setOpeningAmount(event.target.value)}
-                    placeholder="0.00"
-                    className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="opening-notes"
-                    className="mb-1 block text-[11px] font-semibold text-gray-600"
-                  >
-                    Notas (opcional)
-                  </label>
-                  <input
-                    id="opening-notes"
-                    type="text"
-                    value={openingNotes}
-                    onChange={(event) => setOpeningNotes(event.target.value)}
-                    placeholder="Ej. Turno matutino, fondo de cambio..."
-                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
-                  />
-                </div>
-
-                {error && (
-                  <p className="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-600">
-                    {error}
-                  </p>
-                )}
-
-                <Button
-                  type="submit"
-                  size="lg"
-                  fullWidth
-                  isLoading={isSubmitting}
-                  className="bg-emerald-600 hover:bg-emerald-700"
-                >
+            <div className="max-w-lg">
+              <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
+                <h2 className="text-base font-extrabold text-gray-900">
                   Abrir turno
-                </Button>
-              </form>
-            </section>
+                </h2>
+                <p className="mt-1 text-xs text-gray-500">
+                  Ingresa el fondo inicial con el que empiezas a operar la caja.
+                  Todas las ventas en efectivo de este turno se sumarán al arqueo.
+                </p>
 
-            <ClosedShiftsHistory
-              closedShifts={closedShifts}
-              closedShiftsTotal={closedShiftsTotal}
-              selectedDate={selectedDate}
-              todayDateKey={todayDateKey}
-              onPrint={(shift) =>
-                setShiftReportTarget(mapCashShiftToShiftReport(shift))
-              }
-            />
-          </div>
-        ) : (
-          <>
+                <form
+                  className="mt-4 flex flex-col gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    setLastClosedShift(null)
+                    void submitOpenShift()
+                  }}
+                >
+                  <div>
+                    <label
+                      htmlFor="opening-amount"
+                      className="mb-1 block text-[11px] font-semibold text-gray-600"
+                    >
+                      Fondo inicial en caja ($ MXN)
+                    </label>
+                    <input
+                      id="opening-amount"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={openingAmount}
+                      onChange={(event) => setOpeningAmount(event.target.value)}
+                      placeholder="0.00"
+                      className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="opening-notes"
+                      className="mb-1 block text-[11px] font-semibold text-gray-600"
+                    >
+                      Notas (opcional)
+                    </label>
+                    <input
+                      id="opening-notes"
+                      type="text"
+                      value={openingNotes}
+                      onChange={(event) => setOpeningNotes(event.target.value)}
+                      placeholder="Ej. Turno matutino, fondo de cambio..."
+                      className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                    />
+                  </div>
+
+                  {error && (
+                    <p className="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-600">
+                      {error}
+                    </p>
+                  )}
+
+                  <Button
+                    type="submit"
+                    size="lg"
+                    fullWidth
+                    isLoading={isSubmitting}
+                    className="bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    Abrir turno
+                  </Button>
+                </form>
+              </section>
+            </div>
+          ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
               <ActiveShiftDrawerCard
                 shift={activeShift}
@@ -456,19 +468,7 @@ export function CashRegisterView({
               />
               <ShiftMovementsCard shift={activeShift} />
             </div>
-
-            <ClosedShiftsHistory
-              closedShifts={closedShifts}
-              closedShiftsTotal={closedShiftsTotal}
-              selectedDate={selectedDate}
-              todayDateKey={todayDateKey}
-              layout="grid"
-              onPrint={(shift) =>
-                setShiftReportTarget(mapCashShiftToShiftReport(shift))
-              }
-            />
-          </>
-        )
+          )
         ) : (
           <FinancialSummaryCards
             summary={financialSummary}
@@ -625,7 +625,28 @@ export function CashRegisterView({
                 className="flex flex-col gap-3"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  void submitCloseShift()
+                  const closingSnapshot = activeShift
+                  const parsedCounted = Number(
+                    countedCash.trim().replace(',', '.')
+                  )
+                  const parsedNotes = closeNotes.trim() || closingSnapshot.notes
+                  const parsedDifference = liveDifference
+                  void submitCloseShift().then((ok) => {
+                    if (!ok) return
+                    setLastClosedShift({
+                      ...closingSnapshot,
+                      status: 'CLOSED',
+                      closedAt: new Date().toISOString(),
+                      notes: parsedNotes,
+                      summary: {
+                        ...closingSnapshot.summary,
+                        countedCash: Number.isFinite(parsedCounted)
+                          ? parsedCounted
+                          : null,
+                        difference: parsedDifference,
+                      },
+                    })
+                  })
                 }}
               >
                 <div>

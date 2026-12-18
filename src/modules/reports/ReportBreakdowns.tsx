@@ -1,4 +1,5 @@
 import { formatMoney } from '@/src/modules/cash-register/cash.format'
+import { ReportInfoTooltip } from './ReportInfoTooltip'
 import type {
   ChannelBreakdownItem,
   FulfillmentBreakdownItem,
@@ -146,9 +147,15 @@ export function ReportBreakdowns({
         <article className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs xl:col-span-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h3 className="text-sm font-extrabold text-gray-900">
-                Productos más vendidos
-              </h3>
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-sm font-extrabold text-gray-900">
+                  Productos más vendidos
+                </h3>
+                <ReportInfoTooltip
+                  label="Productos más vendidos"
+                  text="El precio unitario de cada partida ya incluye los extras seleccionados. El margen estimado solo aparece si el producto tiene un costo unitario configurado."
+                />
+              </div>
               <p className="text-[11px] text-gray-500">
                 Ingreso bruto por artículo (incluye extras; antes de descuentos globales).
               </p>

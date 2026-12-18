@@ -70,16 +70,6 @@ export interface SerializedCashShift {
   summary: ShiftSummary
 }
 
-/** Cortes cerrados que se muestran por defecto (sin filtro de fecha). */
-export const RECENT_CLOSED_SHIFTS_LIMIT = 3
-
-export interface CashRegisterState {
-  activeShift: SerializedCashShift | null
-  closedShifts: SerializedCashShift[]
-  /** Total de cortes cerrados del negocio, sin importar el filtro aplicado. */
-  closedShiftsTotal: number
-}
-
 export type OpenShiftActionResult =
   | { success: true; shiftId: string }
   | { error: string }

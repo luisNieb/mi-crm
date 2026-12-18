@@ -157,14 +157,14 @@ export function useCashRegister(expectedCash: number) {
     [isSubmitting, movementAmount, movementReason, router]
   )
 
-  const submitCloseShift = useCallback(async () => {
-    if (isSubmitting) return
+  const submitCloseShift = useCallback(async (): Promise<boolean> => {
+    if (isSubmitting) return false
     setError(null)
 
     const counted = parseAmountInput(countedCash)
     if (counted === null || counted < 0) {
       setError('Ingresa el efectivo contado en caja.')
-      return
+      return false
     }
 
     setIsSubmitting(true)
@@ -176,7 +176,7 @@ export function useCashRegister(expectedCash: number) {
 
       if ('error' in result) {
         setError(result.error)
-        return
+        return false
       }
 
       setActiveModal(null)
@@ -190,8 +190,10 @@ export function useCashRegister(expectedCash: number) {
             } de ${formatMoney(result.difference)} MXN.`
       )
       router.refresh()
+      return true
     } catch {
       setError('No se pudo cerrar el turno. Revisa tu conexión.')
+      return false
     } finally {
       setIsSubmitting(false)
     }
