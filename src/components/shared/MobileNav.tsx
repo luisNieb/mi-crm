@@ -18,6 +18,7 @@ import {
   PlusCircle,
   Settings,
   ShoppingCart,
+  TrendingUp,
   Users,
   UtensilsCrossed,
   Wallet,
@@ -267,8 +268,14 @@ export function MobileNav({
     moreItems.push({
       href: '/ventas',
       label: 'Ventas',
-      description: 'Historial y reportes',
+      description: 'Historial y pedidos',
       icon: BarChart3,
+    })
+    moreItems.push({
+      href: '/reportes',
+      label: 'Reportes',
+      description: 'Análisis, cortes y CSV',
+      icon: TrendingUp,
     })
   }
   if (canSettings) {
@@ -283,6 +290,7 @@ export function MobileNav({
   const secondaryRoutes = [
     '/dashboard',
     '/ventas',
+    '/reportes',
     '/nuevo',
     '/clientes',
     '/configuracion',

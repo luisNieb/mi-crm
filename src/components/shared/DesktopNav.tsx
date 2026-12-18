@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import {
+  BarChart3,
   ClipboardList,
   ExternalLink,
   LayoutDashboard,
@@ -100,6 +101,7 @@ export function DesktopNav({
   }
   if (hasPermission(session, 'sales')) {
     navItems.push({ href: '/ventas', label: 'Ventas', icon: ReceiptText })
+    navItems.push({ href: '/reportes', label: 'Reportes', icon: BarChart3 })
   }
   if (hasPermission(session, 'cash')) {
     navItems.push({ href: '/caja', label: 'Caja', icon: Wallet })
