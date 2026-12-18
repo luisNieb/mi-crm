@@ -3,8 +3,8 @@
 import { getCurrentUser } from '@/src/lib/auth'
 import { ColorVariant } from '@/src/types/catalog'
 import { ensureHex } from '@/src/lib/color-hex'
+import { invalidateStoreCatalogCaches } from '@/src/lib/cache-invalidation'
 import { normalizePriceOverride } from '@/src/lib/pricing'
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { assertStoreOperational } from '../subsbriptions/subscription'
 import { Prisma } from '@/src/generated/prisma'
@@ -95,10 +95,7 @@ export async function updateProductVariantsStockAction(input: {
       return { error: 'Producto no encontrado.' }
     }
 
-    revalidatePath('/inventario')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
     return { success: true }
   } catch (err) {
     return {

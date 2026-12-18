@@ -2,16 +2,10 @@
 
 import { useState } from 'react'
 
-import {
-  lookupOrRegisterCustomerAction,
-  updateCustomerProfileAction,
-} from './loyalty.actions'
+import { lookupOrRegisterCustomerAction } from './loyalty.actions'
 import { normalizePhone } from './loyalty.phone'
-import {
-  LookupOrRegisterCustomerSchema,
-  UpdateCustomerProfileSchema,
-} from './loyalty.schema'
-import type { CustomerSnapshot } from './loyalty.types'
+import { LookupOrRegisterCustomerSchema } from './loyalty.schema'
+import type { PublicCustomerLoyaltySnapshot } from './loyalty.types'
 
 export type CustomerLoyaltyStep = 'phone' | 'register' | 'card'
 
@@ -30,18 +24,15 @@ export function useCustomerLoyalty({
   const [name, setName] = useState('')
   const [deliveryAddress, setDeliveryAddress] = useState('')
   const [deliveryReferences, setDeliveryReferences] = useState('')
-  const [customer, setCustomer] = useState<CustomerSnapshot | null>(null)
+  const [customer, setCustomer] =
+    useState<PublicCustomerLoyaltySnapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isSavingProfile, setIsSavingProfile] = useState(false)
 
-  const syncFromCustomer = (next: CustomerSnapshot) => {
+  const syncFromCustomer = (next: PublicCustomerLoyaltySnapshot) => {
     setCustomer(next)
     setPhone(normalizePhone(next.phone))
-    setName(next.name)
-    setDeliveryAddress(next.deliveryAddress ?? '')
-    setDeliveryReferences(next.deliveryReferences ?? '')
   }
 
   const openModal = () => {
@@ -155,49 +146,6 @@ export function useCustomerLoyalty({
     }
   }
 
-  const saveProfile = async () => {
-    if (isSavingProfile || !customer) return
-    setError(null)
-    setInfo(null)
-
-    const parsed = UpdateCustomerProfileSchema.safeParse({
-      storeSlug,
-      phone: customer.phone,
-      name,
-      deliveryAddress: hasDelivery ? deliveryAddress : undefined,
-      deliveryReferences: hasDelivery ? deliveryReferences : undefined,
-    })
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Revisa tus datos.')
-      return
-    }
-
-    setIsSavingProfile(true)
-    try {
-      const result = await updateCustomerProfileAction({
-        storeSlug,
-        phone: parsed.data.phone,
-        name: parsed.data.name,
-        deliveryAddress: hasDelivery ? parsed.data.deliveryAddress : undefined,
-        deliveryReferences: hasDelivery
-          ? parsed.data.deliveryReferences
-          : undefined,
-      })
-
-      if ('error' in result) {
-        setError(result.error)
-        return
-      }
-
-      syncFromCustomer(result.customer)
-      setInfo('Tus datos se guardaron correctamente.')
-    } catch {
-      setError('No se pudieron guardar tus datos. Revisa tu conexión.')
-    } finally {
-      setIsSavingProfile(false)
-    }
-  }
-
   return {
     isOpen,
     step,
@@ -213,12 +161,10 @@ export function useCustomerLoyalty({
     error,
     info,
     isSubmitting,
-    isSavingProfile,
     openModal,
     closeModal,
     backToPhone,
     submitPhone,
     registerCustomer,
-    saveProfile,
   }
 }

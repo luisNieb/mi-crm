@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { jwtVerify } from 'jose'
-
-const secretKey = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'fallback_dev_secret_key_change_in_prod'
-)
+import { getJwtSecretKey } from './lib/jwt-secret'
 
 const PROTECTED_PREFIXES = ['/inventario', '/nuevo', '/configuracion']
 
@@ -19,6 +16,8 @@ export async function proxy(req: NextRequest) {
   if (!token) {
     return NextResponse.redirect(new URL('/login', req.url))
   }
+
+  const secretKey = getJwtSecretKey()
 
   try {
     await jwtVerify(token, secretKey)

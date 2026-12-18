@@ -49,6 +49,7 @@ export async function sendWhatsAppText(
 
   const response = await fetchFn(endpoint, {
     method: 'POST',
+    signal: AbortSignal.timeout(10_000),
     headers: {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',

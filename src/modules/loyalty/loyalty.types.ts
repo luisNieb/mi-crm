@@ -40,12 +40,20 @@ export interface CustomerLoyaltyInfo {
 
 export type CustomerLoyaltySnapshot = CustomerSnapshot & CustomerLoyaltyInfo
 
+export interface PublicCustomerLoyaltySnapshot extends CustomerLoyaltyInfo {
+  id: string
+  displayName: string
+  phone: string
+  hasSavedAddress: boolean
+  stampsCount: number
+  pointsBalance: number
+}
+
 export interface CheckoutCustomerLookupCustomer {
   id: string
-  name: string
+  displayName: string
   phone: string
-  deliveryAddress: string | null
-  deliveryReferences: string | null
+  hasSavedAddress: boolean
   stampsCount: number
   pointsBalance: number
   canRedeem: boolean
@@ -71,7 +79,7 @@ export interface LoyaltySettingsActionResult {
 }
 
 export type LookupOrRegisterCustomerResult =
-  | { success: true; found: true; customer: CustomerLoyaltySnapshot }
+  | { success: true; found: true; customer: PublicCustomerLoyaltySnapshot }
   | { success: true; found: false }
   | { error: string }
 

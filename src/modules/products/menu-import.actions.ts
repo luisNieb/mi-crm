@@ -1,11 +1,11 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import type { Prisma } from '@/src/generated/prisma'
 import { prisma } from '@/src/lib/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
+import { invalidateStoreCatalogCaches } from '@/src/lib/cache-invalidation'
 import { formatAiErrorMessage } from '@/src/lib/ai-errors'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
@@ -240,12 +240,7 @@ export async function bulkCreateMenuProductsAction(
       }
     })
 
-    revalidatePath('/productos')
-    revalidatePath('/inventario')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug, ['/productos'])
 
     return { success: true, ...result }
   } catch (error) {

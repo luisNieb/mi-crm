@@ -1,6 +1,5 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import type { Prisma } from '@/src/generated/prisma'
@@ -15,7 +14,7 @@ import {
 import { getCurrentUser } from '@/src/lib/auth'
 import { assertStoreOperational } from '@/src/modules/subsbriptions/subscription'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
-import { invalidateCatalogAiContextCache } from '@/src/modules/catalog-ai/catalog-ai.context'
+import { invalidateStoreCatalogCaches } from '@/src/lib/cache-invalidation'
 import {
   UpdateProductDetailsSchema,
   type UpdateProductDetailsInput,
@@ -168,11 +167,7 @@ export async function createProductAction(
       },
     })
 
-    revalidatePath('/inventario')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
     return { success: true, productId: product.id }
   } catch (error) {
     return failure(error)
@@ -247,9 +242,7 @@ export async function updateProductImageAction(
         }
       }
 
-      revalidatePath('/inventario')
-      revalidatePath('/vender')
-      revalidatePath(`/${store.slug}`)
+      invalidateStoreCatalogCaches(store.id, store.slug)
 
       return { success: true, imageUrl: null, secondaryImageUrl: null }
     }
@@ -301,9 +294,7 @@ export async function updateProductImageAction(
       await deleteCloudinaryImageByUrl(previousSecondaryImageUrl)
     }
 
-    revalidatePath('/inventario')
-    revalidatePath('/vender')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
 
     return {
       success: true,
@@ -405,11 +396,7 @@ export async function deleteProductAction(
       await deleteCloudinaryImageByUrl(url)
     }
 
-    revalidatePath('/inventario')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
 
     return { success: true }
   } catch (error) {
@@ -430,9 +417,7 @@ export async function toggleProductActiveAction(
       data: { isActive },
     })
 
-    revalidatePath('/inventario')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
     return { success: true }
   } catch (error) {
     return failure(error)
@@ -478,11 +463,7 @@ export async function toggleProductTrackStockAction(
       },
     })
 
-    revalidatePath('/inventario')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
     return { success: true, trackStock: nextTrackStock }
   } catch (error) {
     return failure(error)
@@ -542,13 +523,7 @@ export async function updateProductDetailsAction(
       },
     })
 
-    invalidateCatalogAiContextCache(store.id)
-    revalidatePath('/inventario')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath('/pedidos')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
     return { success: true, name, description: nextDescription, trackStock }
   } catch (error) {
     return failure(error)
@@ -627,11 +602,7 @@ export async function updateProductVariantPriceAction(
       },
     })
 
-    revalidatePath('/inventario')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath('/pedidos')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
     return { success: true, variants: updatedVariants }
   } catch (error) {
     return failure(error)
@@ -683,9 +654,7 @@ export async function toggleVariantSizeAction(
       data: { variants: updatedVariants },
     })
 
-    revalidatePath('/inventario')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
     return { success: true, variants: updatedVariants }
   } catch (error) {
     return failure(error)
@@ -725,9 +694,7 @@ export async function updateProductPricesAction(
       },
     })
 
-    revalidatePath('/inventario')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
     return { success: true }
   } catch (error) {
     return failure(error)
@@ -803,9 +770,7 @@ export async function bulkUpdateProductsAction(
       )
     }
 
-    revalidatePath('/inventario')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
     return { success: true }
   } catch (error) {
     return failure(error)

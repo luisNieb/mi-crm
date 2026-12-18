@@ -1,3 +1,6 @@
+import { after } from 'next/server'
+
+import { decryptSecret } from '@/src/lib/crypto-secret'
 import { prisma } from '@/src/lib/prisma'
 import {
   evaluateTrialState,
@@ -24,6 +27,14 @@ import {
 export interface VitriniaWhatsAppTenant extends WhatsAppTenantBase {
   storeSlug: string
   storeName: string
+}
+
+function scheduleAfterTask(task: () => Promise<void> | void): void {
+  try {
+    after(task)
+  } catch {
+    void Promise.resolve().then(task)
+  }
 }
 
 export const vitriniaWhatsAppAdapter: WhatsAppAgentAdapter<VitriniaWhatsAppTenant> =
@@ -54,9 +65,21 @@ export const vitriniaWhatsAppAdapter: WhatsAppAgentAdapter<VitriniaWhatsAppTenan
 
       if (!config || !config.whatsappBotEnabled) return null
 
-      const accessToken = config.whatsappAccessToken?.trim()
+      const rawToken = config.whatsappAccessToken?.trim()
       const resolvedPhoneId = config.whatsappPhoneNumberId?.trim()
-      if (!accessToken || !resolvedPhoneId) return null
+      if (!rawToken || !resolvedPhoneId) return null
+
+      let accessToken: string
+      try {
+        accessToken = decryptSecret(rawToken).trim()
+      } catch (error) {
+        console.error(
+          '[whatsapp-adapter] Failed to decrypt whatsappAccessToken:',
+          error
+        )
+        return null
+      }
+      if (!accessToken) return null
 
       if (!isStorePro(config.store.plan)) return null
 
@@ -144,11 +167,13 @@ export const vitriniaWhatsAppAdapter: WhatsAppAgentAdapter<VitriniaWhatsAppTenan
           .reverse()
           .find((entry) => entry.role === 'user')?.content
 
-        void notifyWhatsappHandoff({
-          storeId: tenantId,
-          customerPhone,
-          lastMessage: lastUserMessage,
-        })
+        scheduleAfterTask(() =>
+          notifyWhatsappHandoff({
+            storeId: tenantId,
+            customerPhone,
+            lastMessage: lastUserMessage,
+          })
+        )
       }
     },
 
@@ -181,11 +206,13 @@ export const vitriniaWhatsAppAdapter: WhatsAppAgentAdapter<VitriniaWhatsAppTenan
       })
 
       if (result.suggestWhatsapp) {
-        void recordUnresolvedAssistantQuery({
-          storeId: context.storeId,
-          channel: 'whatsapp',
-          queryText: message.text,
-        })
+        scheduleAfterTask(() =>
+          recordUnresolvedAssistantQuery({
+            storeId: context.storeId,
+            channel: 'whatsapp',
+            queryText: message.text,
+          })
+        )
       }
 
       return {

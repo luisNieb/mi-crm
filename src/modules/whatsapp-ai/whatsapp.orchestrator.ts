@@ -1,6 +1,7 @@
 import { sendWhatsAppText } from './whatsapp.client'
-import { parseIncomingTextMessage } from './whatsapp.parser'
+import { parseIncomingTextMessages } from './whatsapp.parser'
 import type {
+  IncomingWhatsAppTextMessage,
   WhatsAppAgentAdapter,
   WhatsAppChatMessage,
   WhatsAppHandleResult,
@@ -50,23 +51,13 @@ function trimHistory(
   return history.slice(-maxMessages)
 }
 
-/**
- * Orquesta de extremo a extremo un mensaje entrante de WhatsApp Cloud API:
- * parseo → resolución de tenant → validación de pausa humana → cuota →
- * generación de respuesta IA → envío por Graph API → persistencia y handoff.
- */
-export async function handleIncomingWhatsAppMessage<
+async function processSingleIncomingMessage<
   TTenant extends WhatsAppTenantBase = WhatsAppTenantBase,
 >(
-  payload: unknown,
+  incoming: IncomingWhatsAppTextMessage,
   adapter: WhatsAppAgentAdapter<TTenant>,
-  options: WhatsAppOrchestratorOptions = {}
+  options: WhatsAppOrchestratorOptions
 ): Promise<WhatsAppHandleResult> {
-  const incoming = parseIncomingTextMessage(payload)
-  if (!incoming) {
-    return { handled: false, reason: 'ignored' }
-  }
-
   const deduplicate = options.deduplicateMessages !== false
   if (deduplicate && !claimMessageId(incoming.messageId)) {
     return {
@@ -193,4 +184,49 @@ export async function handleIncomingWhatsAppMessage<
       error: err instanceof Error ? err.message : 'Unknown WhatsApp error',
     }
   }
+}
+
+/**
+ * Orquesta de extremo a extremo todos los mensajes entrantes de texto en un
+ * payload de WhatsApp Cloud API:
+ * parseo → resolución de tenant → validación de pausa humana → cuota →
+ * generación de respuesta IA → envío por Graph API → persistencia y handoff.
+ */
+export async function handleIncomingWhatsAppMessage<
+  TTenant extends WhatsAppTenantBase = WhatsAppTenantBase,
+>(
+  payload: unknown,
+  adapter: WhatsAppAgentAdapter<TTenant>,
+  options: WhatsAppOrchestratorOptions = {}
+): Promise<WhatsAppHandleResult> {
+  const messages = parseIncomingTextMessages(payload)
+  if (messages.length === 0) {
+    return { handled: false, reason: 'ignored' }
+  }
+
+  const results: WhatsAppHandleResult[] = []
+  for (const incoming of messages) {
+    const result = await processSingleIncomingMessage(
+      incoming,
+      adapter,
+      options
+    )
+    results.push(result)
+  }
+
+  if (results.length === 1) {
+    return results[0]
+  }
+
+  const lastHandled = [...results].reverse().find((r) => r.handled)
+  if (lastHandled) {
+    return lastHandled
+  }
+
+  const lastError = [...results].reverse().find((r) => r.reason === 'error')
+  if (lastError) {
+    return lastError
+  }
+
+  return results[results.length - 1] ?? { handled: false, reason: 'ignored' }
 }

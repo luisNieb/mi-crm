@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 
 import { getCurrentUser } from '@/src/lib/auth'
+import { encryptSecret } from '@/src/lib/crypto-secret'
 import { getMexicoMonthStart } from '@/src/lib/date-mx'
 import { prisma } from '@/src/lib/prisma'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
@@ -72,6 +73,12 @@ export async function updateCatalogAssistantSettingsAction(
 
     const data = parsed.data
     const monthStart = getMexicoMonthStart()
+    const encryptedWhatsappAccessToken =
+      data.whatsappAccessToken === undefined
+        ? undefined
+        : data.whatsappAccessToken === null
+          ? null
+          : encryptSecret(data.whatsappAccessToken)
 
     const saved = await prisma.storeAssistantConfig.upsert({
       where: { storeId: store.id },
@@ -81,6 +88,9 @@ export async function updateCatalogAssistantSettingsAction(
         welcomeMessage: data.welcomeMessage,
         customInstructions: data.customInstructions,
         quickReplyChips: data.quickReplyChips,
+        ...(encryptedWhatsappAccessToken !== undefined
+          ? { whatsappAccessToken: encryptedWhatsappAccessToken }
+          : {}),
         monthlyMessageLimit: PRO_ASSISTANT_MONTHLY_LIMIT,
       },
       update: {
@@ -88,6 +98,9 @@ export async function updateCatalogAssistantSettingsAction(
         welcomeMessage: data.welcomeMessage,
         customInstructions: data.customInstructions,
         quickReplyChips: data.quickReplyChips,
+        ...(encryptedWhatsappAccessToken !== undefined
+          ? { whatsappAccessToken: encryptedWhatsappAccessToken }
+          : {}),
       },
       select: {
         enabled: true,

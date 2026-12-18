@@ -4,22 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { lookupCustomerForCheckoutAction } from './loyalty.actions'
 import { isValidPhone, normalizePhone } from './loyalty.phone'
-import type { LoyaltyType } from './loyalty.types'
+import type { CheckoutCustomerLookupCustomer } from './loyalty.types'
 
-export interface CheckoutCustomerMatch {
-  id: string
-  name: string
-  phone: string
-  deliveryAddress: string | null
-  deliveryReferences: string | null
-  stampsCount: number
-  pointsBalance: number
-  canRedeem: boolean
-  loyaltyType: LoyaltyType
-  loyaltyTarget: number
-  loyaltyRewardDescription: string | null
-  loyaltyRewardDiscount: number
-}
+export type CheckoutCustomerMatch = CheckoutCustomerLookupCustomer
 
 interface UseCheckoutCustomerLookupOptions {
   storeSlug: string
@@ -33,6 +20,7 @@ export function useCheckoutCustomerLookup({
   const [matchedCustomer, setMatchedCustomer] =
     useState<CheckoutCustomerMatch | null>(null)
   const [notFoundPhone, setNotFoundPhone] = useState<string | null>(null)
+  const [lookupError, setLookupError] = useState<string | null>(null)
   const [isLookingUp, setIsLookingUp] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const requestRef = useRef(0)
@@ -49,6 +37,7 @@ export function useCheckoutCustomerLookup({
 
       setMatchedCustomer(null)
       setNotFoundPhone(null)
+      setLookupError(null)
       setIsLookingUp(false)
 
       if (!storeSlug || !isValidPhone(normalizedPhone)) {
@@ -64,7 +53,9 @@ export function useCheckoutCustomerLookup({
             normalizedPhone
           )
           if (requestId !== requestRef.current) return
-          if ('found' in result && result.found) {
+          if ('error' in result) {
+            setLookupError(result.error)
+          } else if ('found' in result && result.found) {
             setMatchedCustomer(result.customer)
             onMatch?.(result.customer)
           } else {
@@ -88,6 +79,7 @@ export function useCheckoutCustomerLookup({
     requestRef.current += 1
     setMatchedCustomer(null)
     setNotFoundPhone(null)
+    setLookupError(null)
     setIsLookingUp(false)
   }, [])
 
@@ -101,6 +93,7 @@ export function useCheckoutCustomerLookup({
   return {
     matchedCustomer,
     notFoundPhone,
+    lookupError,
     isLookingUp,
     lookup,
     reset,

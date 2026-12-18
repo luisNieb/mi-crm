@@ -29,11 +29,7 @@ import {
   useCheckoutCustomerLookup,
   type CheckoutCustomerMatch,
 } from '@/src/modules/loyalty/useCheckoutCustomerLookup'
-import {
-  isValidPhone,
-  normalizePhone,
-  splitDeliveryAddressForCheckout,
-} from '@/src/modules/loyalty/loyalty.phone'
+import { isValidPhone, normalizePhone } from '@/src/modules/loyalty/loyalty.phone'
 import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
 
 interface PublicCatalogClientProps {
@@ -127,50 +123,22 @@ export function PublicCatalogClient({
   const [customerPhone, setCustomerPhone] = useState('')
   const [redeemLoyaltyReward, setRedeemLoyaltyReward] = useState(false)
 
-  const {
-    setDeliveryRecipient,
-    setDeliveryPhone,
-    setStreetName,
-    setExteriorNumber,
-    setDeliveryCity,
-    setDeliveryReferences,
-  } = catalog
+  const { setDeliveryPhone } = catalog
 
   const applyMatchedCustomer = useCallback(
     (customer: CheckoutCustomerMatch) => {
-      setCustomerName(customer.name)
       if (!hasDelivery) return
-
-      setDeliveryRecipient(customer.name)
-      setDeliveryPhone(normalizePhone(customer.phone))
-
-      if (customer.deliveryAddress) {
-        const parsed = splitDeliveryAddressForCheckout(
-          customer.deliveryAddress
-        )
-        setStreetName(parsed.streetName)
-        setExteriorNumber(parsed.exteriorNumber)
-        if (parsed.deliveryCity) {
-          setDeliveryCity(parsed.deliveryCity)
-        }
-      }
-
-      setDeliveryReferences(customer.deliveryReferences ?? '')
+      setDeliveryPhone((current) =>
+        current.trim() ? current : normalizePhone(customer.phone)
+      )
     },
-    [
-      hasDelivery,
-      setDeliveryRecipient,
-      setDeliveryPhone,
-      setStreetName,
-      setExteriorNumber,
-      setDeliveryCity,
-      setDeliveryReferences,
-    ]
+    [hasDelivery, setDeliveryPhone]
   )
 
   const {
     matchedCustomer,
     notFoundPhone,
+    lookupError,
     isLookingUp,
     lookup,
     reset: resetCustomerLookup,
@@ -417,6 +385,7 @@ export function PublicCatalogClient({
         customerPhone={customerPhone}
         onCustomerPhoneChange={handleCustomerPhoneChange}
         matchedCustomer={matchedCustomer}
+        lookupError={lookupError}
         isLookingUp={isLookingUp}
         isNewLoyaltyPhone={isNewLoyaltyPhone}
         redeemLoyaltyReward={redeemLoyaltyReward}

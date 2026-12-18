@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 
 import { formatAiErrorMessage } from '@/src/lib/ai-errors'
 import {
@@ -124,11 +124,13 @@ export async function POST(req: NextRequest) {
     })
 
     if (result.suggestWhatsapp) {
-      void recordUnresolvedAssistantQuery({
-        storeId: context.storeId,
-        channel: 'web',
-        queryText: message,
-      })
+      after(() =>
+        recordUnresolvedAssistantQuery({
+          storeId: context.storeId,
+          channel: 'web',
+          queryText: message,
+        })
+      )
     }
 
     const recommendedProducts = await hydrateRecommendedProducts({

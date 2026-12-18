@@ -67,6 +67,7 @@ interface CartDrawerProps {
   customerPhone: string
   onCustomerPhoneChange: (value: string) => void
   matchedCustomer: CheckoutCustomerMatch | null
+  lookupError?: string | null
   isLookingUp: boolean
   isNewLoyaltyPhone: boolean
   redeemLoyaltyReward: boolean
@@ -131,6 +132,7 @@ export function CartDrawer({
   customerPhone,
   onCustomerPhoneChange,
   matchedCustomer,
+  lookupError,
   isLookingUp,
   isNewLoyaltyPhone,
   redeemLoyaltyReward,
@@ -1133,11 +1135,17 @@ export function CartDrawer({
                     </p>
                   )}
 
+                  {!isLookingUp && lookupError && (
+                    <p className="mt-2 text-[11px] font-medium text-amber-600">
+                      {lookupError}
+                    </p>
+                  )}
+
                   {!isLookingUp && matchedCustomer && loyaltyProgress && (
                     <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <span className="font-bold text-emerald-900">
-                          ✓ Tarjeta encontrada · {matchedCustomer.name}
+                          ✓ Tarjeta encontrada · {matchedCustomer.displayName}
                         </span>
                         <span className="font-extrabold text-emerald-800">
                           {Math.min(
@@ -1162,7 +1170,7 @@ export function CartDrawer({
                         />
                       </div>
                       <p className="mt-1.5 text-[10px] font-medium text-emerald-700">
-                        Datos de tu pedido autollenados con tu tarjeta.
+                        Tarjeta vinculada a tu pedido para acumular y canjear beneficios.
                       </p>
 
                       {matchedCustomer.canRedeem && (
@@ -1437,7 +1445,7 @@ export function CartDrawer({
                       >
                         {isLookingUp
                           ? 'Buscando cliente registrado...'
-                          : `✓ ${matchedCustomer?.name}: datos cargados desde tu tarjeta.`}
+                          : `✓ ${matchedCustomer?.displayName}: tarjeta de lealtad vinculada a tu pedido.`}
                       </p>
                     )}
                   </>

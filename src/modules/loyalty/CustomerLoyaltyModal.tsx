@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Check,
-  ChevronDown,
   CreditCard,
   Download,
   Gift,
@@ -50,7 +49,6 @@ export function CustomerLoyaltyModal({
   const l = useCustomerLoyalty({ storeSlug, hasDelivery })
   const [isDownloading, setIsDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState<string | null>(null)
-  const [profileOpen, setProfileOpen] = useState(false)
 
   const handleDownload = async () => {
     if (!l.customer || isDownloading) return
@@ -78,7 +76,6 @@ export function CustomerLoyaltyModal({
   }
 
   const handleClose = () => {
-    setProfileOpen(false)
     setDownloadError(null)
     l.closeModal()
   }
@@ -388,7 +385,7 @@ export function CustomerLoyaltyModal({
                           Titular
                         </p>
                         <p className="mt-0.5 truncate text-xl font-extrabold">
-                          {l.customer.name}
+                          {l.customer.displayName}
                         </p>
                         <p className="mt-0.5 text-xs font-medium text-white/80">
                           Tel. {l.customer.phone}
@@ -513,103 +510,11 @@ export function CustomerLoyaltyModal({
                     </p>
                   )}
 
-                  {/* Sección colapsable de datos */}
-                  <div className="rounded-2xl border border-gray-200 bg-gray-50">
-                    <button
-                      type="button"
-                      onClick={() => setProfileOpen((previous) => !previous)}
-                      aria-expanded={profileOpen}
-                      className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left cursor-pointer"
-                    >
-                      <span className="text-xs font-bold text-gray-800">
-                        Mis datos de envío
-                      </span>
-                      <ChevronDown
-                        className={`h-4 w-4 text-gray-500 transition-transform ${
-                          profileOpen ? 'rotate-180' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-
-                    {profileOpen && (
-                      <form
-                        onSubmit={(event) => {
-                          event.preventDefault()
-                          void l.saveProfile()
-                        }}
-                        className="flex flex-col gap-3 border-t border-gray-200 px-4 py-3"
-                      >
-                        <div>
-                          <label
-                            htmlFor="loyalty-profile-name"
-                            className="mb-1 block text-[11px] font-semibold text-gray-600"
-                          >
-                            Nombre
-                          </label>
-                          <input
-                            id="loyalty-profile-name"
-                            type="text"
-                            value={l.name}
-                            onChange={(event) => l.setName(event.target.value)}
-                            className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900"
-                          />
-                        </div>
-
-                        {hasDelivery && (
-                          <>
-                            <div>
-                              <label
-                                htmlFor="loyalty-profile-address"
-                                className="mb-1 block text-[11px] font-semibold text-gray-600"
-                              >
-                                Dirección de entrega
-                              </label>
-                              <input
-                                id="loyalty-profile-address"
-                                type="text"
-                                value={l.deliveryAddress}
-                                onChange={(event) =>
-                                  l.setDeliveryAddress(event.target.value)
-                                }
-                                placeholder="Ej. Av. Juárez #123, Morelia, Mich."
-                                className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400"
-                              />
-                            </div>
-
-                            <div>
-                              <label
-                                htmlFor="loyalty-profile-references"
-                                className="mb-1 block text-[11px] font-semibold text-gray-600"
-                              >
-                                Referencias
-                              </label>
-                              <input
-                                id="loyalty-profile-references"
-                                type="text"
-                                value={l.deliveryReferences}
-                                onChange={(event) =>
-                                  l.setDeliveryReferences(event.target.value)
-                                }
-                                placeholder="Ej. Portón azul frente al parque"
-                                className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400"
-                              />
-                            </div>
-                          </>
-                        )}
-
-                        <button
-                          type="submit"
-                          disabled={l.isSavingProfile}
-                          className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-gray-900 px-4 text-xs font-bold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                        >
-                          {l.isSavingProfile
-                            ? 'Guardando...'
-                            : 'Guardar mis datos'}
-                        </button>
-                      </form>
-                    )}
-                  </div>
+                  <p className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-[11px] leading-relaxed text-gray-500">
+                    Por tu seguridad, tu nombre completo y dirección de entrega
+                    no se muestran aquí. Puedes ingresarlos al confirmar cada
+                    pedido en el carrito.
+                  </p>
                 </div>
               )}
             </div>

@@ -87,6 +87,17 @@ export const UpdateCatalogAssistantSettingsSchema = z.object({
     'Las instrucciones y políticas'
   ),
   quickReplyChips: QuickReplyChipsSchema,
+  whatsappAccessToken: z
+    .string()
+    .trim()
+    .max(500, 'El token de WhatsApp supera el máximo permitido.')
+    .optional()
+    .nullable()
+    .transform((value) => {
+      if (value === undefined) return undefined
+      const trimmed = value?.trim()
+      return trimmed ? trimmed : null
+    }),
 })
 
 export type UpdateCatalogAssistantSettingsInput = z.input<

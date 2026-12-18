@@ -4,7 +4,15 @@ import {
   loyaltyUnitLabel,
 } from './loyalty.progress'
 import { formatPhone } from './loyalty.phone'
-import type { CustomerSnapshot, LoyaltyType } from './loyalty.types'
+import type { LoyaltyType } from './loyalty.types'
+
+export interface LoyaltyCardCanvasCustomer {
+  displayName?: string
+  name?: string
+  phone: string
+  stampsCount: number
+  pointsBalance: number
+}
 
 export interface LoyaltyCardCanvasInput {
   storeName: string
@@ -13,7 +21,7 @@ export interface LoyaltyCardCanvasInput {
   loyaltyTarget: number
   rewardDescription: string | null
   rewardDiscount: number
-  customer: CustomerSnapshot
+  customer: LoyaltyCardCanvasCustomer
 }
 
 type Rgb = [number, number, number]
@@ -168,16 +176,18 @@ export function drawLoyaltyCardCanvas(
   ctx.fillText('TITULAR', padding, 252)
 
   ctx.fillStyle = '#ffffff'
+  const holderName =
+    input.customer.displayName ?? input.customer.name ?? 'Cliente'
   let holderFontSize = 52
   ctx.font = `800 ${holderFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`
   while (
-    ctx.measureText(input.customer.name).width > contentWidth &&
+    ctx.measureText(holderName).width > contentWidth &&
     holderFontSize > 28
   ) {
     holderFontSize -= 2
     ctx.font = `800 ${holderFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`
   }
-  ctx.fillText(input.customer.name, padding, 312)
+  ctx.fillText(holderName, padding, 312)
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'
   ctx.font = '500 32px system-ui, -apple-system, Segoe UI, sans-serif'
@@ -336,7 +346,11 @@ export function downloadLoyaltyCardPng(input: LoyaltyCardCanvasInput) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
-    const safeCustomer = input.customer.name
+    const safeCustomer = (
+      input.customer.displayName ??
+      input.customer.name ??
+      'cliente'
+    )
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')

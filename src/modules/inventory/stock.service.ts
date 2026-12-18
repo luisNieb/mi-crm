@@ -105,7 +105,13 @@ export async function applyStockDeltaInTx(
     byProduct.set(pid, list)
   }
 
-  for (const [productId, productItems] of byProduct.entries()) {
+  const sortedEntries = Array.from(byProduct.entries()).sort(([a], [b]) =>
+    a.localeCompare(b)
+  )
+
+  for (const [productId, productItems] of sortedEntries) {
+    await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId} FOR UPDATE`
+
     const product = await tx.product.findUnique({
       where: { id: productId },
       select: { id: true, name: true, variants: true, trackStock: true },

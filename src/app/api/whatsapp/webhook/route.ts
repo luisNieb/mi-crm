@@ -4,6 +4,7 @@ import { vitriniaWhatsAppAdapter } from '@/src/modules/catalog-ai/whatsapp.adapt
 import {
   handleIncomingWhatsAppMessage,
   verifyWebhookHandshake,
+  verifyWhatsappWebhookSignature,
 } from '@/src/modules/whatsapp-ai'
 
 export async function GET(req: NextRequest) {
@@ -23,9 +24,32 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  let rawBody: string
+  try {
+    rawBody = await req.text()
+  } catch {
+    return NextResponse.json(
+      { error: 'Unable to read request body.' },
+      { status: 400 }
+    )
+  }
+
+  const signature = verifyWhatsappWebhookSignature({
+    rawBody,
+    signatureHeader: req.headers.get('x-hub-signature-256'),
+    appSecret: process.env.WHATSAPP_APP_SECRET,
+  })
+
+  if (!signature.valid) {
+    return NextResponse.json(
+      { error: signature.error },
+      { status: signature.status }
+    )
+  }
+
   let payload: unknown
   try {
-    payload = await req.json()
+    payload = JSON.parse(rawBody)
   } catch {
     return NextResponse.json(
       { error: 'Invalid JSON payload.' },

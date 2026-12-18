@@ -1,10 +1,10 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import type { Prisma } from '@/src/generated/prisma'
 import { getCurrentUser } from '@/src/lib/auth'
+import { invalidateStoreCatalogCaches } from '@/src/lib/cache-invalidation'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { prisma } from '@/src/lib/prisma'
 import { ProductAddonDraftSchema, type ColorVariant } from '@/src/types/catalog'
@@ -273,12 +273,7 @@ export async function createInventoryItemAction(
       return product
     })
 
-    revalidatePath('/inventario')
-    revalidatePath('/caja')
-    revalidatePath('/dashboard')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug, ['/caja'])
 
     return { success: true, productId: result.id }
   } catch (err) {
@@ -456,12 +451,7 @@ export async function restockProductAction(
       }
     })
 
-    revalidatePath('/inventario')
-    revalidatePath('/caja')
-    revalidatePath('/dashboard')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug, ['/caja'])
 
     return {
       success: true,
@@ -594,12 +584,7 @@ export async function updateProductAddonsAction(input: {
       return result
     })
 
-    revalidatePath('/inventario')
-    revalidatePath('/vender')
-    revalidatePath('/mesas')
-    revalidatePath('/pedidos')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    invalidateStoreCatalogCaches(store.id, store.slug)
 
     return { success: true, addons: saved }
   } catch (err) {

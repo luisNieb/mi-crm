@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { headers } from 'next/headers'
 
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
@@ -24,12 +25,18 @@ import {
   type UpdateLoyaltySettingsInput,
 } from './loyalty.schema'
 import {
-  augmentCustomerSnapshotWithLoyalty,
   customerSnapshotSelect,
   normalizeLoyaltyType,
   serializeCustomerSnapshot,
 } from './loyalty.service'
 import { loyaltyUnitLabel } from './loyalty.progress'
+import {
+  LOYALTY_LOOKUP_RATE_LIMIT_MESSAGE,
+  checkLoyaltyLookupRateLimit,
+  extractClientIpFromHeaders,
+  toPublicCheckoutCustomer,
+  toPublicCustomerLoyaltySnapshot,
+} from './loyalty.privacy'
 import type {
   AdjustCustomerLoyaltyResult,
   CheckoutCustomerLookupCustomer,
@@ -39,7 +46,6 @@ import type {
   SearchCustomersForPosResult,
   UpdateCustomerProfileResult,
 } from './loyalty.types'
-import { formatPhone } from './loyalty.phone'
 
 function actionErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message.trim()) {
@@ -112,6 +118,15 @@ export async function lookupOrRegisterCustomerAction(
     }
 
     const data = parsed.data
+    const requestHeaders = await headers()
+    const rateCheck = checkLoyaltyLookupRateLimit(
+      extractClientIpFromHeaders(requestHeaders),
+      data.storeSlug
+    )
+    if (!rateCheck.allowed) {
+      return { error: LOYALTY_LOOKUP_RATE_LIMIT_MESSAGE }
+    }
+
     const store = await prisma.store.findUnique({
       where: { slug: data.storeSlug },
       select: {
@@ -138,17 +153,21 @@ export async function lookupOrRegisterCustomerAction(
           phone: data.phone,
         },
       },
-      select: customerSnapshotSelect,
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        deliveryAddress: true,
+        stampsCount: true,
+        pointsBalance: true,
+      },
     })
 
     if (existing) {
       return {
         success: true,
         found: true,
-        customer: augmentCustomerSnapshotWithLoyalty(
-          serializeCustomerSnapshot(existing),
-          store
-        ),
+        customer: toPublicCustomerLoyaltySnapshot(existing, store),
       }
     }
 
@@ -170,16 +189,20 @@ export async function lookupOrRegisterCustomerAction(
         deliveryAddress: store.hasDelivery ? data.deliveryAddress : null,
         deliveryReferences: store.hasDelivery ? data.deliveryReferences : null,
       },
-      select: customerSnapshotSelect,
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        deliveryAddress: true,
+        stampsCount: true,
+        pointsBalance: true,
+      },
     })
 
     return {
       success: true,
       found: true,
-      customer: augmentCustomerSnapshotWithLoyalty(
-        serializeCustomerSnapshot(customer),
-        store
-      ),
+      customer: toPublicCustomerLoyaltySnapshot(customer, store),
     }
   } catch (error) {
     return {
@@ -199,6 +222,13 @@ export async function updateCustomerProfileAction(
   input: UpdateCustomerProfileInput
 ): Promise<UpdateCustomerProfileResult> {
   try {
+    const user = await getCurrentUser()
+    if (!user || !user.store) {
+      return { error: 'No autorizado.' }
+    }
+
+    assertAnyStorePermission(user, ['settings', 'pos', 'orders', 'tables'])
+
     const parsed = UpdateCustomerProfileSchema.safeParse(input)
     if (!parsed.success) {
       return {
@@ -218,6 +248,10 @@ export async function updateCustomerProfileAction(
 
     if (!store) {
       return { error: 'Tienda no encontrada.' }
+    }
+
+    if (store.id !== user.store.id) {
+      return { error: 'No autorizado.' }
     }
 
     await assertStoreOperational(store.id)
@@ -289,6 +323,15 @@ export async function lookupCustomerForCheckoutAction(
     })
     if (!parsed.success) return { found: false }
 
+    const requestHeaders = await headers()
+    const rateCheck = checkLoyaltyLookupRateLimit(
+      extractClientIpFromHeaders(requestHeaders),
+      parsed.data.storeSlug
+    )
+    if (!rateCheck.allowed) {
+      return { error: LOYALTY_LOOKUP_RATE_LIMIT_MESSAGE }
+    }
+
     const store = await prisma.store.findUnique({
       where: { slug: parsed.data.storeSlug },
       select: {
@@ -314,7 +357,6 @@ export async function lookupCustomerForCheckoutAction(
         name: true,
         phone: true,
         deliveryAddress: true,
-        deliveryReferences: true,
         stampsCount: true,
         pointsBalance: true,
       },
@@ -322,29 +364,9 @@ export async function lookupCustomerForCheckoutAction(
 
     if (!customer) return { found: false }
 
-    const loyaltyType = normalizeLoyaltyType(store.loyaltyType)
-    const loyaltyTarget = Math.max(1, Math.floor(store.loyaltyTarget || 1))
-    const balance =
-      loyaltyType === 'STAMPS'
-        ? customer.stampsCount
-        : customer.pointsBalance
-
     return {
       found: true,
-      customer: {
-        id: customer.id,
-        name: customer.name,
-        phone: formatPhone(customer.phone),
-        deliveryAddress: customer.deliveryAddress,
-        deliveryReferences: customer.deliveryReferences,
-        stampsCount: customer.stampsCount,
-        pointsBalance: customer.pointsBalance,
-        canRedeem: store.loyaltyEnabled && balance >= loyaltyTarget,
-        loyaltyType,
-        loyaltyTarget,
-        loyaltyRewardDescription: store.loyaltyRewardDescription,
-        loyaltyRewardDiscount: store.loyaltyRewardDiscount,
-      },
+      customer: toPublicCheckoutCustomer(customer, store),
     }
   } catch {
     return { found: false }

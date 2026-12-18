@@ -34,4 +34,9 @@ export {
   type SendWhatsAppTextResult,
 } from './whatsapp.client'
 
+export {
+  verifyWhatsappWebhookSignature,
+  type WebhookSignatureResult,
+} from './whatsapp.signature'
+
 export { handleIncomingWhatsAppMessage } from './whatsapp.orchestrator'

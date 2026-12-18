@@ -49,13 +49,46 @@ import {
   getAddonsUnitTotal,
   parseSelectedAddonsSnapshot,
 } from '@/src/lib/addons'
-import type { Prisma } from '@/src/generated/prisma'
+import { Prisma } from '@/src/generated/prisma'
+import { invalidateStoreCatalogCaches } from '@/src/lib/cache-invalidation'
 import type { NormalizedOrderItem } from './order-pricing'
 import { validateCashTender } from './cash-tendered'
 import { assertStorePermission } from '@/src/modules/auth/store-permissions'
 
 function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
+}
+
+const MAX_ORDER_FOLIO_ATTEMPTS = 3
+
+function isOrderFolioUniqueConflict(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
+    return false
+  }
+  if (error.code !== 'P2002') return false
+
+  const serializedMeta = JSON.stringify(error.meta ?? '').toLowerCase()
+  if (serializedMeta.includes('folio')) return true
+
+  const rawMessage = error.message.toLowerCase()
+  return rawMessage.includes('folio') || rawMessage.includes('order_storeid_folio')
+}
+
+async function runOrderTxWithFolioRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; attempt <= MAX_ORDER_FOLIO_ATTEMPTS; attempt += 1) {
+    try {
+      return await fn()
+    } catch (error) {
+      if (
+        attempt < MAX_ORDER_FOLIO_ATTEMPTS &&
+        isOrderFolioUniqueConflict(error)
+      ) {
+        continue
+      }
+      throw error
+    }
+  }
+  throw new Error('No se pudo asignar un folio único al pedido.')
 }
 
 function toOrderItemsCreate(items: NormalizedOrderItem[]) {
@@ -205,7 +238,9 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
       order: created,
       deductedItems,
       items: createdItems,
-    } = await prisma.$transaction(async (tx) => {
+      couponExhausted,
+    } = await runOrderTxWithFolioRetry(() =>
+      prisma.$transaction(async (tx) => {
       // 1. Recalcular precios y disponibilidad desde la base de datos.
       //    Nunca confiamos en precios ni totales enviados por el navegador.
       const productIds = Array.from(
@@ -260,6 +295,7 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
       const normalizedCouponCode =
         parsed.data.couponCode?.trim().toUpperCase() || null
       let couponCode: string | null = null
+      let couponExhausted = false
       let discountAmount = 0
       let finalTotal = quoted.pricing.totalAmount
 
@@ -298,6 +334,8 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         }
 
         couponCode = normalizedCouponCode
+        couponExhausted =
+          coupon.maxUses != null && coupon.usedCount + 1 >= coupon.maxUses
         discountAmount = couponValidation.discountAmount
         finalTotal = couponValidation.finalTotal
       }
@@ -493,13 +531,18 @@ export async function createPendingOrderAction(input: CreatePendingOrderInput) {
         )
       }
 
-      return { order, deductedItems, items: quoted.items }
+      return { order, deductedItems, items: quoted.items, couponExhausted }
     })
+    )
 
-    revalidatePath('/pedidos')
-    revalidatePath('/ventas')
-    revalidatePath('/dashboard')
-    revalidatePath(`/${store.slug}`)
+    if (deductedItems.length > 0 || couponExhausted) {
+      invalidateStoreCatalogCaches(store.id, store.slug, ['/ventas'])
+    } else {
+      revalidatePath('/pedidos')
+      revalidatePath('/ventas')
+      revalidatePath('/dashboard')
+      revalidatePath(`/${store.slug}`)
+    }
 
     // Notificación push a los dispositivos del negocio. Se ejecuta después de
     // responder al cliente y con su propio try/catch: un fallo de push nunca
@@ -577,7 +620,8 @@ export async function createManualOrderAction(
     const baseNotes = parsed.data.notes?.trim() || null
     const paymentMethod = parsed.data.paymentMethod ?? 'CASH'
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await runOrderTxWithFolioRetry(() =>
+      prisma.$transaction(async (tx) => {
       // Toda venta/comanda de mostrador requiere un turno de caja abierto.
       const openCashShift = await tx.cashShift.findFirst({
         where: { storeId: store.id, status: 'OPEN' },
@@ -800,13 +844,18 @@ export async function createManualOrderAction(
         storedChangeGiven,
       }
     })
+    )
 
-    revalidatePath('/pedidos')
-    revalidatePath('/ventas')
-    revalidatePath('/dashboard')
-    revalidatePath('/caja')
-    revalidatePath('/inventario')
-    revalidatePath(`/${store.slug}`)
+    if (result.deductedItems.length > 0) {
+      invalidateStoreCatalogCaches(store.id, store.slug, ['/ventas', '/caja'])
+    } else {
+      revalidatePath('/pedidos')
+      revalidatePath('/ventas')
+      revalidatePath('/dashboard')
+      revalidatePath('/caja')
+      revalidatePath('/inventario')
+      revalidatePath(`/${store.slug}`)
+    }
 
     const itemCount = result.pricing.items.reduce(
       (sum, item) => sum + item.quantity,
@@ -1095,7 +1144,8 @@ async function finalizeOrder(
       }
 
       // Las comandas PREPARING ya reservaron inventario al registrarse.
-      if (order.status === 'PENDING' && store.trackStock) {
+      const stockDecremented = order.status === 'PENDING' && store.trackStock
+      if (stockDecremented) {
         await applyStockDeltaInTx(
           tx,
           order.items.map((i) => ({
@@ -1112,15 +1162,20 @@ async function finalizeOrder(
         completedAt: now,
         cashReceived: storedCashReceived,
         changeGiven: storedChangeGiven,
+        stockDecremented,
       }
     })
 
-    revalidatePath('/pedidos')
-    revalidatePath('/ventas')
-    revalidatePath('/dashboard')
-    revalidatePath('/caja')
-    revalidatePath('/inventario')
-    revalidatePath(`/${store.slug}`)
+    if (finalized.stockDecremented) {
+      invalidateStoreCatalogCaches(store.id, store.slug, ['/ventas', '/caja'])
+    } else {
+      revalidatePath('/pedidos')
+      revalidatePath('/ventas')
+      revalidatePath('/dashboard')
+      revalidatePath('/caja')
+      revalidatePath('/inventario')
+      revalidatePath(`/${store.slug}`)
+    }
     return {
       success: true,
       completedAt: finalized.completedAt.toISOString(),
@@ -1191,7 +1246,7 @@ export async function cancelOrderAction(orderId: string) {
     assertStorePermission(user, 'orders')
     const { store } = await assertStoreOperational(user.store.id)
 
-    await prisma.$transaction(async (tx) => {
+    const stockRestored = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: { id: orderId, storeId: store.id },
         include: { items: true },
@@ -1227,7 +1282,9 @@ export async function cancelOrderAction(orderId: string) {
 
       // Las ventas cerradas y las comandas en preparación ya descontaron
       // inventario (al confirmarse o al crearse, respectivamente).
-      if ((wasCompleted || wasPreparing) && store.trackStock) {
+      const shouldRestoreStock =
+        (wasCompleted || wasPreparing) && store.trackStock
+      if (shouldRestoreStock) {
         await applyStockDeltaInTx(
           tx,
           order.items.map((i) => ({
@@ -1239,13 +1296,19 @@ export async function cancelOrderAction(orderId: string) {
           'INCREMENT'
         )
       }
+
+      return shouldRestoreStock
     })
 
-    revalidatePath('/pedidos')
-    revalidatePath('/ventas')
-    revalidatePath('/dashboard')
-    revalidatePath('/inventario')
-    revalidatePath(`/${store.slug}`)
+    if (stockRestored) {
+      invalidateStoreCatalogCaches(store.id, store.slug, ['/ventas'])
+    } else {
+      revalidatePath('/pedidos')
+      revalidatePath('/ventas')
+      revalidatePath('/dashboard')
+      revalidatePath('/inventario')
+      revalidatePath(`/${store.slug}`)
+    }
     return { success: true }
   } catch (err) {
     return {
