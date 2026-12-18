@@ -16,7 +16,7 @@ import { CatalogHeader } from '@/src/modules/catalog/components/CatalogHeader'
 import { normalizeCatalogHeaderStyle } from '@/src/modules/catalog/header-styles'
 import { normalizeStoredVariants } from '@/src/lib/color-hex'
 import { resolvePriceLabels } from '@/src/lib/store-labels'
-import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
+import { evaluateTrialState, isStorePro } from '@/src/modules/subsbriptions/subscription'
 import {
   evaluateStoreSchedule,
   parseWeeklyBusinessHours,
@@ -75,6 +75,12 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
   const store = await prisma.store.findUnique({
     where: { slug },
     include: {
+      assistantConfig: {
+        select: {
+          enabled: true,
+          welcomeMessage: true,
+        },
+      },
       products: {
         where: { isActive: true, isInternalSupply: false },
         orderBy: { createdAt: 'desc' },
@@ -251,6 +257,12 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
             loyaltyTarget: store.loyaltyTarget,
             loyaltyRewardDescription: store.loyaltyRewardDescription,
             loyaltyRewardDiscount: store.loyaltyRewardDiscount,
+          }}
+          assistant={{
+            enabled:
+              isStorePro(store.plan) &&
+              Boolean(store.assistantConfig?.enabled),
+            welcomeMessage: store.assistantConfig?.welcomeMessage ?? null,
           }}
         />
       </main>

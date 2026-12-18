@@ -17,6 +17,7 @@ import {
   Package,
   PlusCircle,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   TrendingUp,
   Users,
@@ -83,6 +84,7 @@ export function MobileNav({
   const canSettings = hasPermission(session, 'settings')
   const canCatalog = hasPermission(session, 'products')
   const canCustomers = hasAnyPermission(session, ['pos', 'orders', 'tables'])
+  const isSuperAdmin = userRole === 'SUPERADMIN'
   const closeMore = () => {
     setIsMoreOpen(false)
     setPushGuidance(null)
@@ -294,6 +296,7 @@ export function MobileNav({
     '/nuevo',
     '/clientes',
     '/configuracion',
+    ...(isSuperAdmin ? ['/admin'] : []),
     ...(hasTables ? ['/pedidos'] : []),
   ]
   const isMoreActive =
@@ -470,6 +473,27 @@ export function MobileNav({
                     </Link>
                   )
                 })}
+
+                {isSuperAdmin && (
+                  <Link
+                    href="/admin"
+                    onClick={closeMore}
+                    aria-current={isActiveRoute(pathname, '/admin') ? 'page' : undefined}
+                    className="flex min-h-[92px] min-w-0 flex-col items-start justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-left transition-colors active:bg-indigo-100"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                      <ShieldCheck className="h-5 w-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-bold text-indigo-950">
+                        Panel Admin
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-indigo-700">
+                        Tiendas, planes Pro y uso IA
+                      </span>
+                    </span>
+                  </Link>
+                )}
 
                 <a
                   href={`/${storeSlug}`}

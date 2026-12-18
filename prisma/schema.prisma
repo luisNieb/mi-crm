@@ -40,6 +40,11 @@ enum SubscriptionStatus {
   SUSPENDED
 }
 
+enum StorePlan {
+  BASIC
+  PRO
+}
+
 enum OrderStatus {
   PENDING     // Pedido recibido, pendiente de confirmar (flujo retail)
   PREPARING   // Pedido en cocina/barra ("Por preparar")
@@ -186,6 +191,7 @@ model Store {
   whatsappClicks     Int                @default(0)
 
   status             SubscriptionStatus @default(TRIAL)
+  plan               StorePlan          @default(BASIC)
   trialEndsAt        DateTime?
   trackStock         Boolean            @default(false)
   businessHours      Json?
@@ -224,6 +230,7 @@ model Store {
   tableSessions      TableSession[]
   inventoryRestocks  InventoryRestock[]
   cashExpenses       CashExpense[]
+  assistantConfig    StoreAssistantConfig?
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -592,4 +599,18 @@ model TableSessionItem {
   createdAt    DateTime @default(now())
 
   @@index([sessionId, roundNumber])
+}
+
+model StoreAssistantConfig {
+  id                  String   @id @default(cuid())
+  storeId             String   @unique
+  store               Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  enabled             Boolean  @default(false)
+  welcomeMessage      String?
+  customInstructions  String?
+  monthlyMessageLimit Int      @default(500)
+  monthlyMessagesUsed Int      @default(0)
+  usageResetAt        DateTime @default(now())
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 }

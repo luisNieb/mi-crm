@@ -117,6 +117,7 @@ export function useCart(storeId: string, storeSlug: string, config: StoreWholesa
   const clearCart = useCallback(() => {
     setItems([])
     setCustomerNote('')
+    setIsOpen(false)
   }, [])
 
   // Evaluación automática de precios menudeo vs mayoreo

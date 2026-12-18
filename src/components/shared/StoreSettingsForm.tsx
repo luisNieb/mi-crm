@@ -31,6 +31,9 @@ import { BackgroundPatternSelector } from '@/src/modules/catalog/components/Back
 import { CatalogIdentityCard } from '@/src/modules/catalog/components/CatalogIdentityCard'
 import { HeaderStyleSelector } from '@/src/modules/settings/components/HeaderStyleSelector'
 import { TicketSettingsCard } from '@/src/modules/tickets/TicketSettingsCard'
+import { CatalogAssistantSettingsCard } from '@/src/modules/catalog-ai/CatalogAssistantSettingsCard'
+import type { StoreAssistantSettings } from '@/src/modules/catalog-ai/catalog-ai.types'
+import { PRO_ASSISTANT_MONTHLY_LIMIT } from '@/src/modules/subsbriptions/plans'
 
 interface StoreSettingsFormProps {
   initialData: StoreSettingsInitialData
@@ -38,6 +41,7 @@ interface StoreSettingsFormProps {
   initialTeamMembers?: TeamMemberItem[]
   initialTables?: StoreTableSetupItem[]
   initialLoyalty?: LoyaltySettings
+  initialAssistant?: StoreAssistantSettings
 }
 
 const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
@@ -46,6 +50,16 @@ const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
   loyaltyTarget: 5,
   loyaltyRewardDescription: '',
   loyaltyRewardDiscount: 0,
+}
+
+const DEFAULT_ASSISTANT_SETTINGS: StoreAssistantSettings = {
+  isPro: false,
+  enabled: false,
+  welcomeMessage: '',
+  customInstructions: '',
+  monthlyMessageLimit: PRO_ASSISTANT_MONTHLY_LIMIT,
+  monthlyMessagesUsed: 0,
+  usageResetAt: '',
 }
 
 const SETTINGS_TABS = [
@@ -63,6 +77,7 @@ export function StoreSettingsForm({
   initialTeamMembers = [],
   initialTables = [],
   initialLoyalty = DEFAULT_LOYALTY_SETTINGS,
+  initialAssistant = DEFAULT_ASSISTANT_SETTINGS,
 }: StoreSettingsFormProps) {
   const s = useStoreSettings(initialData)
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general')
@@ -519,6 +534,8 @@ export function StoreSettingsForm({
         {s.hasTables && <TablesSetupCard initialTables={initialTables} />}
 
         <LoyaltySettingsCard initialSettings={initialLoyalty} />
+
+        <CatalogAssistantSettingsCard initialSettings={initialAssistant} />
 
         <BusinessHoursCard
           enabled={s.businessHoursEnabled}

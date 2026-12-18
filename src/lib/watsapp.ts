@@ -173,10 +173,28 @@ export function evaluateCartWholesale(
 /**
  * Normaliza el teléfono a formato internacional requerido por wa.me (sin +, espacios ni guiones)
  */
-function sanitizeWhatsAppNumber(phone: string | null | undefined): string {
+export function sanitizeWhatsAppNumber(phone: string | null | undefined): string {
   const digits = (phone ?? '').replace(/\D/g, '')
   if (digits.length === 10) return `521${digits}`
   return digits
+}
+
+/**
+ * Construye una URL segura de chat directo a WhatsApp para atención o fallback,
+ * devolviendo `null` cuando no hay un teléfono válido configurado.
+ */
+export function buildWhatsAppChatUrl(
+  phone: string | null | undefined,
+  message?: string
+): string | null {
+  const cleanPhone = sanitizeWhatsAppNumber(phone)
+  if (!cleanPhone || cleanPhone.length < 10) return null
+
+  const trimmed = message?.trim()
+  if (!trimmed) {
+    return `https://wa.me/${cleanPhone}`
+  }
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(trimmed)}`
 }
 
 function formatMXN(amount: number): string {

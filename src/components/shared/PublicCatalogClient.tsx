@@ -14,11 +14,13 @@ import {
 } from '@/src/modules/catalog/brand-theme'
 import { CartDrawer } from '@/src/components/shared/CartDrawer'
 import { ProductDetailModal } from '@/src/modules/catalog/components/ProductDetailModal'
-import { StoreWholesaleConfig } from '@/src/lib/watsapp'
+import { StoreWholesaleConfig, buildWhatsAppChatUrl } from '@/src/lib/watsapp'
 import { resolvePriceLabels } from '@/src/lib/store-labels'
 import { useCart } from '@/src/hooks/useCart'
 import { usePublicCatalog } from '@/src/hooks/usePublicCatalog'
 import type { StoreScheduleStatus } from '@/src/modules/storefront/business-hours'
+import { CatalogChatWidget } from '@/src/modules/catalog-ai/CatalogChatWidget'
+import type { PublicCatalogAssistantConfig } from '@/src/modules/catalog-ai/catalog-ai.types'
 import {
   useCheckoutCustomerLookup,
   type CheckoutCustomerMatch,
@@ -45,6 +47,7 @@ interface PublicCatalogClientProps {
   hasDelivery: boolean
   deliveryFee: number
   loyalty: LoyaltyProgramConfig
+  assistant?: PublicCatalogAssistantConfig
 }
 
 function getCatalogGridClasses(
@@ -83,6 +86,7 @@ export function PublicCatalogClient({
   hasDelivery,
   deliveryFee,
   loyalty,
+  assistant,
 }: PublicCatalogClientProps) {
   const normalizedTheme = normalizeSurfaceTheme(surfaceTheme)
   const normalizedMobileColumns = normalizeMobileColumns(mobileColumns)
@@ -220,12 +224,23 @@ export function PublicCatalogClient({
 
   const handleClearOrder = () => {
     cart.clearCart()
+    cart.setIsOpen(false)
     catalog.resetCheckout()
     setCustomerName('')
     setCustomerPhone('')
     setRedeemLoyaltyReward(false)
     resetCustomerLookup()
   }
+
+  const isCartDrawerOpen = cart.isOpen && cart.summary.totalPieces > 0
+
+  const whatsappFallbackUrl = useMemo(() => {
+    if (!whatsappEnabled) return null
+    return buildWhatsAppChatUrl(
+      resolvedConfig.whatsappNumber,
+      `Hola *${resolvedConfig.storeName}*, tengo una duda desde su catálogo en línea.`
+    )
+  }, [whatsappEnabled, resolvedConfig.whatsappNumber, resolvedConfig.storeName])
 
   return (
     <div className="pb-28">
@@ -346,7 +361,7 @@ export function PublicCatalogClient({
         wholesaleConfig={resolvedConfig}
         summary={cart.summary}
         finalTotal={finalTotal}
-        isOpen={cart.isOpen}
+        isOpen={isCartDrawerOpen}
         primaryColor={primaryColor}
         surfaceTheme={normalizedTheme}
         option1Label={opt1}
@@ -395,6 +410,21 @@ export function PublicCatalogClient({
         onUpdateQuantity={cart.updateQuantity}
         onClear={handleClearOrder}
       />
+
+      {assistant?.enabled && (
+        <CatalogChatWidget
+          storeId={storeId}
+          storeSlug={storeSlug}
+          storeName={resolvedConfig.storeName}
+          businessType={resolvedConfig.businessType}
+          welcomeMessage={assistant.welcomeMessage}
+          primaryColor={primaryColor}
+          surfaceTheme={normalizedTheme}
+          whatsappFallbackUrl={whatsappFallbackUrl}
+          hasCartItems={cart.summary.totalPieces > 0}
+          hidden={isCartDrawerOpen || Boolean(detail)}
+        />
+      )}
     </div>
   )
 }

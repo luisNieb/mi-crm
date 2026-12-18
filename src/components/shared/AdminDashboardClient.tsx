@@ -1,8 +1,9 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { SubscriptionStatus } from '@/src/generated/prisma'
+import { Sparkles } from 'lucide-react'
+import { StorePlan, SubscriptionStatus } from '@/src/generated/prisma'
 import { useAdminPanel } from '@/src/hooks/useAdminPanel'
 import { Input } from '@/src/components/ui/Input'
 import { Button } from '@/src/components/ui/Button'
@@ -15,6 +16,7 @@ export interface AdminStoreItem {
   businessType: string
   whatsappNumber: string | null
   status: SubscriptionStatus
+  plan: StorePlan
   trialEndsAt: string | null
   trialDaysRemaining: number | null
   trialEnded: boolean
@@ -24,6 +26,9 @@ export interface AdminStoreItem {
   ownerName: string | null
   ownerEmail: string
   createdAt: string
+  assistantEnabled: boolean
+  assistantMessagesUsed: number
+  assistantMessageLimit: number
 }
 
 // Etiqueta y estilos del estado de suscripción de cada tienda
@@ -79,10 +84,34 @@ export function AdminDashboardClient({
 }) {
   const admin = useAdminPanel()
   const fileRef = useRef<HTMLInputElement>(null)
+  const [editingLimitStoreId, setEditingLimitStoreId] = useState<string | null>(
+    null
+  )
+  const [limitDraft, setLimitDraft] = useState('')
+  const [isSavingLimit, setIsSavingLimit] = useState(false)
 
   const activeStoresCount = stores.filter((s) => s.status === 'ACTIVE').length
+  const proStoresCount = stores.filter((s) => s.plan === 'PRO').length
   const totalViews = stores.reduce((acc, s) => acc + s.viewsCount, 0)
   const totalLeads = stores.reduce((acc, s) => acc + s.whatsappClicks, 0)
+
+  const startEditingLimit = (store: AdminStoreItem) => {
+    setEditingLimitStoreId(store.id)
+    setLimitDraft(String(store.assistantMessageLimit))
+  }
+
+  const submitLimitUpdate = async (storeId: string) => {
+    const parsed = Number(limitDraft.trim())
+    if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100000) {
+      return
+    }
+    setIsSavingLimit(true)
+    const ok = await admin.handleUpdateAssistantLimit(storeId, parsed)
+    setIsSavingLimit(false)
+    if (ok) {
+      setEditingLimitStoreId(null)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6 pb-12">
@@ -92,6 +121,9 @@ export function AdminDashboardClient({
           <span className="text-xs text-gray-500">Tiendas Activas</span>
           <p className="mt-1 text-2xl font-extrabold text-gray-900">
             {activeStoresCount} <span className="text-xs font-normal text-gray-400">/ {stores.length}</span>
+          </p>
+          <p className="mt-0.5 text-[11px] font-semibold text-indigo-600">
+            {proStoresCount} en Plan Pro
           </p>
         </div>
         <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
@@ -274,6 +306,13 @@ export function AdminDashboardClient({
           {stores.map((store) => {
             const badge = getStoreStatusBadge(store)
             const trialEnd = formatTrialEnd(store.trialEndsAt)
+            const isEditingLimit = editingLimitStoreId === store.id
+            const parsedDraft = Number(limitDraft.trim())
+            const isDraftValid =
+              limitDraft.trim() !== '' &&
+              Number.isInteger(parsedDraft) &&
+              parsedDraft >= 0 &&
+              parsedDraft <= 100000
 
             return (
               <div
@@ -294,6 +333,33 @@ export function AdminDashboardClient({
                     >
                       {badge.label}
                     </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        store.plan === 'PRO'
+                          ? 'bg-indigo-100 text-indigo-800'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {store.plan === 'PRO' ? 'PRO' : 'BÁSICO'}
+                    </span>
+                    {store.plan === 'PRO' ? (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          store.assistantEnabled
+                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        <Sparkles className="h-2.5 w-2.5" aria-hidden />
+                        {store.assistantEnabled ? 'IA Activa' : 'IA Pausada'} ·{' '}
+                        {store.assistantMessagesUsed.toLocaleString('es-MX')} /{' '}
+                        {store.assistantMessageLimit.toLocaleString('es-MX')} msgs
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-400">
+                        IA: Solo Pro
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">
                     Dueño: {store.ownerName} ({store.ownerEmail}) · WhatsApp:{' '}
@@ -305,27 +371,88 @@ export function AdminDashboardClient({
                       <> · Prueba termina: {trialEnd}</>
                     )}
                   </p>
+
+                  {isEditingLimit && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-2">
+                      <label
+                        htmlFor={`limit-input-${store.id}`}
+                        className="text-[11px] font-semibold text-indigo-900"
+                      >
+                        Límite mensual IA:
+                      </label>
+                      <input
+                        id={`limit-input-${store.id}`}
+                        type="number"
+                        min={0}
+                        max={100000}
+                        step={50}
+                        value={limitDraft}
+                        onChange={(e) => setLimitDraft(e.target.value)}
+                        className="h-8 w-24 rounded-lg border border-indigo-300 bg-white px-2 text-xs font-semibold text-gray-900 focus:border-indigo-600 focus:outline-none"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        isLoading={isSavingLimit}
+                        disabled={!isDraftValid || isSavingLimit}
+                        onClick={() => void submitLimitUpdate(store.id)}
+                      >
+                        Guardar
+                      </Button>
+                      <button
+                        type="button"
+                        disabled={isSavingLimit}
+                        onClick={() => setEditingLimitStoreId(null)}
+                        className="cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-100"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {store.plan === 'PRO' && !isEditingLimit && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={admin.isPending || isSavingLimit}
+                      onClick={() => startEditingLimit(store)}
+                    >
+                      Cupo IA
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"
-                    variant={store.status === 'ACTIVE' ? 'outline' : 'primary'}
-                    disabled={admin.isPending}
+                    variant="outline"
+                    disabled={admin.isPending || isSavingLimit}
                     onClick={() =>
-                      admin.handleToggleStoreStatus(
+                      admin.handleToggleStorePlan(
                         store.id,
-                        store.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+                        store.plan === 'PRO' ? 'BASIC' : 'PRO'
                       )
                     }
                   >
-                    {store.status === 'ACTIVE'
-                      ? 'Suspender'
-                      : store.status === 'TRIAL'
-                        ? 'Activar plan'
-                        : 'Reactivar'}
+                    {store.plan === 'PRO' ? 'Quitar Pro' : 'Activar Pro'}
                   </Button>
+                  <select
+                    aria-label={`Estado de suscripción para ${store.name}`}
+                    value={store.status}
+                    disabled={admin.isPending || isSavingLimit}
+                    onChange={(e) =>
+                      admin.handleToggleStoreStatus(
+                        store.id,
+                        e.target.value as SubscriptionStatus
+                      )
+                    }
+                    className="h-8 cursor-pointer rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-semibold text-gray-800 focus:border-gray-900 focus:outline-none disabled:opacity-50"
+                  >
+                    <option value="TRIAL">Prueba</option>
+                    <option value="ACTIVE">Activa</option>
+                    <option value="SUSPENDED">Suspendida</option>
+                  </select>
                 </div>
               </div>
             )

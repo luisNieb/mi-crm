@@ -15,6 +15,7 @@ import {
   parseWeeklyBusinessHours,
   type WeeklyBusinessHours,
 } from '@/src/modules/storefront/business-hours'
+import { invalidateCatalogAiContextCache } from '@/src/modules/catalog-ai/catalog-ai.context'
 
 
 // Agrega este helper arriba en src/actions/store.actions.ts
@@ -246,6 +247,7 @@ export async function updateStoreSettingsAction(
     await deleteCloudinaryImageByUrl(previousCoverUrl)
   }
 
+  invalidateCatalogAiContextCache(user.store.id)
   revalidatePath('/configuracion')
   revalidatePath('/inventario')
   revalidatePath(`/${updated.slug}`)
@@ -334,6 +336,7 @@ export async function updateDeliverySettingsAction(input: {
       select: { slug: true },
     })
 
+    invalidateCatalogAiContextCache(user.store.id)
     revalidatePath('/configuracion')
     revalidatePath(`/${updated.slug}`)
 
@@ -375,6 +378,7 @@ export async function updateTablesEnabledAction(hasTables: boolean) {
       data: { hasTables: parsed.data },
     })
 
+    invalidateCatalogAiContextCache(user.store.id)
     revalidatePath('/configuracion')
     revalidatePath('/mesas')
 

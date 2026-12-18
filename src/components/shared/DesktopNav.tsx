@@ -11,6 +11,7 @@ import {
   Package,
   ReceiptText,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Sparkles,
   Users,
@@ -58,6 +59,7 @@ export function DesktopNav({
   const canSettings = hasPermission(session, 'settings')
   const canCatalog = hasPermission(session, 'products')
   const canCustomers = hasAnyPermission(session, ['pos', 'orders', 'tables'])
+  const isSuperAdmin = userRole === 'SUPERADMIN'
   const roleLabel = storeRole === 'OWNER' ? 'Propietario' : 'Colaborador'
 
   const handleCopyLink = async () => {
@@ -186,6 +188,38 @@ export function DesktopNav({
           />
           <span>{copied ? '¡Copiado!' : 'Mi Link'}</span>
         </button>
+
+        {isSuperAdmin && (
+          <Link
+            href="/admin"
+            className={`group mt-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors ${
+              pathname === '/admin' || pathname.startsWith('/admin/')
+                ? 'border-indigo-700 bg-indigo-700 font-bold text-white'
+                : 'border-indigo-200 bg-indigo-50/70 font-semibold text-indigo-900 hover:bg-indigo-100'
+            }`}
+          >
+            <span className="flex min-w-0 items-center gap-2.5">
+              <ShieldCheck
+                className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                  pathname === '/admin' || pathname.startsWith('/admin/')
+                    ? 'text-white'
+                    : 'text-indigo-600 group-hover:text-indigo-800'
+                }`}
+                aria-hidden
+              />
+              <span className="truncate">Panel Admin</span>
+            </span>
+            <span
+              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                pathname === '/admin' || pathname.startsWith('/admin/')
+                  ? 'bg-white/20 text-white'
+                  : 'bg-indigo-100 text-indigo-700'
+              }`}
+            >
+              ADMIN
+            </span>
+          </Link>
+        )}
       </nav>
 
       <div className="mt-auto flex flex-col gap-2 border-t border-gray-200 p-4">

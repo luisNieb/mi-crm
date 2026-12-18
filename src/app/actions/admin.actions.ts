@@ -5,7 +5,8 @@ import { prisma } from '@/src/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { SubscriptionStatus } from '@/src/generated/prisma'
+import { StorePlan, SubscriptionStatus } from '@/src/generated/prisma'
+import { invalidateCatalogAiContextCache } from '@/src/modules/catalog-ai/catalog-ai.context'
 
 
 
@@ -87,17 +88,40 @@ export async function deleteBannerTemplateAction(bannerId: string) {
   }
 }
 
+const StoreIdSchema = z.string().trim().min(1, 'Tienda inválida.')
+
+const UpdateAssistantLimitSchema = z.object({
+  storeId: StoreIdSchema,
+  monthlyMessageLimit: z.coerce
+    .number('Ingresa un límite válido.')
+    .int('El límite debe ser un número entero.')
+    .min(0, 'El límite no puede ser negativo.')
+    .max(100000, 'El límite máximo permitido es 100,000 mensajes.'),
+})
+
 export async function toggleStoreStatusAction(
   storeId: string,
   status: SubscriptionStatus
 ) {
   try {
     await requireSuperAdmin()
-    await prisma.store.update({
-      where: { id: storeId },
-      data: { status },
+    const parsedId = StoreIdSchema.safeParse(storeId)
+    const parsedStatus = z.nativeEnum(SubscriptionStatus).safeParse(status)
+    if (!parsedId.success || !parsedStatus.success) {
+      return { error: 'Estado o tienda inválidos.' }
+    }
+
+    const updated = await prisma.store.update({
+      where: { id: parsedId.data },
+      data: { status: parsedStatus.data },
+      select: { slug: true },
     })
+
+    invalidateCatalogAiContextCache(parsedId.data)
     revalidatePath('/admin')
+    revalidatePath('/configuracion')
+    revalidatePath('/[slug]', 'page')
+    revalidatePath(`/${updated.slug}`)
     return { success: true }
   } catch (err) {
     return {
@@ -105,6 +129,90 @@ export async function toggleStoreStatusAction(
         err instanceof Error
           ? err.message
           : 'No se pudo cambiar el estado de la tienda.',
+    }
+  }
+}
+
+export async function toggleStorePlanAction(storeId: string, plan: StorePlan) {
+  try {
+    await requireSuperAdmin()
+    const parsedId = StoreIdSchema.safeParse(storeId)
+    const parsedPlan = z.nativeEnum(StorePlan).safeParse(plan)
+    if (!parsedId.success || !parsedPlan.success) {
+      return { error: 'Plan o tienda inválidos.' }
+    }
+
+    const updated = await prisma.store.update({
+      where: { id: parsedId.data },
+      data: { plan: parsedPlan.data },
+      select: { slug: true },
+    })
+
+    invalidateCatalogAiContextCache(parsedId.data)
+    revalidatePath('/admin')
+    revalidatePath('/configuracion')
+    revalidatePath('/[slug]', 'page')
+    revalidatePath(`/${updated.slug}`)
+    return { success: true }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo actualizar el plan de la tienda.',
+    }
+  }
+}
+
+export async function updateStoreAssistantLimitAction(
+  storeId: string,
+  monthlyMessageLimit: number
+) {
+  try {
+    await requireSuperAdmin()
+    const parsed = UpdateAssistantLimitSchema.safeParse({
+      storeId,
+      monthlyMessageLimit,
+    })
+    if (!parsed.success) {
+      return {
+        error: parsed.error.issues[0]?.message ?? 'Límite mensual inválido.',
+      }
+    }
+
+    const store = await prisma.store.findUnique({
+      where: { id: parsed.data.storeId },
+      select: { id: true },
+    })
+    if (!store) {
+      return { error: 'Tienda no encontrada.' }
+    }
+
+    await prisma.storeAssistantConfig.upsert({
+      where: { storeId: store.id },
+      create: {
+        storeId: store.id,
+        enabled: false,
+        monthlyMessageLimit: parsed.data.monthlyMessageLimit,
+      },
+      update: {
+        monthlyMessageLimit: parsed.data.monthlyMessageLimit,
+      },
+    })
+
+    invalidateCatalogAiContextCache(store.id)
+    revalidatePath('/admin')
+    revalidatePath('/configuracion')
+    return {
+      success: true,
+      monthlyMessageLimit: parsed.data.monthlyMessageLimit,
+    }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'No se pudo actualizar el límite mensual del asistente IA.',
     }
   }
 }

@@ -3,8 +3,15 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { uploadProductPhoto } from '../lib/cloudinary-upload'
-import { createBannerTemplateAction, deleteBannerTemplateAction, toggleBannerStatusAction, toggleStoreStatusAction } from '../app/actions/admin.actions'
-import { SubscriptionStatus } from '../generated/prisma'
+import {
+  createBannerTemplateAction,
+  deleteBannerTemplateAction,
+  toggleBannerStatusAction,
+  toggleStorePlanAction,
+  toggleStoreStatusAction,
+  updateStoreAssistantLimitAction,
+} from '../app/actions/admin.actions'
+import { StorePlan, SubscriptionStatus } from '../generated/prisma'
 
 
 
@@ -87,11 +94,54 @@ export function useAdminPanel() {
   }
 
   const handleToggleStoreStatus = (storeId: string, nextStatus: SubscriptionStatus) => {
+    setError(null)
+    setSuccessMsg(null)
     startTransition(async () => {
       const res = await toggleStoreStatusAction(storeId, nextStatus)
       if (res.error) setError(res.error)
-      else router.refresh()
+      else {
+        setSuccessMsg('✓ Estado de suscripción actualizado.')
+        router.refresh()
+      }
     })
+  }
+
+  const handleToggleStorePlan = (storeId: string, nextPlan: StorePlan) => {
+    setError(null)
+    setSuccessMsg(null)
+    startTransition(async () => {
+      const res = await toggleStorePlanAction(storeId, nextPlan)
+      if (res.error) setError(res.error)
+      else {
+        setSuccessMsg(
+          nextPlan === 'PRO'
+            ? '✓ Plan PRO activado para la tienda.'
+            : '✓ Plan cambiado a BÁSICO.'
+        )
+        router.refresh()
+      }
+    })
+  }
+
+  const handleUpdateAssistantLimit = async (
+    storeId: string,
+    monthlyMessageLimit: number
+  ): Promise<boolean> => {
+    setError(null)
+    setSuccessMsg(null)
+    const res = await updateStoreAssistantLimitAction(
+      storeId,
+      monthlyMessageLimit
+    )
+    if (res.error) {
+      setError(res.error)
+      return false
+    }
+    setSuccessMsg(
+      `✓ Límite mensual del asistente actualizado a ${monthlyMessageLimit.toLocaleString('es-MX')} msgs.`
+    )
+    router.refresh()
+    return true
   }
 
   return {
@@ -109,5 +159,7 @@ export function useAdminPanel() {
     handleToggleBanner,
     handleDeleteBanner,
     handleToggleStoreStatus,
+    handleToggleStorePlan,
+    handleUpdateAssistantLimit,
   }
 }

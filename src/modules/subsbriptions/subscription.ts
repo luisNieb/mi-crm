@@ -2,7 +2,13 @@ import { SubscriptionStatus } from "@/src/generated/prisma"
 import { prisma } from "@/src/lib/prisma"
 import { LEGACY_TRIAL_DAYS, TRIAL_DAYS } from "./plans"
 
-export { TRIAL_DAYS, TRIAL_DURATION_MS, MONTHLY_PLAN_PRICE_MXN } from "./plans"
+export {
+  TRIAL_DAYS,
+  TRIAL_DURATION_MS,
+  MONTHLY_PLAN_PRICE_MXN,
+  PRO_ASSISTANT_MONTHLY_LIMIT,
+  isStorePro,
+} from "./plans"
 
 export interface StoreAccessState {
   status: SubscriptionStatus
@@ -61,6 +67,7 @@ export async function assertStoreOperational(storeId: string) {
       name: true,
       slug: true,
       status: true,
+      plan: true,
       trialEndsAt: true,
       createdAt: true,
       trackStock: true,

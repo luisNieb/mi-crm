@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { getCurrentUser } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/prisma'
 import { evaluateTrialState } from '@/src/modules/subsbriptions/subscription'
+import { serializeStoreAssistantSettings } from '@/src/modules/catalog-ai/catalog-ai.context'
 import { AdminDashboardClient } from '@/src/components/shared/AdminDashboardClient'
 
 // Panel protegido: depende de sesión y BD, así que se renderiza por request
@@ -20,6 +21,16 @@ export default async function AdminPage() {
       orderBy: { createdAt: 'desc' },
       include: {
         owner: { select: { name: true, email: true } },
+        assistantConfig: {
+          select: {
+            enabled: true,
+            welcomeMessage: true,
+            customInstructions: true,
+            monthlyMessageLimit: true,
+            monthlyMessagesUsed: true,
+            usageResetAt: true,
+          },
+        },
         _count: { select: { products: true } },
       },
     }),
@@ -30,6 +41,10 @@ export default async function AdminPage() {
 
   const serializedStores = stores.map((s) => {
     const access = evaluateTrialState(s.status, s.trialEndsAt, s.createdAt)
+    const assistant = serializeStoreAssistantSettings({
+      plan: s.plan,
+      config: s.assistantConfig,
+    })
 
     return {
       id: s.id,
@@ -38,6 +53,7 @@ export default async function AdminPage() {
       businessType: s.businessType,
       whatsappNumber: s.whatsappNumber,
       status: s.status,
+      plan: s.plan,
       trialEndsAt: s.trialEndsAt ? s.trialEndsAt.toISOString() : null,
       trialDaysRemaining: access.daysRemaining,
       trialEnded: access.isTrialExpired,
@@ -47,6 +63,9 @@ export default async function AdminPage() {
       ownerName: s.owner.name || 'no name',
       ownerEmail: s.owner.email,
       createdAt: s.createdAt.toISOString(),
+      assistantEnabled: assistant.enabled,
+      assistantMessagesUsed: assistant.monthlyMessagesUsed,
+      assistantMessageLimit: assistant.monthlyMessageLimit,
     }
   })
 

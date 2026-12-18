@@ -677,7 +677,10 @@ export function CartDrawer({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (summary.totalPieces <= 1 && item.quantity <= 1) {
+                              onClose()
+                            }
                             onUpdateQuantity(
                               item.productId,
                               item.color,
@@ -685,7 +688,7 @@ export function CartDrawer({
                               -1,
                               addonsKey
                             )
-                          }
+                          }}
                           className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border font-bold ${
                             theme.isDark
                               ? 'border-slate-600 bg-slate-800 text-slate-100'
@@ -1373,7 +1376,10 @@ export function CartDrawer({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={onClear}
+                  onClick={() => {
+                    onClear()
+                    onClose()
+                  }}
                   disabled={isSubmittingOrder}
                 >
                   Vaciar

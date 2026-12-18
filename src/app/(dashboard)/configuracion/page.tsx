@@ -17,6 +17,7 @@ import {
   normalizeMobileColumns,
   normalizeSurfaceTheme,
 } from '@/src/modules/catalog/brand-theme'
+import { serializeStoreAssistantSettings } from '@/src/modules/catalog-ai/catalog-ai.context'
 
 // Depende de la sesión y de la configuración de la tienda: render por request
 export const instant = false
@@ -34,13 +35,23 @@ export default async function ConfiguracionPage() {
       include: {
         staff: {
           orderBy: { createdAt: 'asc' },
-          select: {
+            select: {
             id: true,
             name: true,
             username: true,
             active: true,
             permissions: true,
             createdAt: true,
+          },
+        },
+        assistantConfig: {
+          select: {
+            enabled: true,
+            welcomeMessage: true,
+            customInstructions: true,
+            monthlyMessageLimit: true,
+            monthlyMessagesUsed: true,
+            usageResetAt: true,
           },
         },
       },
@@ -145,6 +156,10 @@ export default async function ConfiguracionPage() {
           loyaltyRewardDescription: store.loyaltyRewardDescription ?? '',
           loyaltyRewardDiscount: store.loyaltyRewardDiscount ?? 0,
         }}
+        initialAssistant={serializeStoreAssistantSettings({
+          plan: store.plan,
+          config: store.assistantConfig,
+        })}
         initialCoupons={coupons.map((coupon) => ({
           id: coupon.id,
           code: coupon.code,
