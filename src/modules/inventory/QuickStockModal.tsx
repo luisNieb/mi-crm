@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import { updateProductVariantsStockAction } from './stock.actions'
 import { Button } from '@/src/components/ui/Button'
+import { ResponsiveModal } from '@/src/components/ui/ResponsiveModal'
 import { ColorVariant } from '@/src/types/catalog'
 import { getStoreLabels, StoreLabelInfo } from '@/src/lib/store-labels'
 
@@ -65,13 +66,20 @@ export function QuickStockModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
-      <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl max-h-[85dvh] flex flex-col">
-        <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-extrabold text-gray-900">
-              Existencias: {productName}
-            </h3>
+    <ResponsiveModal
+      onClose={onClose}
+      preventClose={isPending}
+      ariaLabelledBy="quick-stock-modal-title"
+      size="md"
+    >
+      <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+        <div className="min-w-0">
+          <h3
+            id="quick-stock-modal-title"
+            className="truncate text-sm font-extrabold text-gray-900"
+          >
+            Existencias: {productName}
+          </h3>
             <p className="text-[11px] text-gray-500">
               Ajusta {stockUnitPlural} disponibles por {opt1.toLowerCase()} y{' '}
               {opt2.toLowerCase()}
@@ -166,7 +174,6 @@ export function QuickStockModal({
             Guardar stock
           </Button>
         </div>
-      </div>
-    </div>
+    </ResponsiveModal>
   )
 }

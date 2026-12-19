@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Bluetooth, Download, Printer, Share2 } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
+import { ResponsiveModal } from '@/src/components/ui/ResponsiveModal'
 import { generateTicketPngBlob } from '@/src/modules/receipt/teceipt.generator'
 import {
   isBluetoothPrintSupported,
@@ -236,13 +237,13 @@ export function TicketPreviewModal({
   } as CSSProperties
 
   return (
-    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/60 p-0 backdrop-blur-xs sm:items-center sm:p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="ticket-preview-title"
-        className="flex max-h-[95dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
-      >
+    <ResponsiveModal
+      onClose={onClose}
+      ariaLabelledBy="ticket-preview-title"
+      size="lg"
+      padded={false}
+      backdropClassName="z-[95] bg-black/60"
+    >
         <div className="flex items-start justify-between gap-3 border-b border-gray-200 px-5 py-4">
           <div className="min-w-0">
             <h2
@@ -404,7 +405,6 @@ export function TicketPreviewModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </ResponsiveModal>
   )
 }

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@/src/components/ui/Button'
+import { FloatingActionBar } from '@/src/components/ui/FloatingActionBar'
 
 interface BulkActionBarProps {
   selectedCount: number
@@ -30,8 +31,7 @@ export function BulkActionBar({
   if (selectedCount === 0) return null
 
   return (
-    <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 px-3 lg:bottom-6 lg:left-64 lg:right-0">
-      <div className="mx-auto max-w-lg rounded-2xl border border-gray-800 bg-gray-900 p-3.5 text-white shadow-xl">
+    <FloatingActionBar size="lg" className="p-3.5 shadow-xl">
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-gray-800">
         <span className="text-xs font-semibold">
           {selectedCount}{' '}
@@ -101,7 +101,6 @@ export function BulkActionBar({
           )}
         </div>
       </div>
-      </div>
-    </div>
+    </FloatingActionBar>
   )
 }

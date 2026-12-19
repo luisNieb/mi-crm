@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ImagePlus, X } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
+import { ResponsiveModal } from '@/src/components/ui/ResponsiveModal'
 import { uploadProductPhoto } from '@/src/lib/cloudinary-upload'
 import { useImageStudio } from '@/src/hooks/useImageStudio'
 import { usePreviewImageFallback } from '@/src/hooks/usePreviewImageFallback'
@@ -288,13 +289,20 @@ export function ProductSupplyFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
-        <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
-          <div>
-            <h3 className="text-sm font-extrabold text-gray-900">
-              Nuevo producto o insumo
-            </h3>
+    <ResponsiveModal
+      onClose={onClose}
+      preventClose={isSubmitting}
+      ariaLabelledBy="product-supply-form-title"
+      size="lg"
+    >
+      <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
+        <div>
+          <h3
+            id="product-supply-form-title"
+            className="text-sm font-extrabold text-gray-900"
+          >
+            Nuevo producto o insumo
+          </h3>
             <p className="mt-0.5 text-[11px] text-gray-500">
               Registra un artículo para venta o un consumible de uso interno.
             </p>
@@ -775,7 +783,6 @@ export function ProductSupplyFormModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </ResponsiveModal>
   )
 }

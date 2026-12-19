@@ -272,7 +272,7 @@ export function InventoryClientView({
                 })
               }
               aria-label="Filtrar por categoría"
-              className="h-[34px] max-w-[180px] cursor-pointer truncate rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-semibold text-gray-700 focus:border-gray-900 focus:outline-none"
+              className="h-[34px] max-w-[180px] cursor-pointer truncate rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-semibold text-gray-700 focus:border-gray-900 focus:outline-none sm:max-w-[240px]"
             >
               <option value="ALL">Todas las categorías</option>
               {categories.map((category) => (
@@ -314,7 +314,21 @@ export function InventoryClientView({
               ? `Ningún ${itemSingular} coincide con tu búsqueda`
               : `Aún no tienes ${itemPlural} en tu catálogo`}
           </p>
-          {!hasActiveFilters && (
+          {hasActiveFilters ? (
+            <div className="mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchInput('')
+                  updateUrl({ q: null, category: null, tab: null })
+                }}
+              >
+                Limpiar filtros
+              </Button>
+            </div>
+          ) : (
             <Link href="/nuevo" className="mt-4 inline-block">
               <Button size="md">+ Subir mi primer {itemSingular} con IA</Button>
             </Link>

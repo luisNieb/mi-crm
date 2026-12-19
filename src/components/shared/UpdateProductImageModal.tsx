@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
 
 import { Button } from '@/src/components/ui/Button'
+import { ResponsiveModal } from '@/src/components/ui/ResponsiveModal'
 import { useImageStudio } from '@/src/hooks/useImageStudio'
 import { usePreviewImageFallback } from '@/src/hooks/usePreviewImageFallback'
 import {
@@ -267,17 +268,12 @@ export function UpdateProductImageModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
-      onClick={handleClose}
+    <ResponsiveModal
+      onClose={handleClose}
+      preventClose={isBusy}
+      ariaLabelledBy="update-product-image-title"
+      size="md"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="update-product-image-title"
-        className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
           <div className="min-w-0">
             <h3
@@ -621,7 +617,6 @@ export function UpdateProductImageModal({
             </Button>
           </div>
         )}
-      </div>
-    </div>
+    </ResponsiveModal>
   )
 }

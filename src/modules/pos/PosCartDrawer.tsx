@@ -7,6 +7,7 @@ import type {
   CustomerSnapshot,
   LoyaltyProgramConfig,
 } from '@/src/modules/loyalty/loyalty.types'
+import { ResponsiveModal } from '@/src/components/ui/ResponsiveModal'
 import { PosCartContent, type PosCartLine } from './PosCartContent'
 
 export type { PosCartLine } from './PosCartContent'
@@ -83,13 +84,22 @@ export function PosCartDrawer({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4 lg:hidden">
-      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-          <div>
-            <h2 className="text-base font-extrabold text-gray-900">
-              {successOrder ? 'Venta registrada' : 'Venta en mostrador'}
-            </h2>
+    <ResponsiveModal
+      onClose={successOrder ? onNewSale : onClose}
+      preventClose={isSubmitting}
+      ariaLabelledBy="pos-cart-drawer-title"
+      size="lg"
+      padded={false}
+      backdropClassName="lg:hidden"
+    >
+      <div className="flex shrink-0 items-center justify-between border-b border-gray-200 px-5 py-4">
+        <div>
+          <h2
+            id="pos-cart-drawer-title"
+            className="text-base font-extrabold text-gray-900"
+          >
+            {successOrder ? 'Venta registrada' : 'Venta en mostrador'}
+          </h2>
             <p className="text-xs text-gray-500">
               {successOrder
                 ? `Folio #${successOrder.folio}`
@@ -142,7 +152,6 @@ export function PosCartDrawer({
           onOpenComanda={onOpenComanda}
           onNewSale={onNewSale}
         />
-      </div>
-    </div>
+    </ResponsiveModal>
   )
 }

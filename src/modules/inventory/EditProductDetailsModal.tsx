@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react'
 
 import { updateProductDetailsAction } from '@/src/app/actions/product.actions'
 import { Button } from '@/src/components/ui/Button'
+import { ResponsiveModal } from '@/src/components/ui/ResponsiveModal'
 import {
   MAX_PRODUCT_DESCRIPTION_LENGTH,
   MAX_PRODUCT_NAME_LENGTH,
@@ -61,34 +62,10 @@ export function EditProductDetailsModal({
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const nameInputRef = useRef<HTMLInputElement>(null)
-  const onCloseRef = useRef(onClose)
 
   useEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
-
-  useEffect(() => {
-    const opener =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null
     nameInputRef.current?.focus()
-    return () => {
-      if (opener && opener.isConnected) {
-        opener.focus()
-      }
-    }
   }, [])
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isSaving) {
-        onCloseRef.current()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isSaving])
 
   const handleSave = async (event?: FormEvent) => {
     event?.preventDefault()
@@ -137,20 +114,12 @@ export function EditProductDetailsModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !isSaving) {
-          onClose()
-        }
-      }}
+    <ResponsiveModal
+      onClose={onClose}
+      preventClose={isSaving}
+      ariaLabelledBy="edit-product-details-title"
+      size="md"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="edit-product-details-title"
-        className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl"
-      >
         <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
           <div className="min-w-0">
             <h3
@@ -335,7 +304,6 @@ export function EditProductDetailsModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </ResponsiveModal>
   )
 }

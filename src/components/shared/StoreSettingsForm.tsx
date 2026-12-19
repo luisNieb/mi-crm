@@ -13,6 +13,7 @@ import { BusinessTypeSelector } from './BusinessTypeSelector'
 import { WholesaleRuleConfigurator } from './WholesaleRuleConfiguration'
 import { StoreBrandingCard } from './StoreBrandingCard'
 import { Button } from '../ui/Button'
+import { FloatingActionBar } from '../ui/FloatingActionBar'
 import { StoreQrCard } from './StoreQrCard'
 import { SocialLinksCard } from './SocialLinksCard'
 import { PushNotificationToggle } from './PushNotificationToggle'
@@ -717,39 +718,40 @@ export function StoreSettingsForm({
 
       {/* Barra flotante fija de guardado */}
       {s.isDirty && (
-        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 px-3 lg:bottom-6 lg:left-64 lg:right-0">
-          <div className="mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-gray-800 bg-gray-900 px-3.5 py-2.5 text-white shadow-2xl sm:px-4">
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className="h-2 w-2 shrink-0 rounded-full bg-amber-400"
-                aria-hidden
-              />
-              <span className="truncate text-xs font-semibold text-gray-100">
-                Cambios sin guardar
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={s.discardChanges}
-                disabled={s.isPending}
-                className="h-9 cursor-pointer rounded-xl px-3 text-xs font-bold text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Descartar
-              </button>
-              <button
-                type="submit"
-                disabled={s.isPending}
-                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 text-xs font-extrabold text-gray-950 transition-colors hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {s.isPending && (
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-900/40 border-t-gray-900" />
-                )}
-                {s.isPending ? 'Guardando...' : 'Guardar cambios'}
-              </button>
-            </div>
+        <FloatingActionBar
+          size="xl"
+          className="flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className="h-2 w-2 shrink-0 rounded-full bg-amber-400"
+              aria-hidden
+            />
+            <span className="truncate text-xs font-semibold text-gray-100">
+              Cambios sin guardar
+            </span>
           </div>
-        </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={s.discardChanges}
+              disabled={s.isPending}
+              className="h-9 cursor-pointer rounded-xl px-3 text-xs font-bold text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Descartar
+            </button>
+            <button
+              type="submit"
+              disabled={s.isPending}
+              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 text-xs font-extrabold text-gray-950 transition-colors hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {s.isPending && (
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-900/40 border-t-gray-900" />
+              )}
+              {s.isPending ? 'Guardando...' : 'Guardar cambios'}
+            </button>
+          </div>
+        </FloatingActionBar>
       )}
     </form>
   )

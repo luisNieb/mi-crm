@@ -341,7 +341,20 @@ export function PublicCatalogClient({
               : 'border-gray-300 bg-white text-gray-500'
           }`}
         >
-          No encontramos modelos disponibles con ese filtro.
+          <p>No encontramos modelos disponibles con ese filtro.</p>
+          {(catalog.search.trim() !== '' ||
+            catalog.selectedCategory !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => {
+                catalog.setSearch('')
+                catalog.setSelectedCategory('ALL')
+              }}
+              className={`mt-4 inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border px-4 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${theme.chip}`}
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
       ) : (
         <div className={gridClasses}>

@@ -652,10 +652,10 @@ export function CartDrawer({
             aria-modal="true"
             aria-labelledby="cart-drawer-title"
             tabIndex={-1}
-            className={`mx-auto flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl border-t shadow-2xl focus:outline-none md:rounded-3xl md:border ${theme.border} ${theme.panel}`}
+            className={`mx-auto flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border-t shadow-2xl focus:outline-none md:rounded-3xl md:border ${theme.border} ${theme.panel}`}
           >
             {/* Cabecera del carrito */}
-            <div className={`flex items-center justify-between border-b px-5 py-4 ${theme.border}`}>
+            <div className={`flex shrink-0 items-center justify-between border-b px-5 py-4 ${theme.border}`}>
               <div>
                 <h2
                   id="cart-drawer-title"
@@ -1499,7 +1499,7 @@ export function CartDrawer({
             )}
 
             {/* Resumen de totales y botón de WhatsApp */}
-            <div className={`border-t px-5 py-4 ${theme.border} ${theme.panelSoft}`}>
+            <div className={`shrink-0 border-t px-5 py-4 ${theme.border} ${theme.panelSoft}`}>
               {summary.totalSavings > 0 && (
                 <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-status-success">
                   <span>Ahorro ({wholesaleLabel.toLowerCase()}):</span>

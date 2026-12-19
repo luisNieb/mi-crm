@@ -1,10 +1,11 @@
 'use client'
 
 import { InventoryProduct } from '@/src/hooks/useInventoryManager'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Camera, ImagePlus, Package, Pencil } from 'lucide-react'
 import { Switch } from '../ui/Switch'
 import { Button } from '../ui/Button'
+import { ResponsiveModal } from '../ui/ResponsiveModal'
 import {
   getRawTotalProductStock,
   getTotalProductStock,
@@ -100,30 +101,45 @@ export function InventoryProductCard({
     setIsEditingPrice(false)
   }
 
+  const [variantPriceTarget, setVariantPriceTarget] = useState<{
+    color: string
+    size: string
+  } | null>(null)
+  const [variantPriceInput, setVariantPriceInput] = useState('')
+  const [variantPriceError, setVariantPriceError] = useState<string | null>(null)
+
   const handleEditVariantPrice = (
     colorName: string,
     sizeName: string,
     currentOverride: number | null
   ) => {
     if (!onEditVariantPrice) return
-    const current =
+    setVariantPriceTarget({ color: colorName, size: sizeName })
+    setVariantPriceInput(
       currentOverride !== null && currentOverride > 0
         ? String(currentOverride)
-        : String(product.retailPrice)
-    const raw = window.prompt(
-      `Precio para ${colorName} · ${sizeName} (vacío o 0 usa el precio general):`,
-      current
+        : ''
     )
-    if (raw === null) return
-    const trimmed = raw.trim().replace(',', '.')
+    setVariantPriceError(null)
+  }
+
+  const handleSubmitVariantPrice = (event: FormEvent) => {
+    event.preventDefault()
+    if (!onEditVariantPrice || !variantPriceTarget) return
+    const trimmed = variantPriceInput.trim().replace(',', '.')
     const value = trimmed === '' ? 0 : Number(trimmed)
-    if (!Number.isFinite(value) || value < 0) return
+    if (!Number.isFinite(value) || value < 0) {
+      setVariantPriceError('Ingresa un precio válido (0 o mayor).')
+      return
+    }
     onEditVariantPrice(
       product.id,
-      colorName,
-      sizeName,
+      variantPriceTarget.color,
+      variantPriceTarget.size,
       value > 0 ? value : null
     )
+    setVariantPriceTarget(null)
+    setVariantPriceError(null)
   }
 
   return (
@@ -482,6 +498,111 @@ export function InventoryProductCard({
             })
           )}
         </div>
+      )}
+
+      {variantPriceTarget && (
+        <ResponsiveModal
+          onClose={() => {
+            setVariantPriceTarget(null)
+            setVariantPriceError(null)
+          }}
+          ariaLabelledBy={`variant-price-title-${product.id}`}
+          size="sm"
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+            <div className="min-w-0">
+              <h3
+                id={`variant-price-title-${product.id}`}
+                className="truncate text-sm font-extrabold text-text-primary"
+              >
+                Precio de variante
+              </h3>
+              <p className="mt-0.5 truncate text-[11px] text-text-muted">
+                {product.name} · {variantPriceTarget.color} ·{' '}
+                {variantPriceTarget.size}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setVariantPriceTarget(null)
+                setVariantPriceError(null)
+              }}
+              aria-label="Cerrar"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-xs font-bold text-text-muted hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            >
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
+
+          <form
+            onSubmit={handleSubmitVariantPrice}
+            className="mt-4 space-y-3 overflow-y-auto"
+          >
+            <div>
+              <label
+                htmlFor={`variant-price-input-${product.id}`}
+                className="mb-1 block text-xs font-bold text-text-primary"
+              >
+                Precio personalizado (MXN)
+              </label>
+              <input
+                id={`variant-price-input-${product.id}`}
+                type="text"
+                inputMode="decimal"
+                autoFocus
+                value={variantPriceInput}
+                onChange={(event) => {
+                  setVariantPriceInput(event.target.value)
+                  if (variantPriceError) setVariantPriceError(null)
+                }}
+                placeholder={`Precio general ($${product.retailPrice})`}
+                aria-invalid={Boolean(variantPriceError)}
+                aria-describedby={
+                  variantPriceError
+                    ? `variant-price-error-${product.id}`
+                    : `variant-price-help-${product.id}`
+                }
+                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm font-semibold text-text-primary placeholder:text-text-muted focus:border-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              />
+              {variantPriceError ? (
+                <p
+                  id={`variant-price-error-${product.id}`}
+                  role="alert"
+                  className="mt-1 text-xs font-medium text-status-danger"
+                >
+                  {variantPriceError}
+                </p>
+              ) : (
+                <p
+                  id={`variant-price-help-${product.id}`}
+                  className="mt-1 text-[11px] text-text-muted"
+                >
+                  Déjalo vacío o en 0 para usar el precio general ($
+                  {product.retailPrice}).
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-2 border-t border-border pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={() => {
+                  setVariantPriceTarget(null)
+                  setVariantPriceError(null)
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" size="sm" className="flex-1">
+                Guardar precio
+              </Button>
+            </div>
+          </form>
+        </ResponsiveModal>
       )}
     </article>
   )

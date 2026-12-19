@@ -222,7 +222,7 @@ export function PosCartContent({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 overflow-y-auto px-5 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {items.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center lg:p-8">
             <p className="text-2xl">🛒</p>
@@ -375,7 +375,7 @@ export function PosCartContent({
         </div>
       </div>
 
-      <div className="border-t border-gray-200 bg-gray-50 px-5 py-4">
+      <div className="shrink-0 border-t border-gray-200 bg-gray-50 px-5 py-4">
         <div className="mb-3">
           <PaymentMethodSelector
             value={paymentMethod}
