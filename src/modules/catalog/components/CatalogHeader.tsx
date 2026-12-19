@@ -18,6 +18,7 @@ import {
 } from '@/src/modules/storefront/business-hours'
 import {
   getSurfaceThemeClasses,
+  normalizeStoreNameColor,
   normalizeSurfaceTheme,
   type SurfaceTheme,
 } from '@/src/modules/catalog/brand-theme'
@@ -43,6 +44,7 @@ export interface CatalogHeaderStoreInfo {
 interface CatalogHeaderProps {
   headerStyle: CatalogHeaderStyle
   coverUrl: string | null
+  storeNameColor?: string | null
   tagline: string | null
   surfaceTheme: SurfaceTheme
   primaryColor: string
@@ -409,6 +411,7 @@ function StoreInfoDialog({
 export function CatalogHeader({
   headerStyle,
   coverUrl,
+  storeNameColor = null,
   tagline,
   surfaceTheme,
   primaryColor,
@@ -423,6 +426,10 @@ export function CatalogHeader({
   const coverStyle = getCoverStyle(coverUrl, primaryColor)
   const floatingCoverStyle = getCoverStyle(coverUrl, primaryColor, 'floating')
   const normalizedTagline = tagline?.trim() || null
+  const customStoreNameColor = normalizeStoreNameColor(storeNameColor)
+  const customStoreNameStyle = customStoreNameColor
+    ? { color: customStoreNameColor }
+    : undefined
 
   const loyaltyButton = loyalty.loyaltyEnabled ? (
     <CustomerLoyaltyModal
@@ -454,7 +461,7 @@ export function CatalogHeader({
           <div className="relative h-48 w-full sm:h-60" style={coverStyle}>
             <div
               aria-hidden
-              className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/10"
+              className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/25 to-transparent"
             />
             <div className="absolute inset-0 flex items-end">
               <div className="mx-auto w-full max-w-3xl px-4 pb-5 sm:pb-6">
@@ -466,7 +473,12 @@ export function CatalogHeader({
                     textClassName="text-lg sm:text-xl"
                   />
                   <div className="min-w-0 flex-1 pb-0.5">
-                    <h1 className="truncate text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                    <h1
+                      style={customStoreNameStyle}
+                      className={`truncate text-2xl font-extrabold tracking-tight sm:text-3xl ${
+                        customStoreNameColor ? '' : 'text-white'
+                      }`}
+                    >
                       {store.name}
                     </h1>
                     {normalizedTagline && (
@@ -530,7 +542,11 @@ export function CatalogHeader({
           >
             <div
               aria-hidden
-              className="absolute inset-0 bg-gradient-to-t from-black/10 via-transparent to-white/10"
+              className={`absolute inset-0 ${
+                coverUrl
+                  ? 'bg-gradient-to-t from-black/60 via-black/25 to-transparent'
+                  : 'bg-gradient-to-t from-black/10 via-transparent to-white/10'
+              }`}
             />
             <InfoTrigger
               onClick={() => setIsInfoOpen(true)}
@@ -550,7 +566,12 @@ export function CatalogHeader({
                 textClassName="text-xl sm:text-2xl"
               />
               <div className="min-w-0 flex-1 pb-1">
-                <h1 className={`truncate text-xl font-extrabold tracking-tight sm:text-2xl ${theme.heading}`}>
+                <h1
+                  style={customStoreNameStyle}
+                  className={`truncate text-xl font-extrabold tracking-tight sm:text-2xl ${
+                    customStoreNameColor ? '' : theme.heading
+                  }`}
+                >
                   {store.name}
                 </h1>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -583,7 +604,12 @@ export function CatalogHeader({
             textClassName="text-base"
           />
           <div className="min-w-0 flex-1">
-            <h1 className={`truncate text-lg font-extrabold tracking-tight ${theme.heading}`}>
+            <h1
+              style={customStoreNameStyle}
+              className={`truncate text-lg font-extrabold tracking-tight ${
+                customStoreNameColor ? '' : theme.heading
+              }`}
+            >
               {store.name}
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-2">

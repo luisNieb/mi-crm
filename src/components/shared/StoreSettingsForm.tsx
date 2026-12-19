@@ -30,6 +30,7 @@ import { CardVariantSelector } from '@/src/modules/catalog/components/CardVarian
 import { BackgroundPatternSelector } from '@/src/modules/catalog/components/BackgroundPatternSelector'
 import { CatalogIdentityCard } from '@/src/modules/catalog/components/CatalogIdentityCard'
 import { HeaderStyleSelector } from '@/src/modules/settings/components/HeaderStyleSelector'
+import { StoreNameColorField } from '@/src/modules/settings/components/StoreNameColorField'
 import { TicketSettingsCard } from '@/src/modules/tickets/TicketSettingsCard'
 import { CatalogAssistantSettingsCard } from '@/src/modules/catalog-ai/CatalogAssistantSettingsCard'
 import type {
@@ -300,6 +301,16 @@ export function StoreSettingsForm({
           onUploadCover={(file) => void s.handleCoverUpload(file)}
           onRemoveCover={s.handleRemoveCover}
           onChangeTagline={s.setTagline}
+        />
+
+        <StoreNameColorField
+          storeName={s.name}
+          storeNameColor={s.storeNameColor}
+          headerStyle={s.headerStyle}
+          coverUrl={s.coverUrl}
+          brandColor={s.brandColor}
+          surfaceTheme={s.surfaceTheme}
+          onChange={s.setStoreNameColor}
         />
 
         <CardVariantSelector

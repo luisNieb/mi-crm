@@ -26,8 +26,24 @@ const DARK_TEXT_COLOR = '#0f172a'
 const LIGHT_TEXT_COLOR = '#ffffff'
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/
 
+export const STORE_NAME_COLOR_PRESETS = [
+  { id: 'auto', label: 'Automático', hex: null },
+  { id: 'white', label: 'Blanco', hex: '#FFFFFF' },
+  { id: 'dark', label: 'Oscuro', hex: '#111827' },
+] as const
+
 export function isHexColor(value: unknown): value is string {
   return typeof value === 'string' && HEX_COLOR_REGEX.test(value)
+}
+
+/**
+ * Normaliza el color personalizado del nombre de la tienda.
+ * Devuelve un hex de 6 dígitos en mayúsculas (`#FFFFFF`) o `null` para modo automático.
+ */
+export function normalizeStoreNameColor(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return isHexColor(trimmed) ? trimmed.toUpperCase() : null
 }
 
 export function normalizeBrandColor(value: unknown): string {
@@ -65,6 +81,17 @@ export function getRelativeLuminance(hexColor: string): number {
     0.7152 * channelToLinear(green) +
     0.0722 * channelToLinear(blue)
   )
+}
+
+/**
+ * Calcula el ratio de contraste WCAG entre dos colores hex de 6 dígitos (1..21).
+ */
+export function getContrastRatio(hexA: string, hexB: string): number {
+  const lumA = getRelativeLuminance(hexA)
+  const lumB = getRelativeLuminance(hexB)
+  const lighter = Math.max(lumA, lumB)
+  const darker = Math.min(lumA, lumB)
+  return (lighter + 0.05) / (darker + 0.05)
 }
 
 /**

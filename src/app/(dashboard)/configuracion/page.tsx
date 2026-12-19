@@ -15,6 +15,7 @@ import {
 import {
   normalizeBrandColor,
   normalizeMobileColumns,
+  normalizeStoreNameColor,
   normalizeSurfaceTheme,
 } from '@/src/modules/catalog/brand-theme'
 import { serializeStoreAssistantSettings } from '@/src/modules/catalog-ai/catalog-ai.context'
@@ -133,6 +134,7 @@ export default async function ConfiguracionPage() {
           headerBanner: store.headerBanner || '',
           coverUrl: store.coverUrl,
           headerStyle: store.headerStyle,
+          storeNameColor: normalizeStoreNameColor(store.storeNameColor),
           tagline: store.tagline,
           cardVariant: normalizeCardVariant(store.cardVariant),
           bgPattern: normalizeCatalogPattern(store.bgPattern),

@@ -16,6 +16,8 @@ import {
   type WeeklyBusinessHours,
 } from '@/src/modules/storefront/business-hours'
 import { invalidateCatalogAiContextCache } from '@/src/modules/catalog-ai/catalog-ai.context'
+import { invalidateStoreCatalogCaches } from '@/src/lib/cache-invalidation'
+import { normalizeStoreNameColor } from '@/src/modules/catalog/brand-theme'
 
 
 // Agrega este helper arriba en src/actions/store.actions.ts
@@ -65,6 +67,14 @@ const UpdateStoreSettingsSchema = z.object({
     z.string().url('La portada no es una URL válida').nullable()
   ).optional(),
   headerStyle: z.enum(['minimal', 'floating', 'hero']).default('minimal'),
+  storeNameColor: z
+    .preprocess((value) => {
+      if (value == null) return null
+      if (typeof value !== 'string') return value
+      const trimmed = value.trim()
+      return trimmed.length > 0 ? trimmed.toUpperCase() : null
+    }, z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color del nombre inválido').nullable())
+    .optional(),
   tagline: z
     .preprocess((value) => {
       if (typeof value !== 'string') return value ?? null
@@ -218,6 +228,9 @@ export async function updateStoreSettingsAction(
       headerBanner: data.headerBanner || null,
       coverUrl: nextCoverUrl,
       headerStyle: data.headerStyle,
+      ...(data.storeNameColor !== undefined
+        ? { storeNameColor: normalizeStoreNameColor(data.storeNameColor) }
+        : {}),
       tagline: data.tagline ?? null,
       cardVariant: data.cardVariant,
       bgPattern: data.bgPattern,
@@ -247,10 +260,7 @@ export async function updateStoreSettingsAction(
     await deleteCloudinaryImageByUrl(previousCoverUrl)
   }
 
-  invalidateCatalogAiContextCache(user.store.id)
-  revalidatePath('/configuracion')
-  revalidatePath('/inventario')
-  revalidatePath(`/${updated.slug}`)
+  invalidateStoreCatalogCaches(user.store.id, updated.slug, ['/configuracion'])
 
   return { success: true }
 }

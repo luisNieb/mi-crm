@@ -9,6 +9,7 @@ import {
   getCatalogThemeStyle,
   normalizeBrandColor,
   normalizeMobileColumns,
+  normalizeStoreNameColor,
   normalizeSurfaceTheme,
 } from '@/src/modules/catalog/brand-theme'
 import { PublicCatalogClient } from '@/src/components/shared/PublicCatalogClient'
@@ -200,6 +201,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
       <CatalogHeader
         headerStyle={normalizeCatalogHeaderStyle(store.headerStyle)}
         coverUrl={store.coverUrl}
+        storeNameColor={normalizeStoreNameColor(store.storeNameColor)}
         tagline={store.tagline}
         surfaceTheme={surfaceTheme}
         primaryColor={store.primaryColor}

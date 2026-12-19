@@ -161,6 +161,7 @@ model Store {
   headerBanner       String?
   coverUrl           String?
   headerStyle        String             @default("minimal") // minimal | floating | hero
+  storeNameColor     String?
   tagline            String?
   cardVariant        String             @default("classic") // classic | premium | compact | editorial | minimal | wholesale | boutique
   bgPattern          String             @default("none")

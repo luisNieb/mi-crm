@@ -20,6 +20,7 @@ import {
   DEFAULT_BRAND_COLOR,
   normalizeBrandColor,
   normalizeMobileColumns,
+  normalizeStoreNameColor,
   normalizeSurfaceTheme,
   type MobileColumns,
   type SurfaceTheme,
@@ -119,6 +120,7 @@ interface SettingsSnapshot {
   headerBanner: string
   coverUrl: string | null
   headerStyle: CatalogHeaderStyle
+  storeNameColor: string | null
   tagline: string
   cardVariant: CardVariant
   bgPattern: CatalogPattern
@@ -167,6 +169,7 @@ function createSettingsSnapshot(
     headerBanner: initial.headerBanner || 'boutique-waves',
     coverUrl: normalizeCoverUrl(initial.coverUrl),
     headerStyle: normalizeCatalogHeaderStyle(initial.headerStyle),
+    storeNameColor: normalizeStoreNameColor(initial.storeNameColor),
     tagline: (initial.tagline || '').trim(),
     cardVariant: normalizeCardVariant(initial.cardVariant),
     bgPattern: normalizeCatalogPattern(initial.bgPattern ?? DEFAULT_BG_PATTERN),
@@ -242,6 +245,7 @@ export interface StoreSettingsInitialData {
   headerBanner: string
   coverUrl?: string | null
   headerStyle?: string | null
+  storeNameColor?: string | null
   tagline?: string | null
   cardVariant?: CardVariant
   bgPattern?: CatalogPattern
@@ -292,6 +296,9 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
   const coverUrlRef = useRef<string | null>(normalizeCoverUrl(initial.coverUrl))
   const [headerStyle, setHeaderStyle] = useState<CatalogHeaderStyle>(() =>
     normalizeCatalogHeaderStyle(initial.headerStyle)
+  )
+  const [storeNameColor, setStoreNameColor] = useState<string | null>(() =>
+    normalizeStoreNameColor(initial.storeNameColor)
   )
   const [tagline, setTagline] = useState(initial.tagline || '')
   const [isUploadingCover, setIsUploadingCover] = useState(false)
@@ -426,6 +433,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     headerBanner,
     coverUrl,
     headerStyle,
+    storeNameColor: normalizeStoreNameColor(storeNameColor),
     tagline: tagline.trim(),
     cardVariant,
     bgPattern,
@@ -694,6 +702,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
         headerBanner,
         coverUrl: coverUrl || null,
         headerStyle,
+        storeNameColor: normalizeStoreNameColor(storeNameColor),
         tagline: tagline.trim() || null,
         cardVariant,
         bgPattern,
@@ -750,6 +759,7 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     setHeaderBanner(saved.headerBanner)
     setCoverUrl(saved.coverUrl)
     setHeaderStyle(saved.headerStyle)
+    setStoreNameColor(saved.storeNameColor)
     setTagline(saved.tagline)
     setCoverUploadError(null)
     setCardVariant(saved.cardVariant)
@@ -843,6 +853,8 @@ export function useStoreSettings(initial: StoreSettingsInitialData) {
     handleRemoveCover,
     headerStyle,
     setHeaderStyle,
+    storeNameColor,
+    setStoreNameColor,
     tagline,
     setTagline,
     cardVariant,
