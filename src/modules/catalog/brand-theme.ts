@@ -117,6 +117,8 @@ export const getContrastTextColor = getContrastingTextColor
 export interface BrandCssVariables {
   '--brand-primary': string
   '--brand-primary-fg': string
+  '--brand-primary-hover': string
+  '--brand-soft': string
 }
 
 export function getBrandCssVars(brandColor: string): BrandCssVariables {
@@ -124,6 +126,8 @@ export function getBrandCssVars(brandColor: string): BrandCssVariables {
   return {
     '--brand-primary': primary,
     '--brand-primary-fg': getContrastingTextColor(primary),
+    '--brand-primary-hover': `color-mix(in srgb, ${primary} 88%, black)`,
+    '--brand-soft': `color-mix(in srgb, ${primary} 12%, transparent)`,
   }
 }
 
@@ -169,46 +173,46 @@ export function getSurfaceThemeClasses(
   if (isDark) {
     return {
       isDark,
-      text: 'text-slate-100',
-      heading: 'text-slate-50',
+      text: 'text-text-primary',
+      heading: 'text-text-primary',
       body: 'text-slate-300',
-      muted: 'text-slate-400',
-      faint: 'text-slate-500',
-      card: 'border-slate-700/80 bg-slate-900',
-      cardSoft: 'border-slate-700/70 bg-slate-800/70',
-      panel: 'bg-slate-900',
-      panelSoft: 'bg-slate-800/70',
-      border: 'border-slate-700/70',
-      imageBg: 'bg-slate-800',
+      muted: 'text-text-muted',
+      faint: 'text-text-muted',
+      card: 'border-border bg-surface-subtle',
+      cardSoft: 'border-border bg-surface-elevated/70',
+      panel: 'bg-surface-subtle',
+      panelSoft: 'bg-surface-elevated/70',
+      border: 'border-border',
+      imageBg: 'bg-surface-elevated',
       input:
-        'border-slate-700 bg-slate-900 text-slate-100 placeholder:text-slate-500 focus:border-slate-400',
-      chip: 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-500',
+        'border-border-strong bg-surface-subtle text-text-primary placeholder:text-text-muted focus:border-focus-ring',
+      chip: 'border-border bg-surface-subtle text-text-primary hover:border-border-strong',
       chipActive: 'border-transparent',
-      bar: 'border-slate-700 bg-slate-900',
-      closeButton: 'bg-slate-800 text-slate-300 hover:bg-slate-700',
-      subtleBadge: 'bg-slate-800 text-slate-200',
+      bar: 'border-border bg-surface-subtle',
+      closeButton: 'bg-surface-elevated text-slate-300 hover:bg-border',
+      subtleBadge: 'bg-surface-elevated text-text-primary',
     }
   }
 
   return {
     isDark,
-    text: 'text-slate-900',
-    heading: 'text-slate-900',
-    body: 'text-slate-600',
-    muted: 'text-slate-500',
-    faint: 'text-slate-400',
-    card: 'border-slate-200 bg-white',
-    cardSoft: 'border-slate-200 bg-slate-50',
-    panel: 'bg-white',
-    panelSoft: 'bg-slate-50',
-    border: 'border-slate-200',
-    imageBg: 'bg-slate-100',
+    text: 'text-text-primary',
+    heading: 'text-text-primary',
+    body: 'text-text-muted',
+    muted: 'text-text-muted',
+    faint: 'text-text-muted',
+    card: 'border-border bg-surface-elevated',
+    cardSoft: 'border-border bg-surface',
+    panel: 'bg-surface-elevated',
+    panelSoft: 'bg-surface',
+    border: 'border-border',
+    imageBg: 'bg-surface-subtle',
     input:
-      'border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-slate-900',
-    chip: 'border-slate-200 bg-white text-slate-700 hover:border-slate-400',
+      'border-border-strong bg-surface-elevated text-text-primary placeholder:text-text-muted focus:border-focus-ring',
+    chip: 'border-border bg-surface-elevated text-text-primary hover:border-border-strong',
     chipActive: 'border-transparent',
-    bar: 'border-slate-200 bg-white',
-    closeButton: 'bg-slate-100 text-slate-600 hover:bg-slate-200',
-    subtleBadge: 'bg-slate-100 text-slate-700',
+    bar: 'border-border bg-surface-elevated',
+    closeButton: 'bg-surface-subtle text-text-muted hover:bg-border',
+    subtleBadge: 'bg-surface-subtle text-text-primary',
   }
 }

@@ -208,7 +208,7 @@ export function EditProductDetailsModal({
                   nameError ? 'product-details-name-error' : undefined
                 }
                 placeholder="Ej. Café Americano 12 oz"
-                className={`h-10 w-full rounded-xl border px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none disabled:bg-gray-50 ${
+                className={`h-10 w-full rounded-xl border px-3 text-sm text-gray-900 placeholder:text-text-muted focus:outline-none disabled:bg-gray-50 ${
                   nameError
                     ? 'border-red-500 focus:border-red-600'
                     : 'border-gray-300 focus:border-gray-900'
@@ -298,7 +298,7 @@ export function EditProductDetailsModal({
                 onChange={(event) => setDescription(event.target.value)}
                 disabled={isSaving}
                 placeholder="Ej. Ingredientes, materiales o características del producto."
-                className="w-full resize-y rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none disabled:bg-gray-50"
+                className="w-full resize-y rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none disabled:bg-gray-50"
               />
               <p className="mt-1 text-right text-xs text-gray-500">
                 {description.length}/{MAX_PRODUCT_DESCRIPTION_LENGTH}

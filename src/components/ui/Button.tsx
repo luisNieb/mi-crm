@@ -11,10 +11,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<Variant, string> = {
-  primary: 'bg-gray-900 text-white hover:bg-gray-800 active:scale-[0.98]',
-  secondary: 'bg-gray-100 text-gray-900 hover:bg-gray-200 active:scale-[0.98]',
-  outline: 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50 active:scale-[0.98]',
-  ghost: 'bg-transparent text-gray-700 hover:bg-gray-100',
+  primary:
+    'bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover active:scale-[0.98]',
+  secondary:
+    'bg-surface-subtle text-text-primary hover:bg-border active:scale-[0.98]',
+  outline:
+    'border border-border-strong bg-surface-elevated text-text-primary hover:bg-surface active:scale-[0.98]',
+  ghost: 'bg-transparent text-text-primary hover:bg-surface-subtle',
   danger: 'bg-red-600 text-white hover:bg-red-700 active:scale-[0.98]',
   whatsapp: 'bg-[#047857] text-white hover:bg-[#065F46] active:scale-[0.98] shadow-sm',
 }
@@ -43,7 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         disabled={disabled || isLoading}
-        className={`inline-flex items-center justify-center gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer ${
           variantClasses[variant]
         } ${sizeClasses[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
         {...props}

@@ -65,7 +65,7 @@ function getCatalogGridClasses(
       ? 'sm:grid-cols-2 lg:grid-cols-3'
       : cardVariant === 'boutique'
         ? 'sm:grid-cols-2 lg:grid-cols-3'
-        : 'sm:grid-cols-3'
+        : 'sm:grid-cols-2 md:grid-cols-3'
   const gap = cardVariant === 'editorial' ? 'gap-4 sm:gap-5' : 'gap-3 sm:gap-4'
 
   return `grid ${mobile} ${desktop} ${gap}`

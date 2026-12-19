@@ -197,7 +197,7 @@ export function RestockModal({
                 value={quantity}
                 onChange={(event) => setQuantity(event.target.value)}
                 placeholder="Ej. 50"
-                className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
               />
             </div>
 
@@ -217,7 +217,7 @@ export function RestockModal({
                 value={totalCost}
                 onChange={(event) => setTotalCost(event.target.value)}
                 placeholder="0.00"
-                className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
               />
             </div>
           </div>
@@ -242,7 +242,7 @@ export function RestockModal({
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               placeholder="Ej. Proveedor, factura, lote..."
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
             />
           </div>
 

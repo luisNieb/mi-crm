@@ -307,10 +307,10 @@ export function MobileNav({
     <>
       <nav
         aria-label="Navegación inferior"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface-elevated/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-md lg:hidden"
       >
         <div
-          className="mx-auto grid h-16 w-full max-w-lg items-stretch px-1"
+          className="mx-auto grid h-16 w-full max-w-4xl items-stretch px-2 sm:px-6"
           style={{
             gridTemplateColumns: `repeat(${Math.max(1, primaryItems.length + 1)}, minmax(0, 1fr))`,
           }}
@@ -325,13 +325,13 @@ export function MobileNav({
                 aria-current={active ? 'page' : undefined}
                 className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 transition-colors ${
                   active
-                    ? 'font-bold text-emerald-600'
-                    : 'font-medium text-slate-500 hover:text-slate-800'
+                    ? 'font-bold text-status-success'
+                    : 'font-medium text-text-muted hover:text-text-primary'
                 }`}
               >
                 <span
                   className={`relative flex h-7 w-9 items-center justify-center rounded-lg transition-colors ${
-                    active ? 'bg-emerald-50 text-emerald-600' : 'text-current'
+                    active ? 'bg-status-success-soft text-status-success' : 'text-current'
                   }`}
                 >
                   <Icon className="h-5 w-5 shrink-0" aria-hidden />
@@ -358,13 +358,13 @@ export function MobileNav({
             aria-expanded={isMoreOpen}
             className={`flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 transition-colors ${
               isMoreActive
-                ? 'font-bold text-emerald-600'
-                : 'font-medium text-slate-500 hover:text-slate-800'
+                ? 'font-bold text-status-success'
+                : 'font-medium text-text-muted hover:text-text-primary'
             }`}
           >
             <span
               className={`relative flex h-7 w-9 items-center justify-center rounded-lg transition-colors ${
-                isMoreActive ? 'bg-emerald-50 text-emerald-600' : 'text-current'
+                isMoreActive ? 'bg-status-success-soft text-status-success' : 'text-current'
               }`}
             >
               <Menu className="h-5 w-5 shrink-0" aria-hidden />
@@ -403,7 +403,7 @@ export function MobileNav({
                 <h2 className="text-base font-extrabold tracking-tight text-slate-900">
                   Más opciones
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-text-muted">
                   Accesos rápidos de tu negocio
                 </p>
               </div>
@@ -466,7 +466,7 @@ export function MobileNav({
                         <span className="block truncate text-sm font-bold text-slate-900">
                           {item.label}
                         </span>
-                        <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
+                        <span className="mt-0.5 block text-[11px] leading-snug text-text-muted">
                           {item.description}
                         </span>
                       </span>
@@ -509,7 +509,7 @@ export function MobileNav({
                     <span className="block truncate text-sm font-bold text-slate-900">
                       Ver catálogo público
                     </span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
+                    <span className="mt-0.5 block text-[11px] leading-snug text-text-muted">
                       Abrir en una pestaña nueva
                     </span>
                   </span>
@@ -560,7 +560,7 @@ export function MobileNav({
                     </span>
                     <span
                       className={`mt-0.5 block text-[11px] leading-snug ${
-                        isPushActive ? 'text-emerald-700' : 'text-slate-500'
+                        isPushActive ? 'text-status-success' : 'text-text-muted'
                       }`}
                     >
                       {pushCardCopy.subtitle}

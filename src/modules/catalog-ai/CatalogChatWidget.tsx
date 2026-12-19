@@ -283,7 +283,7 @@ export function CatalogChatWidget({
             backgroundColor: `var(--brand-primary, ${primaryColor})`,
             color: 'var(--brand-primary-fg, #ffffff)',
           }}
-          className={`fixed right-4 ${launcherPositionClass} z-40 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-3 text-xs font-bold shadow-xl ring-1 ring-black/10 transition-all hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2`}
+          className={`fixed right-4 ${launcherPositionClass} z-40 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-3 text-xs font-bold shadow-xl ring-1 ring-black/10 transition-all hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2`}
         >
           <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
           <span>Asistente IA</span>
@@ -303,7 +303,7 @@ export function CatalogChatWidget({
             role="dialog"
             aria-modal="true"
             aria-labelledby="catalog-ai-title"
-            className={`flex h-[82dvh] max-h-[620px] w-full flex-col overflow-hidden rounded-t-3xl border shadow-2xl sm:h-[560px] sm:max-w-md sm:rounded-3xl ${theme.panel} ${theme.border}`}
+            className={`flex h-[82dvh] max-h-[620px] w-full flex-col overflow-hidden rounded-t-3xl border shadow-2xl sm:h-[560px] sm:max-h-[calc(100dvh-2.5rem)] sm:max-w-md sm:rounded-3xl ${theme.panel} ${theme.border}`}
           >
             {/* Cabecera */}
             <div
@@ -336,7 +336,7 @@ export function CatalogChatWidget({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Cerrar asistente"
-                className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.closeButton}`}
+                className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${theme.closeButton}`}
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
@@ -365,7 +365,7 @@ export function CatalogChatWidget({
                       type="button"
                       disabled={isLoading}
                       onClick={() => void sendMessage(prompt)}
-                      className={`min-h-9 cursor-pointer rounded-full border px-3 py-2 text-left text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.chip}`}
+                      className={`min-h-9 cursor-pointer rounded-full border px-3 py-2 text-left text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${theme.chip}`}
                     >
                       {prompt}
                     </button>
@@ -426,7 +426,7 @@ export function CatalogChatWidget({
                                 onClick={() => handleOpenDetail(product)}
                                 disabled={!onOpenProductDetail}
                                 aria-label={`Ver detalle de ${product.name}`}
-                                className={`relative aspect-square w-full overflow-hidden rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.imageBg} ${
+                                className={`relative aspect-square w-full overflow-hidden rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${theme.imageBg} ${
                                   onOpenProductDetail ? 'cursor-pointer' : 'cursor-default'
                                 }`}
                               >
@@ -478,9 +478,9 @@ export function CatalogChatWidget({
                                           }
                                         : undefined
                                     }
-                                    className={`inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                                    className={`inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                                       !product.hasAvailableVariants
-                                        ? 'bg-gray-200 text-gray-500'
+                                        ? 'border border-border bg-surface-subtle text-text-muted'
                                         : ''
                                     }`}
                                   >
@@ -504,7 +504,7 @@ export function CatalogChatWidget({
                                       type="button"
                                       onClick={() => handleOpenDetail(product)}
                                       aria-label={`Ver detalle de ${product.name}`}
-                                      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.chip}`}
+                                      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${theme.chip}`}
                                     >
                                       <Eye className="h-3.5 w-3.5" aria-hidden />
                                     </button>
@@ -554,7 +554,7 @@ export function CatalogChatWidget({
                   onChange={(event) => setInput(event.target.value)}
                   placeholder="Pregunta por productos, precios o envíos..."
                   disabled={isLoading}
-                  className={`h-11 min-w-0 flex-1 rounded-xl border px-3.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.input}`}
+                  className={`h-11 min-w-0 flex-1 rounded-xl border px-3.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${theme.input}`}
                 />
                 <button
                   type="submit"
@@ -564,7 +564,7 @@ export function CatalogChatWidget({
                     backgroundColor: `var(--brand-primary, ${primaryColor})`,
                     color: 'var(--brand-primary-fg, #ffffff)',
                   }}
-                  className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl shadow-xs transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl shadow-xs transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Send className="h-4 w-4" aria-hidden />
                 </button>

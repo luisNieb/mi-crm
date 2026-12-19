@@ -639,7 +639,7 @@ export function CartDrawer({
       {/* Modal / Drawer deslizable del pedido */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-xs md:items-center md:justify-center md:p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               onClose()
@@ -652,7 +652,7 @@ export function CartDrawer({
             aria-modal="true"
             aria-labelledby="cart-drawer-title"
             tabIndex={-1}
-            className={`mx-auto flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl border-t shadow-2xl focus:outline-none ${theme.border} ${theme.panel}`}
+            className={`mx-auto flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl border-t shadow-2xl focus:outline-none md:rounded-3xl md:border ${theme.border} ${theme.panel}`}
           >
             {/* Cabecera del carrito */}
             <div className={`flex items-center justify-between border-b px-5 py-4 ${theme.border}`}>
@@ -672,14 +672,10 @@ export function CartDrawer({
                   )
                 </h2>
                 <p
-                  className={`text-xs font-medium mt-0.5 ${
+                  className={`mt-0.5 text-xs font-medium ${
                     summary.isWholesaleUnlocked
-                      ? theme.isDark
-                        ? 'text-emerald-400'
-                        : 'text-emerald-700'
-                      : theme.isDark
-                        ? 'text-amber-400'
-                        : 'text-amber-700'
+                      ? 'text-status-success'
+                      : 'text-status-warning'
                   }`}
                 >
                   {summary.progressMessage}
@@ -689,7 +685,7 @@ export function CartDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.closeButton}`}
+                className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${theme.closeButton}`}
                 aria-label="Cerrar carrito"
               >
                 <span aria-hidden="true">✕</span>
@@ -765,11 +761,7 @@ export function CartDrawer({
                               addonsKey
                             )
                           }}
-                          className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${
-                            theme.isDark
-                              ? 'border-slate-600 bg-slate-800 text-slate-100'
-                              : 'border-gray-300 bg-white text-gray-800'
-                          }`}
+                          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-border-strong bg-surface-elevated font-bold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
                         >
                           <span aria-hidden="true">−</span>
                         </button>
@@ -794,11 +786,7 @@ export function CartDrawer({
                               addonsKey
                             )
                           }
-                          className={`flex h-10 w-10 items-center justify-center rounded-lg border font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${
-                            theme.isDark
-                              ? 'border-slate-600 bg-slate-800 text-slate-100'
-                              : 'border-gray-300 bg-white text-gray-800'
-                          } ${
+                          className={`flex h-10 w-10 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated font-bold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${
                             isAtMaxStock
                               ? 'cursor-not-allowed opacity-40'
                               : 'cursor-pointer'
@@ -858,7 +846,7 @@ export function CartDrawer({
                             }
                           : undefined
                       }
-                      className={`min-h-10 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${
+                      className={`min-h-10 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${
                         fulfillmentType === 'PICKUP'
                           ? 'border-transparent'
                           : theme.chip
@@ -878,7 +866,7 @@ export function CartDrawer({
                             }
                           : undefined
                       }
-                      className={`min-h-10 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${
+                      className={`min-h-10 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${
                         fulfillmentType === 'DELIVERY'
                           ? 'border-transparent'
                           : theme.chip
@@ -923,7 +911,7 @@ export function CartDrawer({
                             <p
                               id="cart-delivery-recipient-error"
                               role="alert"
-                              className="mt-1 text-[10px] font-medium text-red-600"
+                              className="mt-1 text-[10px] font-medium text-status-danger"
                             >
                               {deliveryFieldErrors.deliveryRecipient}
                             </p>
@@ -962,7 +950,7 @@ export function CartDrawer({
                             <p
                               id="cart-delivery-phone-error"
                               role="alert"
-                              className="mt-1 text-[10px] font-medium text-red-600"
+                              className="mt-1 text-[10px] font-medium text-status-danger"
                             >
                               {deliveryFieldErrors.deliveryPhone}
                             </p>
@@ -1004,7 +992,7 @@ export function CartDrawer({
                               <p
                                 id="cart-delivery-street-error"
                                 role="alert"
-                                className="mt-1 text-[10px] font-medium text-red-600"
+                                className="mt-1 text-[10px] font-medium text-status-danger"
                               >
                                 {deliveryFieldErrors.streetName}
                               </p>
@@ -1042,7 +1030,7 @@ export function CartDrawer({
                               <p
                                 id="cart-delivery-exterior-error"
                                 role="alert"
-                                className="mt-1 text-[10px] font-medium text-red-600"
+                                className="mt-1 text-[10px] font-medium text-status-danger"
                               >
                                 {deliveryFieldErrors.exteriorNumber}
                               </p>
@@ -1081,7 +1069,7 @@ export function CartDrawer({
                             <p
                               id="cart-delivery-city-error"
                               role="alert"
-                              className="mt-1 text-[10px] font-medium text-red-600"
+                              className="mt-1 text-[10px] font-medium text-status-danger"
                             >
                               {deliveryFieldErrors.deliveryCity}
                             </p>
@@ -1121,7 +1109,7 @@ export function CartDrawer({
                           <p
                             id="cart-delivery-references-error"
                             role="alert"
-                            className="mt-1 text-[10px] font-medium text-red-600"
+                            className="mt-1 text-[10px] font-medium text-status-danger"
                           >
                             {deliveryFieldErrors.deliveryReferences}
                           </p>
@@ -1136,7 +1124,7 @@ export function CartDrawer({
                       )}
                     </div>
                   ) : (
-                    <p className="mt-2 text-[11px] text-gray-500">
+                    <p className="mt-2 text-[11px] text-text-muted">
                       Recoge tu pedido directamente en la tienda.
                     </p>
                   )}
@@ -1203,7 +1191,7 @@ export function CartDrawer({
                   <p
                     id="cart-coupon-error"
                     role="alert"
-                    className="mt-1.5 text-[11px] font-medium text-red-600"
+                    className="mt-1.5 text-[11px] font-medium text-status-danger"
                   >
                     {couponError}
                   </p>
@@ -1303,7 +1291,7 @@ export function CartDrawer({
                         <p
                           id="cart-loyalty-phone-error"
                           role="alert"
-                          className="mt-1 text-[10px] font-medium text-red-600"
+                          className="mt-1 text-[10px] font-medium text-status-danger"
                         >
                           {phoneError}
                         </p>
@@ -1325,7 +1313,7 @@ export function CartDrawer({
                     <p
                       id="cart-loyalty-lookup-error"
                       role="alert"
-                      className="mt-2 text-[11px] font-medium text-amber-600"
+                      className="mt-2 text-[11px] font-medium text-status-warning"
                     >
                       {lookupError}
                     </p>
@@ -1394,7 +1382,7 @@ export function CartDrawer({
                               className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
                                 redeemLoyaltyReward
                                   ? 'bg-amber-500'
-                                  : 'bg-gray-300'
+                                  : 'bg-border-strong'
                               }`}
                             >
                               <span
@@ -1499,7 +1487,7 @@ export function CartDrawer({
                             backgroundColor: `var(--brand-primary, ${primaryColor})`,
                             color: 'var(--brand-primary-fg, #ffffff)',
                           }}
-                          className="min-h-10 shrink-0 cursor-pointer rounded-lg px-3 py-2 text-[11px] font-bold shadow-2xs transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 active:scale-[0.98]"
+                          className="min-h-10 shrink-0 cursor-pointer rounded-lg px-3 py-2 text-[11px] font-bold shadow-2xs transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 active:scale-[0.98]"
                         >
                           + Agregar
                         </button>
@@ -1513,11 +1501,7 @@ export function CartDrawer({
             {/* Resumen de totales y botón de WhatsApp */}
             <div className={`border-t px-5 py-4 ${theme.border} ${theme.panelSoft}`}>
               {summary.totalSavings > 0 && (
-                <div
-                  className={`mb-1.5 flex items-center justify-between text-xs font-semibold ${
-                    theme.isDark ? 'text-emerald-400' : 'text-emerald-700'
-                  }`}
-                >
+                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-status-success">
                   <span>Ahorro ({wholesaleLabel.toLowerCase()}):</span>
                   <span>-${summary.totalSavings.toLocaleString('es-MX')} MXN</span>
                 </div>
@@ -1531,7 +1515,7 @@ export function CartDrawer({
               </div>
 
               {couponDiscount > 0 && appliedCouponCode && (
-                <div className="mb-1 flex items-center justify-between text-xs font-semibold text-emerald-700">
+                <div className="mb-1 flex items-center justify-between text-xs font-semibold text-status-success">
                   <span>Descuento ({appliedCouponCode}):</span>
                   <span>-${couponDiscount.toLocaleString('es-MX')} MXN</span>
                 </div>
@@ -1539,14 +1523,14 @@ export function CartDrawer({
 
               {loyaltyRewardActive &&
                 (loyaltyDiscountAmount > 0 ? (
-                  <div className="mb-1 flex items-center justify-between text-xs font-semibold text-amber-700">
+                  <div className="mb-1 flex items-center justify-between text-xs font-semibold text-status-warning">
                     <span>Descuento lealtad:</span>
                     <span>
                       -${loyaltyDiscountAmount.toLocaleString('es-MX')} MXN
                     </span>
                   </div>
                 ) : (
-                  <div className="mb-1 flex items-center justify-between gap-2 text-xs font-semibold text-amber-700">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-xs font-semibold text-status-warning">
                     <span>Premio:</span>
                     <span className="text-right">{rewardSummary}</span>
                   </div>
@@ -1644,7 +1628,7 @@ export function CartDrawer({
                           <p
                             id="cart-order-phone-error"
                             role="alert"
-                            className="mt-1 text-[10px] font-medium text-red-600"
+                            className="mt-1 text-[10px] font-medium text-status-danger"
                           >
                             {phoneError}
                           </p>
@@ -1655,9 +1639,7 @@ export function CartDrawer({
                       <p
                         role="status"
                         aria-live="polite"
-                        className={`text-[11px] font-semibold ${
-                          theme.isDark ? 'text-emerald-400' : 'text-emerald-700'
-                        }`}
+                        className="text-[11px] font-semibold text-status-success"
                       >
                         {isLookingUp
                           ? 'Buscando cliente registrado...'
@@ -1670,7 +1652,7 @@ export function CartDrawer({
                   <p
                     id="cart-order-error"
                     role="alert"
-                    className="text-[11px] font-medium text-red-600"
+                    className="text-[11px] font-medium text-status-danger"
                   >
                     {orderError}
                   </p>

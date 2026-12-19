@@ -72,7 +72,7 @@ export default async function AdminPage() {
   return (
     <div className="min-h-dvh bg-gray-50">
       <header className="border-b border-gray-200 bg-white">
-        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
           <div className="flex items-center gap-2">
             <span className="rounded-lg bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
               ADMIN
@@ -90,7 +90,7 @@ export default async function AdminPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 pt-6">
+      <main className="mx-auto max-w-5xl px-4 pt-6">
         <AdminDashboardClient stores={serializedStores} banners={banners} />
       </main>
     </div>

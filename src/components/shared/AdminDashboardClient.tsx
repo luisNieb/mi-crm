@@ -246,7 +246,7 @@ export function AdminDashboardClient({
         </div>
 
         {/* Formulario para subir un nuevo banner */}
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3.5 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
           <Input
             label="Nombre del banner"
             placeholder="Ej. Colección Otoño Boutique"
@@ -314,7 +314,7 @@ export function AdminDashboardClient({
             Aún no has subido banners personalizados a Cloudinary.
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {banners.map((banner) => (
               <div
                 key={banner.id}
@@ -400,7 +400,7 @@ export function AdminDashboardClient({
             return (
               <div
                 key={store.id}
-                className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-3 py-3.5 lg:flex-row lg:items-center"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">

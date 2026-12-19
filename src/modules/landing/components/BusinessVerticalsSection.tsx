@@ -35,8 +35,8 @@ const VERTICALS: Vertical[] = [
       'Rondas a cocina y barra con alerta sonora, más cuenta dividida entre comensales.',
     ],
     highlight: 'Comanda → cocina en 1 toque',
-    accent: 'bg-[#FBEAE3] text-[#C24D2B] ring-[#D95D39]/20',
-    chip: 'bg-[#FBEAE3] text-[#C24D2B]',
+    accent: 'bg-brand-soft text-[#A93E20] ring-[#D95D39]/20',
+    chip: 'bg-brand-soft text-[#A93E20]',
   },
   {
     id: 'retail',
@@ -51,8 +51,8 @@ const VERTICALS: Vertical[] = [
       'Textos listos para redes sociales y cupones personalizados para lanzar tus colecciones.',
     ],
     highlight: 'Stock exacto por talla y color',
-    accent: 'bg-[#F3EDE4] text-[#1B2A28] ring-[#E5DDD0]',
-    chip: 'bg-[#F3EDE4] text-[#1B2A28]',
+    accent: 'bg-surface-subtle text-text-primary ring-border',
+    chip: 'bg-surface-subtle text-text-primary',
   },
   {
     id: 'local',
@@ -67,8 +67,8 @@ const VERTICALS: Vertical[] = [
       'Tarjeta de sellos digital para que tus clientes frecuentes vuelvan por su recompensa.',
     ],
     highlight: 'Horarios automáticos + tarjeta de sellos',
-    accent: 'bg-[#E7F0EC] text-[#4E7A69] ring-[#4E7A69]/20',
-    chip: 'bg-[#E7F0EC] text-[#4E7A69]',
+    accent: 'bg-accent-sage-soft text-[var(--accent-sage)] ring-[var(--accent-sage)]/20',
+    chip: 'bg-accent-sage-soft text-[var(--accent-sage)]',
   },
 ]
 
@@ -80,17 +80,17 @@ export function BusinessVerticalsSection() {
   return (
     <section
       id="giros"
-      className="scroll-mt-20 bg-[#F3EDE4] py-20 sm:py-24"
+      className="scroll-mt-20 bg-surface-subtle py-20 sm:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-black uppercase tracking-[0.18em] text-[#4E7A69]">
+          <span className="text-xs font-black uppercase tracking-[0.18em] text-[var(--accent-sage)]">
             Hecho para tu giro
           </span>
-          <h2 className="mt-3 text-3xl font-black tracking-tight text-[#1B2A28] sm:text-4xl">
+          <h2 className="mt-3 text-3xl font-black tracking-tight text-text-primary sm:text-4xl">
             Un sistema que se adapta a cómo vendes
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-[#526360]">
+          <p className="mt-4 text-base leading-relaxed text-text-muted">
             Elige tu tipo de negocio y mira cómo cambian las etiquetas, el
             inventario y la operación para trabajar como realmente lo haces.
           </p>
@@ -99,7 +99,7 @@ export function BusinessVerticalsSection() {
         <div
           role="tablist"
           aria-label="Giros de negocio"
-          className="mt-10 grid gap-2 rounded-2xl border border-[#E5DDD0] bg-white p-2 shadow-sm sm:grid-cols-3"
+          className="mt-10 grid gap-2 rounded-2xl border border-border bg-white p-2 shadow-sm sm:grid-cols-3"
         >
           {VERTICALS.map((vertical) => {
             const Icon = vertical.icon
@@ -115,8 +115,8 @@ export function BusinessVerticalsSection() {
                 onClick={() => setActiveId(vertical.id)}
                 className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-3 text-center text-xs font-bold transition-all sm:text-sm ${
                   isActive
-                    ? 'bg-[#1B2A28] text-[#FAF7F2] shadow-sm'
-                    : 'text-[#526360] hover:bg-[#F3EDE4] hover:text-[#1B2A28]'
+                    ? 'bg-text-primary text-surface shadow-sm'
+                    : 'text-text-muted hover:bg-surface-subtle hover:text-text-primary'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden />
@@ -130,7 +130,7 @@ export function BusinessVerticalsSection() {
           id={`vertical-panel-${active.id}`}
           role="tabpanel"
           aria-labelledby={`vertical-tab-${active.id}`}
-          className="mt-5 grid gap-6 rounded-3xl border border-[#E5DDD0] bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center"
+          className="mt-5 grid gap-6 rounded-3xl border border-border bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center"
         >
           <div>
             <span
@@ -138,10 +138,10 @@ export function BusinessVerticalsSection() {
             >
               <ActiveIcon className="h-7 w-7" aria-hidden />
             </span>
-            <h3 className="mt-5 text-2xl font-black tracking-tight text-[#1B2A28]">
+            <h3 className="mt-5 text-2xl font-black tracking-tight text-text-primary">
               {active.label}
             </h3>
-            <p className="mt-3 text-sm leading-relaxed text-[#526360] sm:text-base">
+            <p className="mt-3 text-sm leading-relaxed text-text-muted sm:text-base">
               {active.tagline}
             </p>
             <span
@@ -155,10 +155,10 @@ export function BusinessVerticalsSection() {
             {active.bullets.map((bullet) => (
               <li
                 key={bullet}
-                className="flex items-start gap-3 rounded-2xl border border-[#E5DDD0] bg-[#FAF7F2] px-4 py-3.5 text-sm leading-relaxed text-[#1B2A28]"
+                className="flex items-start gap-3 rounded-2xl border border-border bg-surface px-4 py-3.5 text-sm leading-relaxed text-text-primary"
               >
                 <CheckCircle2
-                  className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#4E7A69]"
+                  className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[var(--accent-sage)]"
                   aria-hidden
                 />
                 <span>{bullet}</span>

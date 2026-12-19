@@ -261,7 +261,7 @@ function StoreInfoDialog({
       />
 
       <div
-        className={`relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${theme.panel} ${theme.border}`}
+        className={`relative max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${theme.panel} ${theme.border}`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -464,7 +464,7 @@ export function CatalogHeader({
               className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/25 to-transparent"
             />
             <div className="absolute inset-0 flex items-end">
-              <div className="mx-auto w-full max-w-3xl px-4 pb-5 sm:pb-6">
+              <div className="mx-auto w-full max-w-4xl px-4 pb-5 sm:pb-6">
                 <div className="flex items-end gap-3">
                   <StoreLogo
                     name={store.name}
@@ -555,7 +555,7 @@ export function CatalogHeader({
             />
           </div>
 
-          <div className="mx-auto max-w-3xl px-4 pb-4">
+          <div className="mx-auto max-w-4xl px-4 pb-4">
             <div className="relative z-10 -mt-10 flex items-end gap-3 sm:-mt-12">
               <StoreLogo
                 name={store.name}
@@ -594,7 +594,7 @@ export function CatalogHeader({
   return (
     <>
       <header className={`border-b ${theme.border} ${theme.panel}`}>
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-4">
+        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-4">
           <StoreLogo
             name={store.name}
             logoUrl={store.logoUrl}

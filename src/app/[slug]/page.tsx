@@ -178,6 +178,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
 
   return (
     <div
+      data-theme={surfaceTheme}
       className="min-h-screen"
       style={{ ...catalogBackgroundStyle, ...catalogThemeStyle }}
     >

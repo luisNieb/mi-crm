@@ -94,21 +94,23 @@ export function LandingNavbar({
           id="landing-mobile-menu"
           className="border-t border-[#E5DDD0] bg-[#FAF7F2] px-4 pb-5 pt-3 shadow-lg shadow-[#1B2A28]/5 lg:hidden"
         >
-          <nav aria-label="Navegación móvil" className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={closeMenu}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#1B2A28] transition-colors hover:bg-[#F3EDE4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4E7A69] focus-visible:ring-offset-2"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
+          <div className="mx-auto max-w-xl">
+            <nav aria-label="Navegación móvil" className="flex flex-col gap-1">
+              {NAV_LINKS.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={closeMenu}
+                  className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#1B2A28] transition-colors hover:bg-[#F3EDE4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4E7A69] focus-visible:ring-offset-2"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </nav>
 
-          <div className="mt-4 flex flex-col gap-2 border-t border-[#E5DDD0] pt-4">
-            {mobileAuth}
+            <div className="mt-4 flex flex-col gap-2 border-t border-[#E5DDD0] pt-4">
+              {mobileAuth}
+            </div>
           </div>
         </div>
       )}

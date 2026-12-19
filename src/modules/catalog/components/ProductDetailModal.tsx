@@ -345,7 +345,7 @@ export function ProductDetailModal({
       >
         {/* Galería / Carrusel editorial a sangre completa */}
         <div
-          className={`relative aspect-[3/4] max-h-[540px] w-full shrink-0 touch-pan-y overflow-hidden ${theme.imageBg}`}
+          className={`relative aspect-[3/4] max-h-[44dvh] w-full shrink-0 touch-pan-y overflow-hidden sm:max-h-[420px] ${theme.imageBg}`}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={() => {

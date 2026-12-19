@@ -361,7 +361,7 @@ export function ProductSupplyFormModal({
               placeholder={
                 isInternalSupply ? 'Ej. Vasos 12 oz, bolsas kraft...' : 'Ej. Playera básica'
               }
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
             />
           </div>
 
@@ -385,7 +385,7 @@ export function ProductSupplyFormModal({
                 value={category}
                 onChange={(event) => setCategory(event.target.value)}
                 placeholder={isInternalSupply ? 'Ej. Empaques' : 'Ej. Playeras'}
-                className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
               />
             </div>
 
@@ -421,7 +421,7 @@ export function ProductSupplyFormModal({
                         <p className="truncate text-[11px] font-semibold text-gray-800">
                           {imageFile.name}
                         </p>
-                        <p className="text-[10px] text-gray-400">
+                        <p className="text-[10px] text-text-muted">
                           {imageStudio.isPreparing
                             ? `Mejorando imagen y recortando fondo... ${imageStudio.progress}%`
                             : 'Foto lista para subir'}
@@ -441,7 +441,7 @@ export function ProductSupplyFormModal({
                         disabled={isSubmitting}
                         aria-label="Quitar foto"
                         title="Quitar foto"
-                        className="shrink-0 cursor-pointer rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                        className="shrink-0 cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-red-50 hover:text-status-danger disabled:opacity-50"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden />
                       </button>
@@ -544,7 +544,7 @@ export function ProductSupplyFormModal({
                   value={retailPrice}
                   onChange={(event) => setRetailPrice(event.target.value)}
                   placeholder="0.00"
-                  className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
                 />
               </div>
               <div>
@@ -563,7 +563,7 @@ export function ProductSupplyFormModal({
                   value={wholesalePrice}
                   onChange={(event) => setWholesalePrice(event.target.value)}
                   placeholder="0.00"
-                  className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
                 />
               </div>
             </div>
@@ -605,7 +605,7 @@ export function ProductSupplyFormModal({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Detalle breve del producto o insumo"
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
             />
           </div>
 
@@ -657,7 +657,7 @@ export function ProductSupplyFormModal({
                       setLowStockThreshold(event.target.value)
                     }
                     placeholder="5"
-                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -676,7 +676,7 @@ export function ProductSupplyFormModal({
                     value={initialStock}
                     onChange={(event) => setInitialStock(event.target.value)}
                     placeholder="0"
-                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
                   />
                 </div>
               </div>
@@ -702,7 +702,7 @@ export function ProductSupplyFormModal({
                       setInitialTotalCost(event.target.value)
                     }
                     placeholder="0.00"
-                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none"
                   />
                 </div>
                 <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs">

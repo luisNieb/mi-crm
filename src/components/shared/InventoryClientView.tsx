@@ -178,7 +178,7 @@ export function InventoryClientView({
             type="button"
             onClick={() => setNotice(null)}
             aria-label="Cerrar aviso"
-            className="shrink-0 cursor-pointer text-emerald-600 hover:text-emerald-800"
+            className="shrink-0 cursor-pointer text-status-success hover:text-emerald-800"
           >
             ✕
           </button>
@@ -195,7 +195,7 @@ export function InventoryClientView({
             type="button"
             onClick={clearError}
             aria-label="Cerrar aviso"
-            className="shrink-0 cursor-pointer text-red-500 hover:text-red-700"
+            className="shrink-0 cursor-pointer text-status-danger hover:text-red-800"
           >
             ✕
           </button>
@@ -237,7 +237,7 @@ export function InventoryClientView({
           aria-label={`Buscar ${itemSingular} o categoría`}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none lg:max-w-md lg:flex-1"
+          className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus:outline-none lg:max-w-md lg:flex-1"
         />
 
         <div className="flex flex-wrap items-center gap-2">
@@ -321,7 +321,7 @@ export function InventoryClientView({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
           {products.map((product) => (
             <InventoryProductCard
               key={product.id}

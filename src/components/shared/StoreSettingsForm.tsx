@@ -419,8 +419,8 @@ export function StoreSettingsForm({
                   <span
                     className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                       s.isDeliveryDirty
-                        ? 'text-amber-600'
-                        : 'text-emerald-600'
+                        ? 'text-status-warning'
+                        : 'text-status-success'
                     }`}
                   >
                     {s.isDeliveryDirty
@@ -439,7 +439,7 @@ export function StoreSettingsForm({
                     onBlur={s.handleDeliveryFeeBlur}
                     placeholder="0"
                     aria-label="Costo de envío fijo"
-                    className={`h-11 min-w-0 flex-1 rounded-xl border bg-white px-3.5 text-base text-gray-900 placeholder:text-gray-400 transition-shadow focus:outline-none focus:ring-2 ${
+                    className={`h-11 min-w-0 flex-1 rounded-xl border bg-white px-3.5 text-base text-gray-900 placeholder:text-text-muted transition-shadow focus:outline-none focus:ring-2 ${
                       s.deliverySaveError
                         ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
                         : 'border-gray-300 focus:border-gray-900 focus:ring-gray-200'
@@ -529,10 +529,10 @@ export function StoreSettingsForm({
               <span
                 className={`text-[10px] font-semibold ${
                   s.tablesSaveError
-                    ? 'text-red-600'
+                    ? 'text-status-danger'
                     : s.isSavingTables
-                      ? 'text-amber-600'
-                      : 'text-emerald-600'
+                      ? 'text-status-warning'
+                      : 'text-status-success'
                 }`}
               >
                 {s.tablesSaveError
@@ -717,7 +717,7 @@ export function StoreSettingsForm({
 
       {/* Barra flotante fija de guardado */}
       {s.isDirty && (
-        <div className="fixed inset-x-0 bottom-16 z-40 px-3 md:bottom-6 md:mx-auto md:max-w-xl">
+        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 px-3 lg:bottom-6 lg:left-64 lg:right-0">
           <div className="mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-gray-800 bg-gray-900 px-3.5 py-2.5 text-white shadow-2xl sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <span

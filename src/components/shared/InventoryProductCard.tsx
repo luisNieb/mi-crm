@@ -362,7 +362,7 @@ export function InventoryProductCard({
               <span className="text-emerald-700">
                 {wholesaleLabel}: <strong>${product.wholesalePrice}</strong>
               </span>
-              <span className="ml-1 text-[11px] text-gray-400">✎</span>
+              <span className="ml-1 text-[11px] text-text-muted">✎</span>
             </button>
           ) : (
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -405,7 +405,7 @@ export function InventoryProductCard({
 
       {/* Variantes compactas: color · talla (stock) */}
       {product.variants.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
+        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-2">
           {product.variants.map((variant) =>
             variant.sizes.map((s) => {
               const stockCount = typeof s.stock === 'number' ? s.stock : 0
@@ -445,12 +445,12 @@ export function InventoryProductCard({
                       product.trackStock ? 'cursor-pointer' : 'cursor-default'
                     } ${
                       isAvailable
-                        ? 'border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200'
-                        : 'border-slate-200 bg-white text-slate-400 line-through'
+                        ? 'border-transparent bg-surface-subtle text-text-primary hover:bg-border'
+                        : 'border-border bg-surface-elevated text-text-muted line-through'
                     }`}
                   >
                     <span className="font-semibold">{variant.color}</span>
-                    <span aria-hidden className="text-slate-400">
+                    <span aria-hidden className="text-text-muted">
                       ·
                     </span>
                     <span>

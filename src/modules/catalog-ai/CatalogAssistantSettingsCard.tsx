@@ -264,7 +264,7 @@ export function CatalogAssistantSettingsCard({
               value={welcomeMessage}
               onChange={(event) => setWelcomeMessage(event.target.value)}
               placeholder="¡Hola! Pregúntame por precios, tallas disponibles, envíos u horarios."
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
+              className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
             />
             <p className="mt-1 text-xs text-gray-500">
               {welcomeMessage.length}/{ASSISTANT_WELCOME_MAX_LENGTH} caracteres.
@@ -285,7 +285,7 @@ export function CatalogAssistantSettingsCard({
               value={customInstructions}
               onChange={(event) => setCustomInstructions(event.target.value)}
               placeholder="Ej. Aceptamos efectivo, transferencia y tarjeta. Envíos locales el mismo día comprando antes de las 3:00 PM. Cambios dentro de los primeros 7 días."
-              className="w-full rounded-xl border border-gray-300 bg-white p-3 text-xs leading-relaxed text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
+              className="w-full rounded-xl border border-gray-300 bg-white p-3 text-xs leading-relaxed text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
             />
             <p className="mt-1 text-xs text-gray-500">
               {customInstructions.length}/{ASSISTANT_INSTRUCTIONS_MAX_LENGTH}{' '}
@@ -317,7 +317,7 @@ export function CatalogAssistantSettingsCard({
                   }
                   placeholder={placeholder}
                   aria-label={`Pregunta rápida ${index + 1}`}
-                  className="h-9 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
+                  className="h-9 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-900 placeholder:text-text-muted focus:border-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
                 />
               ))}
             </div>
@@ -352,7 +352,7 @@ export function CatalogAssistantSettingsCard({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <span
           className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-            isDirty ? 'text-amber-600' : 'text-emerald-600'
+            isDirty ? 'text-status-warning' : 'text-status-success'
           }`}
         >
           {isDirty ? 'Cambios sin guardar' : '✓ Guardado'}

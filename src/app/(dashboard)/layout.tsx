@@ -68,7 +68,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
 
         <div className="flex min-h-screen w-full min-w-0 flex-col lg:pl-64">
           <header className="sticky top-0 z-30 border-b border-gray-200 bg-white/95 backdrop-blur-md lg:hidden">
-            <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-2 px-4">
+            <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-4 sm:px-6">
               <h1 className="min-w-0 flex-1 truncate text-base font-bold text-gray-900">
                 {user.store.name}
               </h1>
