@@ -210,54 +210,57 @@ export function CatalogCustomizationSection() {
                 </div>
               </div>
 
-              <div
-                role="radiogroup"
-                aria-label="Estilo de tarjeta"
-                className="mt-4 grid gap-2.5 sm:grid-cols-2"
-              >
-                {CARD_STYLES.map((style) => {
-                  const Icon = style.icon
-                  const active = cardStyle === style.id
-                  return (
-                    <button
-                      key={style.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setCardStyle(style.id)}
-                      className={`relative flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-left transition-all ${
-                        active
-                          ? 'border-[#4E7A69] bg-[#F4F9F7] shadow-md shadow-[#1B2A28]/5 ring-2 ring-[#4E7A69]/15'
-                          : 'border-[#E5DDD0] bg-white hover:border-[#4E7A69]/40'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+              <fieldset className="mt-4">
+                <legend className="sr-only">Estilo de tarjeta</legend>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {CARD_STYLES.map((style) => {
+                    const Icon = style.icon
+                    const active = cardStyle === style.id
+                    return (
+                      <label
+                        key={style.id}
+                        className={`relative flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-left transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#4E7A69] has-[:focus-visible]:ring-offset-2 ${
                           active
-                            ? 'bg-[#4E7A69] text-white'
-                            : 'bg-[#F3EDE4] text-[#526360]'
+                            ? 'border-[#4E7A69] bg-[#F4F9F7] shadow-md shadow-[#1B2A28]/5 ring-2 ring-[#4E7A69]/15'
+                            : 'border-[#E5DDD0] bg-white hover:border-[#4E7A69]/40'
                         }`}
                       >
-                        <Icon className="h-4.5 w-4.5" aria-hidden />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B2A28]">
-                          {style.label}
-                          {active && (
-                            <Check
-                              className="h-3.5 w-3.5 text-[#4E7A69]"
-                              aria-hidden
-                            />
-                          )}
+                        <input
+                          type="radio"
+                          name="catalog-card-style"
+                          value={style.id}
+                          checked={active}
+                          onChange={() => setCardStyle(style.id)}
+                          className="sr-only"
+                        />
+                        <span
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                            active
+                              ? 'bg-[#4E7A69] text-white'
+                              : 'bg-[#F3EDE4] text-[#526360]'
+                          }`}
+                        >
+                          <Icon className="h-4.5 w-4.5" aria-hidden />
                         </span>
-                        <span className="mt-1 block text-[11px] leading-relaxed text-[#526360]">
-                          {style.description}
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B2A28]">
+                            {style.label}
+                            {active && (
+                              <Check
+                                className="h-3.5 w-3.5 text-[#4E7A69]"
+                                aria-hidden
+                              />
+                            )}
+                          </span>
+                          <span className="mt-1 block text-[11px] leading-relaxed text-[#526360]">
+                            {style.description}
+                          </span>
                         </span>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              </fieldset>
             </div>
 
             <div className="rounded-3xl border border-[#E5DDD0] bg-white p-5 sm:p-6">
@@ -268,44 +271,46 @@ export function CatalogCustomizationSection() {
                 Combina patrón y color de tu marca
               </h3>
 
-              <div
-                role="radiogroup"
-                aria-label="Patrón de fondo"
-                className="mt-4 grid grid-cols-4 gap-2"
-              >
-                {FEATURED_PATTERNS.map((item) => {
-                  const active = pattern === item.id
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setPattern(item.id)}
-                      aria-label={item.label}
-                      style={getCatalogBackgroundStyle(
-                        item.id,
-                        patternColor,
-                        'medium'
-                      )}
-                      className={`relative h-16 cursor-pointer overflow-hidden rounded-xl border text-left transition-all ${
-                        active
-                          ? 'border-[#4E7A69] ring-2 ring-[#4E7A69]/25'
-                          : 'border-[#E5DDD0] hover:border-[#4E7A69]/50'
-                      }`}
-                    >
-                      {active && (
-                        <span className="absolute right-1.5 top-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-[#4E7A69] text-white">
-                          <Check className="h-2.5 w-2.5" aria-hidden />
+              <fieldset className="mt-4">
+                <legend className="sr-only">Patrón de fondo</legend>
+                <div className="grid grid-cols-4 gap-2">
+                  {FEATURED_PATTERNS.map((item) => {
+                    const active = pattern === item.id
+                    return (
+                      <label
+                        key={item.id}
+                        style={getCatalogBackgroundStyle(
+                          item.id,
+                          patternColor,
+                          'medium'
+                        )}
+                        className={`relative h-16 cursor-pointer overflow-hidden rounded-xl border text-left transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#4E7A69] has-[:focus-visible]:ring-offset-2 ${
+                          active
+                            ? 'border-[#4E7A69] ring-2 ring-[#4E7A69]/25'
+                            : 'border-[#E5DDD0] hover:border-[#4E7A69]/50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="catalog-background-pattern"
+                          value={item.id}
+                          checked={active}
+                          onChange={() => setPattern(item.id)}
+                          className="sr-only"
+                        />
+                        {active && (
+                          <span className="absolute right-1.5 top-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-[#4E7A69] text-white">
+                            <Check className="h-2.5 w-2.5" aria-hidden />
+                          </span>
+                        )}
+                        <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-white/95 px-1 py-0.5 text-center text-[9px] font-bold text-[#1B2A28] shadow-sm">
+                          {item.label}
                         </span>
-                      )}
-                      <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-white/95 px-1 py-0.5 text-center text-[9px] font-bold text-[#1B2A28] shadow-sm">
-                        {item.label}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              </fieldset>
               <p className="mt-2 text-[11px] font-medium text-[#526360]">
                 y 8 estilos más en tu panel
               </p>

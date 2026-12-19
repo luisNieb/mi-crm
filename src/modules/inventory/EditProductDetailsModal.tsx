@@ -232,31 +232,31 @@ export function EditProductDetailsModal({
               </div>
             </div>
 
-            <div>
-              <p className="mb-1.5 text-xs font-bold text-gray-900">
+            <fieldset disabled={isSaving} className="min-w-0">
+              <legend className="mb-1.5 text-xs font-bold text-gray-900">
                 Tipo de inventario
-              </p>
-              <div
-                role="radiogroup"
-                aria-label="Tipo de inventario"
-                className="grid gap-2"
-              >
+              </legend>
+              <div className="grid gap-2">
                 {INVENTORY_MODES.map((mode) => {
                   const selected = trackStock === mode.value
                   return (
-                    <button
+                    <label
                       key={String(mode.value)}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      disabled={isSaving}
-                      onClick={() => setTrackStock(mode.value)}
-                      className={`flex w-full cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                      className={`flex w-full cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-left transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gray-900 has-[:focus-visible]:ring-offset-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 ${
                         selected
                           ? 'border-gray-900 bg-gray-50 ring-1 ring-gray-900'
                           : 'border-gray-200 bg-white hover:bg-gray-50'
                       }`}
                     >
+                      <input
+                        type="radio"
+                        name="product-inventory-mode"
+                        value={String(mode.value)}
+                        checked={selected}
+                        disabled={isSaving}
+                        onChange={() => setTrackStock(mode.value)}
+                        className="sr-only"
+                      />
                       <span
                         aria-hidden="true"
                         className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
@@ -277,11 +277,11 @@ export function EditProductDetailsModal({
                           {mode.description}
                         </span>
                       </span>
-                    </button>
+                    </label>
                   )
                 })}
               </div>
-            </div>
+            </fieldset>
 
             <div>
               <label

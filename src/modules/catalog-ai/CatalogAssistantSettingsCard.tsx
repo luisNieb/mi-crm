@@ -223,7 +223,14 @@ export function CatalogAssistantSettingsCard({
             mensajes ({usagePercent}%)
           </span>
         </div>
-        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-gray-200">
+        <div
+          role="progressbar"
+          aria-valuenow={used}
+          aria-valuemin={0}
+          aria-valuemax={limit}
+          aria-label="Consumo mensual del asistente"
+          className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-gray-200"
+        >
           <div
             style={{ width: `${usagePercent}%` }}
             className={`h-full rounded-full transition-all ${

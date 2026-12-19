@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { Menu, Sparkles, X } from 'lucide-react'
 
 interface LandingNavbarProps {
@@ -21,14 +22,16 @@ export function LandingNavbar({
   desktopAuth,
   mobileAuth,
 }: LandingNavbarProps) {
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const closeMenu = () => setIsMenuOpen(false)
+  const pathname = usePathname()
+  const [openPathname, setOpenPathname] = useState<string | null>(null)
+  const isMenuOpen = openPathname === pathname
+  const closeMenu = () => setOpenPathname(null)
 
   useEffect(() => {
     if (!isMenuOpen) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsMenuOpen(false)
+        setOpenPathname(null)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -70,7 +73,9 @@ export function LandingNavbar({
 
         <button
           type="button"
-          onClick={() => setIsMenuOpen((open) => !open)}
+          onClick={() =>
+            setOpenPathname((current) => (current === pathname ? null : pathname))
+          }
           aria-expanded={isMenuOpen}
           aria-controls="landing-mobile-menu"
           aria-label={isMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
@@ -102,10 +107,7 @@ export function LandingNavbar({
             ))}
           </nav>
 
-          <div
-            onClick={closeMenu}
-            className="mt-4 flex flex-col gap-2 border-t border-[#E5DDD0] pt-4"
-          >
+          <div className="mt-4 flex flex-col gap-2 border-t border-[#E5DDD0] pt-4">
             {mobileAuth}
           </div>
         </div>

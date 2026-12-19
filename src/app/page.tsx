@@ -83,6 +83,12 @@ export default async function Home() {
 
   return (
     <div className="min-h-dvh scroll-smooth bg-[#FAF7F2] text-[#1B2A28]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-[#4E7A69] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#1B2A28] focus:ring-offset-2"
+      >
+        Saltar al contenido
+      </a>
       <LandingNavbar
         desktopAuth={
           <Suspense
@@ -109,7 +115,7 @@ export default async function Home() {
           </Suspense>
         }
       />
-      <main>
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
         <HeroSection demoStores={demoStores} />
         <HowItWorksSection />
         <CatalogCustomizationSection />

@@ -259,16 +259,17 @@ export function AdminDashboardClient({
             value={admin.categoryHint}
             onChange={(e) => admin.setCategoryHint(e.target.value)}
           />
-          <div className="flex flex-col justify-end gap-1.5">
+          <div className="relative flex flex-col justify-end gap-1.5">
             <input
               ref={fileRef}
               type="file"
               accept="image/*"
+              aria-label="Seleccionar imagen del banner"
               onChange={(e) => {
                 const file = e.target.files?.[0]
                 if (file) admin.handleSelectBannerFile(file)
               }}
-              className="hidden"
+              className="sr-only"
             />
             <Button
               type="button"

@@ -267,7 +267,9 @@ export function CatalogChatWidget({
   }
 
   const hasUserMessages = messages.some((entry) => entry.role === 'user')
-  const launcherPositionClass = hasCartItems ? 'bottom-28' : 'bottom-5'
+  const launcherPositionClass = hasCartItems
+    ? 'bottom-36 sm:bottom-32'
+    : 'bottom-5'
 
   return (
     <>
@@ -423,6 +425,7 @@ export function CatalogChatWidget({
                                 type="button"
                                 onClick={() => handleOpenDetail(product)}
                                 disabled={!onOpenProductDetail}
+                                aria-label={`Ver detalle de ${product.name}`}
                                 className={`relative aspect-square w-full overflow-hidden rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${theme.imageBg} ${
                                   onOpenProductDetail ? 'cursor-pointer' : 'cursor-default'
                                 }`}
@@ -430,7 +433,7 @@ export function CatalogChatWidget({
                                 {product.imageUrl ? (
                                   <Image
                                     src={product.imageUrl}
-                                    alt={product.name}
+                                    alt=""
                                     fill
                                     sizes="160px"
                                     className="object-cover"

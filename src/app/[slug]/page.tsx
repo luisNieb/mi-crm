@@ -180,6 +180,12 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
       className="min-h-screen"
       style={{ ...catalogBackgroundStyle, ...catalogThemeStyle }}
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-gray-900 focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2"
+      >
+        Saltar al contenido
+      </a>
       {announcementText && (
         <div
           style={{
@@ -222,7 +228,11 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
         hasDelivery={store.hasDelivery}
       />
 
-      <main className="mx-auto max-w-4xl px-4 pt-4">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-4xl px-4 pt-4 focus:outline-none"
+      >
         <PublicCatalogClient
           storeId={store.id}
           storeSlug={store.slug}
