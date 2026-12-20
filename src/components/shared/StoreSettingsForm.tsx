@@ -40,6 +40,11 @@ import type {
   UnresolvedAssistantQueryItem,
 } from '@/src/modules/catalog-ai/catalog-ai.types'
 import { PRO_ASSISTANT_MONTHLY_LIMIT } from '@/src/modules/subsbriptions/plans'
+import { EventSettingsCard } from '@/src/modules/events/components/EventSettingsCard'
+import type {
+  EventSettingsDTO,
+  EventSpaceDTO,
+} from '@/src/modules/events/event.types'
 
 interface StoreSettingsFormProps {
   initialData: StoreSettingsInitialData
@@ -50,6 +55,8 @@ interface StoreSettingsFormProps {
   initialAssistant?: StoreAssistantSettings
   initialUnresolvedQueries?: UnresolvedAssistantQueryItem[]
   initialPausedWhatsappConversations?: PausedWhatsappConversationItem[]
+  initialEventSettings?: EventSettingsDTO
+  initialEventSpaces?: EventSpaceDTO[]
 }
 
 const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
@@ -71,6 +78,15 @@ const DEFAULT_ASSISTANT_SETTINGS: StoreAssistantSettings = {
   usageResetAt: '',
 }
 
+const DEFAULT_EVENT_SETTINGS: EventSettingsDTO = {
+  eventsEnabled: false,
+  eventBufferMinutes: 30,
+  eventDefaultHours: 3,
+  eventMaxGuests: null,
+  eventDepositRequired: false,
+  eventDepositDefaultAmount: null,
+}
+
 const SETTINGS_TABS = [
   { id: 'general', label: 'General', icon: SlidersHorizontal },
   { id: 'appearance', label: 'Apariencia', icon: Palette },
@@ -89,6 +105,8 @@ export function StoreSettingsForm({
   initialAssistant = DEFAULT_ASSISTANT_SETTINGS,
   initialUnresolvedQueries = [],
   initialPausedWhatsappConversations = [],
+  initialEventSettings = DEFAULT_EVENT_SETTINGS,
+  initialEventSpaces = [],
 }: StoreSettingsFormProps) {
   const s = useStoreSettings(initialData)
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general')
@@ -553,6 +571,11 @@ export function StoreSettingsForm({
         </section>
 
         {s.hasTables && <TablesSetupCard initialTables={initialTables} />}
+
+        <EventSettingsCard
+          initialSettings={initialEventSettings}
+          initialSpaces={initialEventSpaces}
+        />
 
         <LoyaltySettingsCard initialSettings={initialLoyalty} />
 

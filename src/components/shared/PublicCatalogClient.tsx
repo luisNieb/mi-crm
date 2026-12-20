@@ -31,6 +31,7 @@ import {
 } from '@/src/modules/loyalty/useCheckoutCustomerLookup'
 import { isValidPhone, normalizePhone } from '@/src/modules/loyalty/loyalty.phone'
 import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
+import type { PublicEventsConfig } from '@/src/modules/events/event.types'
 
 interface PublicCatalogClientProps {
   storeId: string
@@ -47,6 +48,7 @@ interface PublicCatalogClientProps {
   hasDelivery: boolean
   deliveryFee: number
   loyalty: LoyaltyProgramConfig
+  events?: PublicEventsConfig
   assistant?: PublicCatalogAssistantConfig
 }
 

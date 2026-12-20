@@ -113,6 +113,13 @@ enum LoyaltyTransactionType {
   ADJUST
 }
 
+enum EventReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -213,6 +220,14 @@ model Store {
   loyaltyRewardDescription String?
   loyaltyRewardDiscount    Float    @default(0)
 
+  // Reservaciones de eventos privados
+  eventsEnabled             Boolean  @default(false)
+  eventBufferMinutes        Int      @default(30)
+  eventDefaultHours         Int      @default(3)
+  eventMaxGuests            Int?
+  eventDepositRequired      Boolean  @default(false)
+  eventDepositDefaultAmount Decimal? @db.Decimal(10, 2)
+
   ownerId            String             @unique
   owner              User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   products           Product[]
@@ -234,6 +249,8 @@ model Store {
   assistantConfig        StoreAssistantConfig?
   whatsappConversations  WhatsappConversation[]
   assistantUnresolvedQueries AssistantUnresolvedQuery[]
+  eventSpaces            EventSpace[]
+  eventReservations      EventReservation[]
 
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -554,7 +571,9 @@ model StoreTable {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  sessions  TableSession[]
+  sessions               TableSession[]
+  eventReservations      EventReservation[]
+  eventReservationTables EventReservationTable[]
 
   @@unique([storeId, name])
   @@index([storeId, sortOrder])
@@ -646,4 +665,58 @@ model AssistantUnresolvedQuery {
   createdAt DateTime @default(now())
 
   @@index([storeId, createdAt])
+}
+
+model EventSpace {
+  id           String             @id @default(cuid())
+  storeId      String
+  store        Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name         String
+  capacity     Int
+  description  String?
+  isActive     Boolean            @default(true)
+  reservations EventReservation[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([storeId, isActive])
+}
+
+model EventReservation {
+  id            String                 @id @default(cuid())
+  storeId       String
+  store         Store                  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  spaceId       String?
+  space         EventSpace?            @relation(fields: [spaceId], references: [id], onDelete: SetNull)
+  tableId       String?
+  table         StoreTable?             @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  tables        EventReservationTable[]
+  customerName  String
+  customerPhone String
+  eventType     String
+  eventDate     DateTime
+  startTime     String                 // "HH:mm"
+  endTime       String                 // "HH:mm"
+  guestCount    Int
+  notes         String?
+  depositAmount Decimal?               @db.Decimal(10, 2)
+  depositPaid   Boolean                @default(false)
+  status        EventReservationStatus @default(PENDING)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@index([storeId, eventDate, status])
+  @@index([storeId, tableId, eventDate, status])
+}
+
+model EventReservationTable {
+  id            String           @id @default(cuid())
+  reservationId String
+  reservation   EventReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  tableId       String
+  table         StoreTable       @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  createdAt     DateTime         @default(now())
+
+  @@unique([reservationId, tableId])
+  @@index([tableId])
 }

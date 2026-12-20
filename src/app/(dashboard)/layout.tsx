@@ -63,6 +63,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
             userRole={user.role}
             hasTables={user.store.hasTables}
             loyaltyEnabled={user.store.loyaltyEnabled}
+            eventsEnabled={user.store.eventsEnabled}
           />
         </aside>
 
@@ -112,6 +113,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
             userRole={user.role}
             hasTables={user.store.hasTables}
             loyaltyEnabled={user.store.loyaltyEnabled}
+            eventsEnabled={user.store.eventsEnabled}
           />
         </div>
       </div>

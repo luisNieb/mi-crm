@@ -10,6 +10,7 @@ export type NotificationEventType =
   | 'ORDER_READY'
   | 'LOW_STOCK'
   | 'WHATSAPP_HANDOFF'
+  | 'NEW_EVENT_RESERVATION'
 
 /** Botón de acción que el service worker muestra en la notificación. */
 export interface StoreNotificationAction {

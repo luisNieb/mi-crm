@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import {
   BarChart3,
+  CalendarDays,
   ClipboardList,
   ExternalLink,
   LayoutDashboard,
@@ -33,6 +34,7 @@ interface DesktopNavProps {
   userRole?: string | null
   hasTables?: boolean
   loyaltyEnabled?: boolean
+  eventsEnabled?: boolean
 }
 
 interface NavItem {
@@ -50,6 +52,7 @@ export function DesktopNav({
   userRole = null,
   hasTables = false,
   loyaltyEnabled = false,
+  eventsEnabled = false,
 }: DesktopNavProps) {
   const pathname = usePathname()
   const [copied, setCopied] = useState(false)
@@ -59,6 +62,7 @@ export function DesktopNav({
   const canSettings = hasPermission(session, 'settings')
   const canCatalog = hasPermission(session, 'products')
   const canCustomers = hasAnyPermission(session, ['pos', 'orders', 'tables'])
+  const canEvents = hasAnyPermission(session, ['orders', 'tables', 'settings'])
   const isSuperAdmin = userRole === 'SUPERADMIN'
   const roleLabel = storeRole === 'OWNER' ? 'Propietario' : 'Colaborador'
 
@@ -89,6 +93,13 @@ export function DesktopNav({
   }
   if (loyaltyEnabled && canCustomers) {
     navItems.push({ href: '/clientes', label: 'Clientes', icon: Users })
+  }
+  if (eventsEnabled && canEvents) {
+    navItems.push({
+      href: '/reservaciones',
+      label: 'Reservaciones',
+      icon: CalendarDays,
+    })
   }
   if (hasPermission(session, 'orders')) {
     navItems.push({

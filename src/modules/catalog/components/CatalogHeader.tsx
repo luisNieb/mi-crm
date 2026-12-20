@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  CalendarDays,
   Clock,
   ExternalLink,
   Info,
@@ -25,6 +26,8 @@ import {
 import type { CatalogHeaderStyle } from '@/src/modules/catalog/header-styles'
 import { CustomerLoyaltyModal } from '@/src/modules/loyalty/CustomerLoyaltyModal'
 import type { LoyaltyProgramConfig } from '@/src/modules/loyalty/loyalty.types'
+import { EventReservationModal } from '@/src/modules/events/components/EventReservationModal'
+import type { PublicEventsConfig } from '@/src/modules/events/event.types'
 
 export interface CatalogHeaderStoreInfo {
   name: string
@@ -51,6 +54,7 @@ interface CatalogHeaderProps {
   storeSlug: string
   store: CatalogHeaderStoreInfo
   loyalty: LoyaltyProgramConfig
+  events?: PublicEventsConfig
   hasDelivery: boolean
 }
 
@@ -418,9 +422,11 @@ export function CatalogHeader({
   storeSlug,
   store,
   loyalty,
+  events,
   hasDelivery,
 }: CatalogHeaderProps) {
   const [isInfoOpen, setIsInfoOpen] = useState(false)
+  const [isEventModalOpen, setIsEventModalOpen] = useState(false)
   const normalizedTheme = normalizeSurfaceTheme(surfaceTheme)
   const theme = getSurfaceThemeClasses(normalizedTheme)
   const coverStyle = getCoverStyle(coverUrl, primaryColor)
@@ -453,6 +459,38 @@ export function CatalogHeader({
       theme={theme}
     />
   )
+
+  const eventTriggerOverlay =
+    events?.eventsEnabled ? (
+      <ActionPill
+        icon={CalendarDays}
+        label="Reservar evento"
+        onClick={() => setIsEventModalOpen(true)}
+      />
+    ) : null
+
+  const eventTriggerSurface =
+    events?.eventsEnabled ? (
+      <button
+        type="button"
+        onClick={() => setIsEventModalOpen(true)}
+        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+      >
+        <CalendarDays className="h-3.5 w-3.5 text-text-muted" aria-hidden />
+        <span>Reservar evento</span>
+      </button>
+    ) : null
+
+  const eventReservationModal =
+    events?.eventsEnabled ? (
+      <EventReservationModal
+        isOpen={isEventModalOpen}
+        onClose={() => setIsEventModalOpen(false)}
+        storeSlug={storeSlug}
+        storeName={store.name}
+        config={events}
+      />
+    ) : null
 
   if (headerStyle === 'hero') {
     return (
@@ -514,6 +552,7 @@ export function CatalogHeader({
                       onClick={() => setIsInfoOpen(true)}
                     />
                   )}
+                  {eventTriggerOverlay}
                   <InfoTrigger
                     onClick={() => setIsInfoOpen(true)}
                     variant="overlay"
@@ -528,6 +567,7 @@ export function CatalogHeader({
           </div>
         </header>
         {infoDialog}
+        {eventReservationModal}
       </>
     )
   }
@@ -580,6 +620,7 @@ export function CatalogHeader({
                     variant="surface"
                     isDark={theme.isDark}
                   />
+                  {eventTriggerSurface}
                   {loyaltyButton}
                 </div>
               </div>
@@ -587,6 +628,7 @@ export function CatalogHeader({
           </div>
         </header>
         {infoDialog}
+        {eventReservationModal}
       </>
     )
   }
@@ -618,8 +660,14 @@ export function CatalogHeader({
                 variant="surface"
                 isDark={theme.isDark}
               />
+              {eventTriggerSurface && (
+                <div className="sm:hidden">{eventTriggerSurface}</div>
+              )}
             </div>
           </div>
+          {eventTriggerSurface && (
+            <div className="hidden sm:block">{eventTriggerSurface}</div>
+          )}
           {loyaltyButton}
           <InfoTrigger
             onClick={() => setIsInfoOpen(true)}
@@ -628,6 +676,7 @@ export function CatalogHeader({
         </div>
       </header>
       {infoDialog}
+      {eventReservationModal}
     </>
   )
 }

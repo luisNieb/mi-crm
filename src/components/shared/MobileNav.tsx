@@ -7,6 +7,7 @@ import {
   BarChart3,
   Bell,
   BellOff,
+  CalendarDays,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
@@ -41,6 +42,7 @@ interface MobileNavProps {
   userRole?: string | null
   hasTables?: boolean
   loyaltyEnabled?: boolean
+  eventsEnabled?: boolean
 }
 
 interface PrimaryItem {
@@ -74,6 +76,7 @@ export function MobileNav({
   userRole = null,
   hasTables = false,
   loyaltyEnabled = false,
+  eventsEnabled = false,
 }: MobileNavProps) {
   const pathname = usePathname()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
@@ -84,6 +87,7 @@ export function MobileNav({
   const canSettings = hasPermission(session, 'settings')
   const canCatalog = hasPermission(session, 'products')
   const canCustomers = hasAnyPermission(session, ['pos', 'orders', 'tables'])
+  const canEvents = hasAnyPermission(session, ['orders', 'tables', 'settings'])
   const isSuperAdmin = userRole === 'SUPERADMIN'
   const closeMore = () => {
     setIsMoreOpen(false)
@@ -266,6 +270,14 @@ export function MobileNav({
       icon: Users,
     })
   }
+  if (eventsEnabled && canEvents) {
+    moreItems.push({
+      href: '/reservaciones',
+      label: 'Reservaciones',
+      description: 'Agenda y eventos privados',
+      icon: CalendarDays,
+    })
+  }
   if (hasPermission(session, 'sales')) {
     moreItems.push({
       href: '/ventas',
@@ -296,6 +308,7 @@ export function MobileNav({
     '/nuevo',
     '/clientes',
     '/configuracion',
+    ...(eventsEnabled ? ['/reservaciones'] : []),
     ...(isSuperAdmin ? ['/admin'] : []),
     ...(hasTables ? ['/pedidos'] : []),
   ]

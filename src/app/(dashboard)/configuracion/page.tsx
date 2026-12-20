@@ -22,6 +22,10 @@ import { serializeStoreAssistantSettings } from '@/src/modules/catalog-ai/catalo
 import { getRecentUnresolvedAssistantQueries } from '@/src/modules/catalog-ai/catalog-ai.analytics'
 import { getPausedWhatsappConversations } from '@/src/modules/catalog-ai/catalog-ai.handoff'
 import { isStorePro } from '@/src/modules/subsbriptions/subscription'
+import {
+  getEventSettings,
+  listEventSpaces,
+} from '@/src/modules/events/event.service'
 
 // Depende de la sesión y de la configuración de la tienda: render por request
 export const instant = false
@@ -33,8 +37,15 @@ export default async function ConfiguracionPage() {
   }
   guardStorePage(user, 'settings')
 
-  const [store, coupons, tables, unresolvedQueries, pausedWhatsappConversations] =
-    await Promise.all([
+  const [
+    store,
+    coupons,
+    tables,
+    unresolvedQueries,
+    pausedWhatsappConversations,
+    eventSettings,
+    eventSpaces,
+  ] = await Promise.all([
       prisma.store.findUnique({
         where: { id: user.store.id },
         include: {
@@ -81,6 +92,8 @@ export default async function ConfiguracionPage() {
       listStoreTablesForSetup(user.store.id),
       getRecentUnresolvedAssistantQueries(user.store.id),
       getPausedWhatsappConversations(user.store.id),
+      getEventSettings(user.store.id),
+      listEventSpaces(user.store.id),
     ])
 
   if (!store) {
@@ -158,6 +171,8 @@ export default async function ConfiguracionPage() {
         }}
         initialTeamMembers={initialTeamMembers}
         initialTables={tables}
+        initialEventSettings={eventSettings}
+        initialEventSpaces={eventSpaces}
         initialLoyalty={{
           loyaltyEnabled: store.loyaltyEnabled,
           loyaltyType: store.loyaltyType === 'POINTS' ? 'POINTS' : 'STAMPS',

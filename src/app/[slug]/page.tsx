@@ -23,6 +23,11 @@ import {
   evaluateStoreSchedule,
   parseWeeklyBusinessHours,
 } from '@/src/modules/storefront/business-hours'
+import {
+  listEventSpaces,
+  listEventTables,
+} from '@/src/modules/events/event.service'
+import type { PublicEventsConfig } from '@/src/modules/events/event.types'
 
 
 
@@ -176,6 +181,26 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
   const catalogThemeStyle = getCatalogThemeStyle(brandColor, surfaceTheme)
   const announcementText = store.announcementText?.trim()
 
+  const [activeEventSpaces, activeEventTables] = store.eventsEnabled
+    ? await Promise.all([
+        listEventSpaces(store.id, { activeOnly: true }),
+        listEventTables(store.id, { activeOnly: true }),
+      ])
+    : [[], []]
+
+  const eventsConfig: PublicEventsConfig = {
+    eventsEnabled: store.eventsEnabled,
+    eventDefaultHours: store.eventDefaultHours,
+    eventMaxGuests: store.eventMaxGuests,
+    eventDepositRequired: store.eventDepositRequired,
+    eventDepositDefaultAmount:
+      store.eventDepositDefaultAmount !== null
+        ? Number(store.eventDepositDefaultAmount)
+        : null,
+    spaces: activeEventSpaces,
+    tables: activeEventTables,
+  }
+
   return (
     <div
       data-theme={surfaceTheme}
@@ -228,6 +253,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
           loyaltyRewardDescription: store.loyaltyRewardDescription,
           loyaltyRewardDiscount: store.loyaltyRewardDiscount,
         }}
+        events={eventsConfig}
         hasDelivery={store.hasDelivery}
       />
 
@@ -273,6 +299,7 @@ export default async function PublicCatalogPage({ params }: CatalogPageProps) {
             loyaltyRewardDescription: store.loyaltyRewardDescription,
             loyaltyRewardDiscount: store.loyaltyRewardDiscount,
           }}
+          events={eventsConfig}
           assistant={{
             enabled:
               isStorePro(store.plan) &&
